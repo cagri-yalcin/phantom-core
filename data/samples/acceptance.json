@@ -1,0 +1,65 @@
+[
+  {
+    "event_id": "E01",
+    "timestamp": "2026-01-01T10:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "u1"
+  },
+  {
+    "event_id": "E02",
+    "timestamp": "2026-01-01T10:01:00Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "u1"
+  },
+  {
+    "event_id": "E03",
+    "timestamp": "2026-01-01T10:02:00Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "u1"
+  },
+  {
+    "event_id": "E04",
+    "timestamp": "2026-01-01T10:03:00Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "u1"
+  },
+  {
+    "event_id": "E05",
+    "timestamp": "2026-01-01T11:00:00Z",
+    "source": "file",
+    "asset_id": "LAB-02",
+    "event_type": "file_changed",
+    "severity": 3,
+    "actor": "svc"
+  },
+  {
+    "event_id": "E05",
+    "timestamp": "2026-01-01T11:00:00Z",
+    "source": "file",
+    "asset_id": "LAB-02",
+    "event_type": "file_changed",
+    "severity": 3,
+    "actor": "svc"
+  },
+  {
+    "event_id": "E06",
+    "timestamp": "invalid",
+    "source": "app",
+    "asset_id": "LAB-02",
+    "event_type": "error",
+    "severity": 7,
+    "actor": "svc"
+  }
+]

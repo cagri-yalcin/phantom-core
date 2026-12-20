@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.db
+*.sqlite3
+out/
+reports/
+# External datasets are never committed (see SECURITY.md / Q-2)
+data/external/
+*.zip
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

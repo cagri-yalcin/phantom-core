@@ -1,0 +1,84 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phantom-core"
+version = "0.1.0"
+description = "Modular security event analysis platform with explainable, reproducible risk scoring"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Ibrahim Cagri Yalcin" }]
+keywords = ["security", "siem", "event-analysis", "risk-scoring", "correlation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+]
+
+# Core analysis/correlation/risk logic uses the standard library only.
+# These dependencies serve the API and configuration layers at the edges.
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "pydantic>=2.6",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=4.1",
+    "pytest-asyncio>=0.23",
+    "httpx>=0.27",
+    "mypy>=1.9",
+    "ruff>=0.3",
+    "types-PyYAML",
+]
+
+[project.scripts]
+phantom-core = "phantom_core.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/cagri-yalcin/phantom-core"
+Repository = "https://github.com/cagri-yalcin/phantom-core"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q --strict-markers"
+markers = [
+    "unit: isolated component tests",
+    "integration: tests crossing module boundaries (db, api)",
+    "e2e: full pipeline acceptance tests",
+    "quality: detection-quality measurement harness",
+]
+
+[tool.coverage.run]
+source = ["phantom_core"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/phantom_core"]
+warn_unreachable = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RET", "ARG", "PTH"]
