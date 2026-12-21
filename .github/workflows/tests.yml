@@ -28,6 +28,12 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
+      - name: Fonts for the technical report test
+        # build_report.py needs DejaVuSans-Oblique.ttf, which Ubuntu 24.04 ships in
+        # fonts-dejavu-extra rather than fonts-dejavu-core.
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core fonts-dejavu-extra
+
       - name: Install
         run: |
           python -m pip install --upgrade pip
