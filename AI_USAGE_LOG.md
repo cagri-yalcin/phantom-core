@@ -30,11 +30,13 @@ test komutu ve gerçek sonuç · commit.
 | AIL-013 | Yerelde geçen testlerin CI'da toplanamaması | **Düzeltme** | İlk CI çalıştırması |
 | AIL-014 | Senaryoları olduğu gibi birleştiren demo veri seti | **Ret** | Var olmayan bir saldırıyı "tespit etti" |
 | AIL-015 | `tomllib` ile sürüm testi | **Düzeltme** | Python 3.10'da yok; CI'a gitmeden fark edildi |
+| AIL-016 | Olay grafiği ve P-2'nin ilk tasarımı; ardından "pencere ekle" önerisi | **Ret (iki kez)** | 100k olay benchmark'ı: 600, sonra 1.461 yanlış alarm |
+| AIL-017 | Tohum 2'deki sıralama için eşik/öncelik ince ayarı | **Ret** | Ölçümü yapan üretece göre ayar olurdu |
 
-**15 kayıt: 2 kabul, 13 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**17 kayıt: 2 kabul, 15 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-13 düzeltmenin 8'i yalnızca çalıştırarak bulundu — test, betik, CI ya da
-izleme. Kod incelemesi tek başına bunları göstermiyordu.
+15 düzeltmenin 10'u yalnızca çalıştırarak bulundu: test, betik, CI, izleme ya
+da benchmark. Kod incelemesi tek başına bunları göstermiyordu.
 
 ---
 
@@ -556,3 +558,92 @@ $ pytest tests/unit/test_config_and_logging.py -q
 ```
 
 **Commit.** `faz06: web paneli, kaynak izin listesi ve demo veri seti`
+
+---
+
+## AIL-016 · 2026-12-21 · Faz 06 · Ölçek testinin çürüttüğü iki tasarım
+
+**Görev.** NFR-3'ü ölç: 100.000 olay 60 saniyenin altında işlenebiliyor mu?
+
+**Prompt özeti.** "Gerçekçi bir günlük trafik üret, içine bilinen saldırılar
+göm, motoru uçtan uca çalıştır; süreyi ve doğru/yanlış alarmları ölç."
+
+**Bulgu.** Süre sorun değildi (4,7 sn). Ama AI'ın tasarladığı iki yapı ölçekte
+çöktü:
+1. **Olay grafiği.** Varlığı paylaşan her olay çiftini bağlıyordu. Yoğun bir
+   sunucuda birkaç saniyede bir olay olduğu için bütün ortam **tek bir 91.415
+   olaylık incident** oldu. Her bulgu bu incident'ın aşama derinliğini aldı,
+   bulguların %61'i `high` çıktı.
+2. **P-2 yatay hareket.** Tüm verideki farklı varlıkları sayıyordu. Alışık
+   olduğu 2-3 makineye giren her kullanıcı tetikledi: **598 yanlış alarm.**
+
+**İkinci öneri de reddedildi.** AI'ın ilk düzeltme önerisi P-2'ye zaman penceresi
+eklemekti. Ölçüldü: yanlış alarm **1.461**'e çıktı. Yoğun kullanıcılar alışık
+oldukları makineler arasında dakikalar içinde gidip geliyor; pencere, kullanıcı
+başına tek bulgu yerine birden çok bulgu üretti. Yani "hız" yanlış ayırt ediciydi.
+
+**Karar.**
+- ADR-9: varlık kenarları yalnızca başarısız girişler arasında (bu bağa ihtiyaç
+  duyan tek örüntü püskürtme).
+- ADR-10: yatay hareketi **yenilik** tanımlar. Saldırgan makinelere birer kez
+  ulaşır, kullanıcı onlarca kez döner.
+
+**Üretecin düzeltilmesi.** İlk üreteç başarısız girişleri bağımsız olaylar olarak
+üretiyordu. Gerçek kullanıcılar şifreyi yanlış yazınca saniyeler içinde tekrar
+dener. Bu davranış eklendi (%90 başarılı tekrar, %10 kurtarılmamış). Bu
+değişiklik, kodun hiçbir yerine dokunmadan P-3 ve P-7'nin yanlış alarmlarını
+sildi. Bu yüzden TEST_REPORT 9.3'e "benchmark sonuçları, üretecin varsayımları
+kadar gerçekçi" uyarısı yazıldı.
+
+**Gerçek sonuç (tohum 7, 100k olay).**
+```
+              en buyuk incident   bulgu   yanlis alarm   precision
+baslangic     91415               606     600            0.010
+pencereli P-2 79                  1469    1463           0.004
+yenilik P-2   79                  8       2              0.750
+```
+
+**Ders.** 7 satırlık örnek ve 11 senaryolu kütüphane bu hataların hiçbirini
+göremezdi, çünkü içlerinde **sıradan kullanıcı** yoktu. Bir tespit sistemi
+saldırılarla değil, saldırı olmayan trafikle sınanır.
+
+**Commit.** `v0.6.0: olcekte benchmark ve buldugu uc tasarim hatasi`
+
+---
+
+## AIL-017 · 2026-12-21 · Faz 06 · Sıralama hatası ve ince ayarı nerede bırakmak
+
+**Görev.** Ölçekte bulguların sıralamasını incele.
+
+**Bulgu.** Gerçek saldırganın yatay hareket bulgusu **27,88 puanla en sondaydı**.
+Şifresini üç kez yanlış giren sıradan bir kullanıcı (51,88) bile üstündeydi.
+Kök neden: risk modeli kurala kördü. Başarılı giriş her yerde şiddet 1, yatay
+hareket de başarılı girişlerden oluşuyor.
+
+**Karar 1 — kabul.** Kural başına yapılandırılmış örüntü önceliği (`rule_prior`,
+ADR-11). P-1'in önceliği 0 bırakıldı, böylece rehberin çalışılmış örneği (55,46)
+değişmedi. Yatay hareket 27,88 → 53,76.
+
+**Karar 2 — ret.** Tohum 2'de eşiğin tam sınırında kalan bir yanlış P-3, iki
+gerçek saldırının üstüne çıktı. AI'ın önerisi P-3 eşiğini ya da önceliklerini
+bunu düzeltecek kadar oynatmaktı. **Reddedildi.** 5 tohumun 4'ünde sıralama
+zaten doğru. Kalan tek durumu düzeltmek için yapılacak ayar, ölçümü yapan
+üretecin kendisine göre yapılmış olurdu. Bu, AIL-012'deki "kendini doğrulayan
+ölçüm" hatasının aynısı, sadece bir kat daha gizli. Ölçüm olduğu gibi raporlandı.
+
+**Gerçek sonuç (5 tohum, 100k olay).**
+```
+tohum  sure   dogru  yanlis  precision  yanlis>en_dusuk_saldiri
+1      5.69   6      1       0.857      0
+2      5.33   6      4       0.600      1
+3      4.93   6      2       0.750      0
+7      5.32   6      2       0.750      0
+42     5.79   6      0       1.000      0
+```
+
+**Ders.** Bir ölçüm iyileştirme için kullanılır, ölçümün kendisini kazanmak
+için değil. Durulacak yer, iyileştirmenin genel bir ilkeye (burada "örüntünün
+kendi ciddiyeti") dayanmayı bırakıp belirli bir veri örneğine uymaya başladığı
+yerdir.
+
+**Commit.** `v0.6.0: olcekte benchmark ve buldugu uc tasarim hatasi`

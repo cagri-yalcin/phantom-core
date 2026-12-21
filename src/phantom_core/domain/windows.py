@@ -9,7 +9,7 @@ instead of carved out with an exception.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 
 from phantom_core.domain.models import Event
@@ -60,13 +60,18 @@ def sliding_window_hits(
     return [tuple(events[start : end + 1]) for start, end in _merge_spans(spans)]
 
 
-def distinct_actor_windows(
-    events: Sequence[Event], threshold: int, window: timedelta
+def distinct_value_windows(
+    events: Sequence[Event],
+    threshold: int,
+    window: timedelta,
+    key: Callable[[Event], str],
 ) -> list[tuple[Event, ...]]:
-    """Clusters in which a window holds events from >= ``threshold`` distinct actors.
+    """Clusters in which a window holds events with >= ``threshold`` distinct ``key`` values.
 
-    Counting distinct actors rather than events is what makes password spraying
-    visible: each individual actor stays below any per-actor threshold.
+    Counting distinct values rather than events is what separates a spread-out
+    pattern from a burst: five failures from one actor is a burst, one failure
+    each from five actors is spraying; three logins to one machine is a
+    session, logins to three machines in minutes is lateral movement.
     """
     if threshold <= 0 or len(events) < threshold:
         return []
@@ -76,14 +81,29 @@ def distinct_actor_windows(
     counts: dict[str, int] = {}
     for right, event in enumerate(events):
         queue.append(right)
-        counts[event.actor] = counts.get(event.actor, 0) + 1
+        value = key(event)
+        counts[value] = counts.get(value, 0) + 1
         while events[queue[0]].timestamp < event.timestamp - window:
-            dropped = events[queue.popleft()]
-            counts[dropped.actor] -= 1
-            if counts[dropped.actor] == 0:
-                del counts[dropped.actor]
+            dropped = key(events[queue.popleft()])
+            counts[dropped] -= 1
+            if counts[dropped] == 0:
+                del counts[dropped]
         if len(counts) >= threshold:
             spans.append((queue[0], queue[-1]))
     if not spans:
         return []
     return [tuple(events[start : end + 1]) for start, end in _merge_spans(spans)]
+
+
+def distinct_actor_windows(
+    events: Sequence[Event], threshold: int, window: timedelta
+) -> list[tuple[Event, ...]]:
+    """Windows holding events from >= ``threshold`` distinct actors (spraying)."""
+    return distinct_value_windows(events, threshold, window, key=lambda e: e.actor)
+
+
+def distinct_asset_windows(
+    events: Sequence[Event], threshold: int, window: timedelta
+) -> list[tuple[Event, ...]]:
+    """Windows holding events on >= ``threshold`` distinct assets (lateral movement)."""
+    return distinct_value_windows(events, threshold, window, key=lambda e: e.asset_id)

@@ -135,6 +135,7 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | EK-5 | Eklenti SDK'sı + uyum test takımı | "Çekirdeği değiştirmeden eklenti eklenir" iddiasını testle kanıtlar | 05 ✅ |
 | EK-6 | Ham log adaptörü (AIT uyumlu) | Sözleşme dışı kaynağı çekirdeği değiştirmeden sözleşmeye çevirir | 06 ⬜ |
 | EK-7 | Ölçümün yakaladığı boşlukları kapatan P-6 / P-7 / bastırma sezgiseli | F1 0.824 → 1.000; kanıtlı iyileştirme | 05 ✅ |
+| EK-9 | Ölçekte benchmark (100k olay, doğru/yanlış alarm sayımı) ve bulduğu üç tasarım hatasının düzeltilmesi | NFR-3'ü ölçer; küçük senaryoların göremediği hataları bulur | 06 ✅ |
 | EK-8 | Web paneli: puan gerekçesinin görselleştirilmesi, çalıştırma karşılaştırma, kaynak izin listesi | Açıklanabilirliği görünür kılar; panel okuma yüzeyini genişlettiği için ADR-8 ile birlikte | 06 ✅ |
 
 ---
@@ -159,6 +160,7 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | v0.3.0 | Faz 04: API, asenkron, rapor, Docker, parmak izi | 21 Aralık ✅ |
 | v0.4.0 | Faz 05: testler, CI, ölçüm düzeneği, güvenlik | 21 Aralık ✅ |
 | v0.5.0 | Web paneli, kaynak izin listesi, demo veri seti | 21 Aralık ✅ |
+| v0.6.0 | NFR-3 ölçümü; ölçekte bulunan 3 hatanın düzeltilmesi (ADR-9, 10, 11) | 21 Aralık ✅ |
 | v1.0.0 | Teslim: dokümanlar, PDF rapor, demo | 3 Ocak ⬜ |
 
 **Takvim notu.** Faz 01-05 planlanandan önce tamamlandı. Kazanılan süre şuraya

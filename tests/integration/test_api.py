@@ -78,7 +78,7 @@ def test_findings_carry_evidence_and_justification(client: Any, acceptance_csv: 
     assert finding["rule_id"] == "P-1"
     assert finding["evidence"] == ["E01", "E02", "E03"]
     assert 0 <= finding["score"] <= 100
-    assert len(finding["contributions"]) == 7
+    assert len(finding["contributions"]) == 8
     assert all(c["reason"] for c in finding["contributions"])
 
 

@@ -34,6 +34,7 @@ BaselineLookup = Callable[[str, str, str], tuple[int, float, float]]
 
 DEFAULT_WEIGHTS: Mapping[str, float] = {
     "severity_base": 25.0,
+    "rule_prior": 25.0,
     "volume": 20.0,
     "velocity": 15.0,
     "asset_criticality": 10.0,
@@ -101,6 +102,7 @@ class ExplainableRiskModel:
         weights = self._weights(ctx)
         contributions = (
             self._severity_base(evidence, weights),
+            self._rule_prior(finding, weights, ctx),
             self._volume(finding, evidence, weights, ctx),
             self._velocity(evidence, weights, ctx),
             self._asset_criticality(evidence, weights, ctx),
@@ -139,6 +141,37 @@ class ExplainableRiskModel:
             reason=(
                 f"Highest severity among the {len(evidence)} evidence events is "
                 f"{worst} of {SEVERITY_MAX}."
+            ),
+        )
+
+    def _rule_prior(
+        self, finding: Finding, weights: Mapping[str, float], ctx: AnalysisContext
+    ) -> Contribution:
+        """How serious the pattern is in itself, independent of per-event severity.
+
+        Severity is assigned per event by the source, and a successful login is
+        severity 1 everywhere. A rule built from successful logins - lateral
+        movement - therefore scored *below* three mistyped passwords until this
+        contribution existed: the 100k-event benchmark ranked a real intruder
+        last. The prior is configured per rule, capped by the weight, and is
+        zero for the contract rule P-1, so the published worked example is
+        unchanged.
+        """
+        weight = weights["rule_prior"]
+        configured = ctx.setting("risk.rule_priors", {})
+        table: Mapping[str, object] = configured if isinstance(configured, Mapping) else {}
+        prior = max(0.0, min(weight, _as_float(table.get(finding.rule_id, 0.0), 0.0)))
+        return Contribution(
+            name="rule_prior",
+            value=round(prior, 6),
+            weight=weight,
+            inputs={"rule_id": finding.rule_id, "configured_prior": prior},
+            reason=(
+                f"Pattern {finding.rule_id} carries a configured prior of {prior:+.0f}; "
+                "per-event severity alone under-states this pattern."
+                if prior > 0
+                else f"Pattern {finding.rule_id} carries no prior; its risk comes from "
+                "its evidence alone."
             ),
         )
 

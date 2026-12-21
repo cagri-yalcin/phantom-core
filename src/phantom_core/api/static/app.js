@@ -14,6 +14,7 @@ const POLL_LIMIT = 150;
 
 const CONTRIBUTION_LABELS = {
   severity_base: "Temel şiddet",
+  rule_prior: "Örüntü önceliği",
   volume: "Hacim",
   velocity: "Hız",
   asset_criticality: "Varlık kritikliği",

@@ -35,6 +35,30 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
   iddiası düzeltildi: float64'te S ≈ 1685'ten itibaren puan tam olarak 100.0
   oluyor. Pratik sınır ve yeniden ayarlama koşulu dokümana yazıldı (AIL-005)
 
+## [0.6.0] — 2026-12-21
+
+### Added
+- `scripts/benchmark.py`: sabit tohumlu, 100 bin olaylık gerçekçi bir gün ve
+  içine gömülmüş 4 saldırı. Süre, doğru ve yanlış alarm, precision ve sıralama
+  ölçülüyor. **NFR-3 karşılandı:** ortalama 5,4 sn
+- `rule_prior` — sekizinci risk katkısı: kural başına yapılandırılmış örüntü
+  önceliği (ADR-11)
+- `tests/quality/test_scale_quality.py`: ölçekte kalite için CI regresyon koruması
+- `distinct_value_windows` / `distinct_asset_windows` pencere yardımcıları
+
+### Changed
+- **Olay grafiği:** varlık kenarları yalnızca başarısız girişler arasında
+  kuruluyor. 100 bin olayda en büyük incident 91.415 → 79 (ADR-9)
+- **P-2 yatay hareket:** 10 dakika içinde, o aktör için **nadir** olan ≥3
+  varlığa erişim. 100 bin olayda yanlış alarm 598 → 0 (ADR-10)
+- Pozitif katkı bütçesi 100 → 125, `S_max` puanı 89,16 → 93,78; τ değişmedi
+- Rehberin çalışılmış örneği değişmedi (55,46), çünkü P-1'in önceliği 0
+
+### Measured
+- 100 bin olay, 5 tohum: 4/4 saldırı her seferde yakalandı; yanlış alarm 0-4;
+  ortalama precision 0,79. Aynı veride başlangıç durumu: 600 yanlış alarm,
+  precision 0,01
+
 ## [0.5.0] — 2026-12-21
 
 ### Added

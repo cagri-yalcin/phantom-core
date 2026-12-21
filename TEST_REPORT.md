@@ -1,6 +1,6 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.5.0
+**Sürüm:** 0.6.0
 **Tarih:** 2026-12-21
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
@@ -42,16 +42,16 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-186 passed in 4.18s
+194 passed in 5.52s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 114 | Pencere semantiği, içe aktarım, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı |
+| `unit` | 117 | Pencere semantiği, içe aktarım, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı |
 | `integration` | 61 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
-| `quality` | 4 | Tespit kalitesi ölçüm düzeneği |
-| **Toplam** | **186** | |
+| `quality` | 9 | Tespit kalitesi: senaryo kütüphanesi (4) ve **ölçekte kalite** (5) |
+| **Toplam** | **194** | |
 
 ### Statik denetim
 
@@ -68,7 +68,7 @@ All checks passed!
 ### Kapsam
 
 ```
-TOTAL                                                         1876    150    464     70    90%
+TOTAL                                                         1895    147    468     67    90%
 ```
 
 Satır kapsamı **%90**, NFR-6 eşiği %85. CI'da `--cov-fail-under=85` ile zorlanır.
@@ -92,7 +92,7 @@ gerçek veritabanıyla çalışır.
 |---|---|---|---|---|
 | AC-1 | İçe aktarım | 7 kayıttan 5 geçerli benzersiz, 1 tekrar, 1 geçersiz | 7 → 5 / 1 / 1 | ✅ |
 | AC-2 | Korelasyon | `u1` + `LAB-01` için ≥3 `login_failed` ilişkili bulgu | P-1, 3 olay, 120 s | ✅ |
-| AC-3 | Risk | 0-100 arası, gerekçeli, tekrarlanabilir | 55.46, 7 katkı, iki çalıştırmada aynı | ✅ |
+| AC-3 | Risk | 0-100 arası, gerekçeli, tekrarlanabilir | 55.46, 8 katkı, iki çalıştırmada aynı | ✅ |
 | AC-4 | Kanıt | E01, E02, E03 korunur | `("E01","E02","E03")` | ✅ |
 | AC-5 | Raporlama | Sayımlar + bulgular + gerekçeler | JSON ve CSV'de tamamı | ✅ |
 | AC-6 | Tekrar çalıştırma | Tutarlı sonuç, kayıtlar katlanmaz | Aynı `run_id`, aynı puan, 9 tabloda aynı satır sayısı | ✅ |
@@ -106,6 +106,7 @@ Rehberin E01-E03 senaryosu için üretilen katkılar:
 | `severity_base` | +12.50 | En yüksek şiddet 2/4 |
 | `volume` | +5.78 | 3 olay, eşik 3; logaritmik, doygunluk eşiğin 10 katında |
 | `velocity` | +2.25 | 1.50 olay/dk, otomasyon referansı 10/dk |
+| `rule_prior` | +0.00 | P-1 sözleşme kuralı, örüntü önceliği yok |
 | `asset_criticality` | +6.00 | LAB-01 kritikliği 0.80 |
 | `chain_depth` | +10.00 | 3 aşamanın 2'si |
 | `baseline_deviation` | +0.00 | Taban çizgisi yok (ilan edilmiş sıfır) |
@@ -260,8 +261,84 @@ kod incelemesi hiçbirini göstermemişti.
 
 | Madde | Durum | Not |
 |---|---|---|
-| NFR-3 (100k olay < 60 sn) | **Ölçülmedi** | Performans testi yazılmadı; Faz 06'ya kaldı |
+| NFR-3 (100k olay < 60 sn) | **Karşılandı** | Ortalama 5,4 sn, en kötü 5,8 sn; bölüm 9 |
 | NFR-7 (F1 ≥ 0.85) | Karşılandı ama kütüphane küçük | Bölüm 5.1 |
 | Kimlik doğrulama | Kapsam dışı | REQUIREMENTS bölüm 6 |
 | PostgreSQL | Uygulanmadı | Repository portu arkasında açık (ADR-4) |
 | Ham log adaptörü (EK-6) | Uygulanmadı | Faz 06 hedefi; zorunlu işlevler önce |
+
+---
+
+## 9. Ölçekte performans ve tespit kalitesi (NFR-3)
+
+```bash
+python scripts/benchmark.py --events 100000 --seed 7
+```
+
+Betik, sabit tohumdan deterministik bir sentetik gün üretir: 800 kullanıcı,
+60 sunucu; mesai saatlerinde yoğunlaşan trafik; her kullanıcının alışık olduğu
+1-4 makine; zaman zaman yanlış yazılan şifre ve ardından gelen başarılı tekrar
+deneme; rutin dosya değişiklikleri. Bu arka planın içine **4 bilinen saldırı**
+gömülür: kaba kuvvet, ele geçirme zinciri, tek varlıkta püskürtme ve yatay
+hareket. Saldırı olayları `A`, arka plan olayları `B` önekiyle işaretlenir;
+böylece her bulgu elle etiketlemeye gerek kalmadan doğru ya da yanlış alarm
+olarak sayılabilir. Ölçüm, SQLite'a yazma dahil gerçek motoru uçtan uca çalıştırır.
+
+### 9.1 Sonuç — 100.000 olay, 5 tohum
+
+| Tohum | Süre (sn) | Olay/sn | Doğru alarm | Yanlış alarm | Precision | En düşük saldırının üstündeki yanlış alarm | En büyük incident |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 5.69 | 17.580 | 6 | 1 | 0.857 | 0 | 94 |
+| 2 | 5.33 | 18.750 | 6 | 4 | 0.600 | 1 | 70 |
+| 3 | 4.93 | 20.294 | 6 | 2 | 0.750 | 0 | 64 |
+| 7 | 5.32 | 18.786 | 6 | 2 | 0.750 | 0 | 79 |
+| 42 | 5.79 | 17.272 | 6 | 0 | 1.000 | 0 | 95 |
+
+- **NFR-3 karşılandı:** ortalama 5,4 sn, en kötü 5,8 sn; sınır 60 sn.
+- **Gömülü saldırıların 4'ü de, 5 tohumun 5'inde yakalandı.**
+- Yanlış alarm: 100 bin olayda 0-4. Ortalama precision 0,79.
+
+### 9.2 Ölçek testinin bulduğu üç tasarım hatası
+
+Senaryo kütüphanesi bunların hiçbirini göremezdi, çünkü içinde sıradan
+kullanıcı yoktu. Üçü de yalnızca gerçekçi bir arka plan trafiği altında ortaya
+çıktı. Aynı veri (tohum 7) üzerinde önce ve sonra:
+
+| | Başlangıç | Sonra |
+|---|---:|---:|
+| En büyük incident | 91.415 olay | 79 olay |
+| Toplam bulgu | 606 | 8 |
+| Yanlış alarm | 600 | 2 |
+| P-2 yanlış alarm | 598 | 0 |
+| `high` ve üstü bulgu | 370 | 3 |
+| Precision | 0,010 | 0,750 |
+| Yatay hareket bulgusunun puanı | — | 27,88 → 53,76 |
+
+| # | Hata | Düzeltme | Karar |
+|---|---|---|---|
+| 1 | Varlığı paylaşan her olayın bağlanması, ortamı tek incident'a zincirledi | Varlık kenarları yalnızca başarısız girişler arasında | ADR-9 |
+| 2 | P-2 tüm verideki farklı varlıkları sayıyordu; pencere eklemek de yetmedi (598 → 1.461) | Kısa sürede **nadir** varlıklara erişim | ADR-10 |
+| 3 | Kurala kör risk modeli gerçek saldırganı en sona koyuyordu | Kural başına örüntü önceliği | ADR-11 |
+
+### 9.3 Dürüst okuma
+
+- **Üretecin kendisi de bir kez düzeltildi.** İlk versiyon başarısız girişleri
+  bağımsız olaylar olarak üretiyordu. Gerçek bir kullanıcı şifresini yanlış
+  yazınca saniyeler içinde tekrar dener ve girer. Düzeltilmiş üreteçte her
+  başarısız girişin %90'ını başarılı bir tekrar takip ediyor, %10'u ise
+  kurtarılmadan kalıyor. Bu değişiklik P-3 ve P-7'nin arka plandaki yanlış
+  alarmlarını kendiliğinden sildi; yani bastırma sezgiseli tasarlandığı iş için
+  çalışıyor. Ama aynı zamanda şunu da gösteriyor: **benchmark sonuçları,
+  üretecin varsayımları kadar gerçekçi.**
+- **Kalan yanlış alarmların çoğu P-1.** Bunlar 5 dakika içinde şifresini 3 kez
+  yanlış giren sıradan kullanıcılar. P-1 sözleşmenin kuralı ve bunlar kuralı
+  harfiyen sağlıyor; kural değiştirilmedi. Çoğu `low` ya da `medium` seviyede.
+- **Tohum 2'de bir sıralama hatası kaldı.** Eşiğin tam sınırında (5 aktör)
+  kalan ve bastırılamayan bir yanlış P-3, iki gerçek saldırının üstüne çıktı.
+  Öncelikleri daha fazla oynatmak mümkündü; yapılmadı. Bu noktadan sonrası
+  kendi ürettiğimiz veriye göre ince ayar olurdu (ADR-11).
+- **Regresyon koruması.** `tests/quality/test_scale_quality.py` aynı üreteci
+  CI'da 30 bin olayla çalıştırır. Şunları zorlar: 4 saldırının hepsi bulunur,
+  yanlış alarm ≤ 3, hiçbir sıradan kullanıcı P-2'yi tetiklemez, en büyük
+  incident ≤ 500 olay, ele geçirme zinciri her yanlış alarmın üstündedir.
+

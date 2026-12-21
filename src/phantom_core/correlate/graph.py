@@ -17,13 +17,17 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 
 from phantom_core.domain.models import Event, Finding, Incident, Stage
-from phantom_core.domain.windows import distinct_actor_windows
+from phantom_core.domain.windows import distinct_actor_windows, distinct_asset_windows
 from phantom_core.ports import AnalysisContext
 
 DEFAULT_WINDOW_SECONDS = 300
 DEFAULT_FAILED_LOGIN_THRESHOLD = 3
 DEFAULT_SPRAY_DISTINCT_ACTORS = 5
-DEFAULT_LATERAL_DISTINCT_ASSETS = 2
+DEFAULT_LATERAL_DISTINCT_ASSETS = 3
+DEFAULT_LATERAL_WINDOW_SECONDS = 600
+#: An asset counts toward lateral movement only if this actor reached it at most
+#: this many times in the analysed data. Habitual machines do not count.
+DEFAULT_LATERAL_RARE_MAX_ACCESSES = 2
 #: Upper bound on how long one correlated session may run before it is cut.
 #: Without this, a continuously active asset merges into a single giant
 #: incident and every finding inherits its stage depth.
@@ -174,7 +178,14 @@ class GraphCorrelator:
         buckets: dict[str, list[int]] = {}
         for index, event in enumerate(ordered):
             buckets.setdefault(f"actor:{event.actor}", []).append(index)
-            buckets.setdefault(f"asset:{event.asset_id}", []).append(index)
+            # Asset edges only between failed logins. On a busy server some
+            # event happens every few seconds, so linking *every* event that
+            # shares an asset chains the whole estate into one incident: the
+            # 100k-event benchmark produced a single incident of 91,415 events,
+            # and every finding inherited its stage depth. The only pattern that
+            # needs a cross-actor asset edge is spraying, which is failed logins.
+            if stages.get(event.event_type) is Stage.RECON_ACCESS:
+                buckets.setdefault(f"asset:{event.asset_id}", []).append(index)
 
         for key in sorted(buckets):
             indices = buckets[key]
@@ -370,9 +381,35 @@ class GraphCorrelator:
         stages: Mapping[str, Stage],
         incident_of: Mapping[str, str],
     ) -> list[Finding]:
-        """P-2: one actor gaining access on several assets. Invisible to per-asset grouping."""
+        """P-2: one actor reaching several assets that are new to them, within minutes.
+
+        The first version counted distinct assets over the whole input. On a
+        realistic day almost every user logs in to two or three of their usual
+        machines, and the 100k-event benchmark returned 598 false alarms. A time
+        window alone did not fix it: it produced 1,461, because busy users hop
+        between their *usual* three or four machines within minutes all day.
+
+        What separates the two is novelty. An intruder reaches machines once
+        each; a user returns to the same machines dozens of times. So an asset
+        counts toward this rule only when the actor reached it rarely in the
+        analysed data, and the rule fires when several such assets are reached
+        within a short window. Novelty is computed from the input itself, so the
+        rule stays a pure function of its data (no stored history).
+
+        Known blind spot: a compromised account used *heavily* on the new
+        machines makes them look habitual. Cross-run first-seen history would
+        close it, and needs the baseline store that is off by default (ADR-7).
+        """
         threshold = _int_setting(
             ctx, "correlation.lateral_distinct_assets", DEFAULT_LATERAL_DISTINCT_ASSETS
+        )
+        window = timedelta(
+            seconds=_int_setting(
+                ctx, "correlation.lateral_window_seconds", DEFAULT_LATERAL_WINDOW_SECONDS
+            )
+        )
+        rare_max = _int_setting(
+            ctx, "correlation.lateral_rare_max_accesses", DEFAULT_LATERAL_RARE_MAX_ACCESSES
         )
         per_actor: dict[str, list[Event]] = {}
         for event in ordered:
@@ -381,32 +418,36 @@ class GraphCorrelator:
 
         findings: list[Finding] = []
         for actor in sorted(per_actor):
-            access_events = per_actor[actor]
-            assets = sorted({e.asset_id for e in access_events})
-            if len(assets) < threshold:
-                continue
-            evidence = tuple(e.event_id for e in access_events)
-            span = (access_events[-1].timestamp - access_events[0].timestamp).total_seconds()
-            findings.append(
-                Finding(
-                    finding_id=Finding.make_id(RULE_LATERAL_MOVEMENT, evidence),
-                    rule_id=RULE_LATERAL_MOVEMENT,
-                    plugin=self.plugin_id,
-                    title=(
-                        f"Lateral movement: '{actor}' authenticated on {len(assets)} assets "
-                        f"({', '.join(assets)})"
-                    ),
-                    evidence=evidence,
-                    incident_id=incident_of.get(evidence[0]),
-                    details={
-                        "actor": actor,
-                        "distinct_assets": len(assets),
-                        "threshold": threshold,
-                        "count": len(access_events),
-                        "span_seconds": span,
-                    },
+            accesses = per_actor[actor]
+            visits: dict[str, int] = {}
+            for event in accesses:
+                visits[event.asset_id] = visits.get(event.asset_id, 0) + 1
+            novel = [e for e in accesses if visits[e.asset_id] <= rare_max]
+            for cluster in distinct_asset_windows(novel, threshold, window):
+                assets = sorted({e.asset_id for e in cluster})
+                evidence = tuple(e.event_id for e in cluster)
+                span = (cluster[-1].timestamp - cluster[0].timestamp).total_seconds()
+                findings.append(
+                    Finding(
+                        finding_id=Finding.make_id(RULE_LATERAL_MOVEMENT, evidence),
+                        rule_id=RULE_LATERAL_MOVEMENT,
+                        plugin=self.plugin_id,
+                        title=(
+                            f"Lateral movement: '{actor}' reached {len(assets)} rarely used "
+                            f"assets within {int(span)}s ({', '.join(assets)})"
+                        ),
+                        evidence=evidence,
+                        incident_id=incident_of.get(evidence[0]),
+                        details={
+                            "actor": actor,
+                            "distinct_assets": len(assets),
+                            "threshold": threshold,
+                            "count": len(cluster),
+                            "span_seconds": span,
+                            "rare_max_accesses": rare_max,
+                        },
+                    )
                 )
-            )
         return findings
 
     def _compromise_chains(

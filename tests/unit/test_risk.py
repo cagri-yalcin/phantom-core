@@ -81,7 +81,7 @@ def test_every_contribution_carries_a_reason(settings: dict[str, Any]) -> None:
         _finding(events), {e.event_id: e for e in events}, None, _context(settings)
     )
     assert scored.risk is not None
-    assert len(scored.risk.contributions) == 7
+    assert len(scored.risk.contributions) == 8
     for contribution in scored.risk.contributions:
         assert contribution.reason.strip()
         assert contribution.inputs
@@ -209,6 +209,7 @@ def test_worked_example_matches_the_architecture_document(settings: dict[str, An
     assert scored.risk is not None
     expected = {
         "severity_base": 12.5,
+        "rule_prior": 0.0,
         "volume": 5.78,
         "velocity": 2.25,
         "asset_criticality": 6.0,
@@ -237,3 +238,45 @@ def test_a_finding_with_no_resolvable_evidence_scores_zero(settings: dict[str, A
     assert scored.risk is not None
     assert scored.risk.score == 0.0
     assert scored.risk.level is RiskLevel.INFO
+
+
+def test_rule_prior_lifts_a_pattern_whose_events_are_low_severity(
+    settings: dict[str, Any],
+) -> None:
+    """Lateral movement is made of severity-1 successful logins; the prior is what ranks it."""
+    events = [
+        make_event(f"L{i}", minutes=i, event_type="login_success", severity=1,
+                   asset_id=f"LAB-0{i}")
+        for i in range(4)
+    ]
+    model = ExplainableRiskModel()
+    by_id = {e.event_id: e for e in events}
+    as_lateral = model.score(_finding(events, rule_id="P-2"), by_id, None, _context(settings))
+    as_burst = model.score(_finding(events, rule_id="P-1"), by_id, None, _context(settings))
+    assert as_lateral.risk is not None and as_burst.risk is not None
+    prior = as_lateral.risk.contribution("rule_prior")
+    assert prior is not None and prior.value == 20.0
+    assert as_lateral.risk.score > as_burst.risk.score
+
+
+def test_rule_prior_is_capped_by_its_weight(settings: dict[str, Any]) -> None:
+    settings["risk"]["rule_priors"]["P-1"] = 999
+    events = [make_event(f"E{i}", minutes=i) for i in range(3)]
+    scored = ExplainableRiskModel().score(
+        _finding(events), {e.event_id: e for e in events}, None, _context(settings)
+    )
+    assert scored.risk is not None
+    prior = scored.risk.contribution("rule_prior")
+    assert prior is not None
+    assert prior.value == settings["risk"]["weights"]["rule_prior"]
+
+
+def test_unknown_rule_gets_no_prior(settings: dict[str, Any]) -> None:
+    events = [make_event(f"E{i}", minutes=i) for i in range(3)]
+    scored = ExplainableRiskModel().score(
+        _finding(events, rule_id="X-404"), {e.event_id: e for e in events}, None,
+        _context(settings),
+    )
+    assert scored.risk is not None
+    prior = scored.risk.contribution("rule_prior")
+    assert prior is not None and prior.value == 0.0

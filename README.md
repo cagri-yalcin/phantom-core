@@ -11,14 +11,15 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 186 geçiyor · satır kapsamı %90 |
+| **Test** | 194 geçiyor · satır kapsamı %90 |
+| **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | precision 1.000 · recall 1.000 · F1 1.000 (11 etiketli senaryo) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
 | **CI** | Ubuntu + Windows × Python 3.10 / 3.13 |
 
 ![Phantom Core paneli](docs/assets/panel.png)
 
-*Panel: bulgular puana göre sıralı; sağda seçili bulgunun puanını oluşturan yedi
+*Panel: bulgular puana göre sıralı; sağda seçili bulgunun puanını oluşturan sekiz
 katkı, sıfır ekseninin iki yanına çizilmiş halde. Negatif katkılar (burada
 tazelik azalması) puanı görünür biçimde aşağı çekiyor.*
 
@@ -31,7 +32,7 @@ tazelik azalması) puanı görünür biçimde aşağı çekiyor.*
 
 Platformun tamamı bu cümlenin sonuçlarından ibaret:
 
-**Katkı bazlı risk.** Puan tek bir sayı değil; yedi adlandırılmış, imzalı
+**Katkı bazlı risk.** Puan tek bir sayı değil; sekiz adlandırılmış, imzalı
 katkının toplamı. Her katkı hangi girdiden hesaplandığını ve puanı neden
 oynattığını taşıyor.
 
@@ -86,6 +87,7 @@ Puanın gerekçesi, raporun içinde:
 | Katkı | Değer | Gerekçe |
 |---|---:|---|
 | `severity_base` | +12.50 | En yüksek şiddet 2/4 |
+| `rule_prior` | +0.00 | P-1 sözleşme kuralı, örüntü önceliği yok |
 | `volume` | +5.78 | 3 olay, eşik 3; logaritmik |
 | `velocity` | +2.25 | 1.50 olay/dk, otomasyon referansı 10/dk |
 | `asset_criticality` | +6.00 | LAB-01 kritikliği 0.80 |
@@ -129,7 +131,7 @@ phantom-core --db phantom.db serve
 | Çalıştırmalar | Geçmiş analizler, sayımlarıyla |
 | Özet | Toplam / geçerli / tekrar / hatalı kayıt, olay zinciri ve bulgu sayısı |
 | Bulgular | Puana göre sıralı, seviye renkleriyle |
-| **Puanın gerekçesi** | Seçili bulgunun 7 katkısı, gerekçeleriyle, işaretli çubuk grafik olarak |
+| **Puanın gerekçesi** | Seçili bulgunun 8 katkısı, gerekçeleriyle, işaretli çubuk grafik olarak |
 | Olay zincirleri | Aktörler, varlıklar ve aşamalar |
 | Karşılaştır | İki çalıştırma arasındaki fark **ve farkın kaynağı** (veri / konfig / kural seti / kod) |
 | Parmak izi | Çalıştırmanın beş bileşeni |
@@ -141,6 +143,28 @@ yeniden üretilir.
 Panelin harici bağımlılığı yok: CDN, çerçeve ve derleme adımı yok. Veriler
 sayfaya yalnızca `textContent` ile basılıyor ve sıkı bir CSP uygulanıyor;
 ayrıntılar [SECURITY.md](SECURITY.md) bölüm 4.1'de.
+
+---
+
+## Performans ve ölçekte kalite
+
+```bash
+python scripts/benchmark.py --events 100000 --seed 7
+```
+
+Sabit tohumlu sentetik bir gün: 800 kullanıcı, 60 sunucu ve içine gömülmüş 4
+bilinen saldırı. 5 farklı tohumda sonuç:
+
+| | |
+|---|---|
+| Süre | ortalama **5,4 sn**, en kötü 5,8 sn (NFR-3 sınırı 60 sn) |
+| Gömülü saldırılar | **4/4**, her tohumda |
+| Yanlış alarm | 100 bin olayda 0-4 |
+
+Ölçek testi, küçük senaryoların göremediği üç tasarım hatasını ortaya çıkardı.
+İlk çalıştırmada 100 bin olayda **600 yanlış alarm** vardı ve bütün ortam tek bir
+91.415 olaylık olay zincirine bağlanıyordu. Bulunan hatalar ve düzeltmeleri:
+[TEST_REPORT.md](TEST_REPORT.md) bölüm 9, kararlar ARCHITECTURE ADR-9, 10, 11.
 
 ---
 
@@ -234,7 +258,7 @@ Yalnızca yerel/sentetik veri işlenir — ayrıntı: [SECURITY.md](SECURITY.md)
 | Kural | Nerede | Ne yakalar |
 |---|---|---|
 | **P-1** | `failed_login_threshold` eklentisi | Aynı actor+asset, 5 dk içinde ≥3 `login_failed` — *sözleşmenin asgari kuralı* |
-| **P-2** | Korelatör | Yatay hareket: bir aktör ≥2 varlıkta kimlik doğruluyor |
+| **P-2** | Korelatör | Yatay hareket: bir aktör 10 dk içinde **kendisi için nadir** ≥3 varlığa giriyor |
 | **P-3** | Korelatör | Parola püskürtme: bir varlıkta ≥5 farklı aktör başarısız |
 | **P-4** | Korelatör | Ele geçirme zinciri: başarısız girişler → başarılı giriş → erişim sonrası etkinlik |
 | **P-5** | `post_access_activity` eklentisi | Erişim sonrası etkinlik yığılması (≥1 olay şiddet ≥3) |
@@ -304,11 +328,12 @@ karar (ADR) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 186 test
-pytest -m unit                              # 114
+pytest                                      # 194 test
+pytest -m unit                              # 117
 pytest -m integration                       # 61
 pytest -m e2e                               # 7  (AC-1 … AC-6)
-pytest -m quality -s                        # 4  (tespit kalitesi ölçümü)
+pytest -m quality -s                        # 9  (senaryo kütüphanesi + ölçekte kalite)
+python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
 pytest --cov=phantom_core --cov-fail-under=85
 mypy && ruff check src tests scripts
 python scripts/risk_scale_check.py          # risk ölçeği doğrulaması
@@ -324,10 +349,10 @@ yakaladığı beş hata: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-8 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-11 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | 15 kayıt: 2 kabul, **13 reddedilen ya da düzeltilen AI önerisi veya hatası** |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | 17 kayıt: 2 kabul, **15 reddedilen ya da düzeltilen AI önerisi veya hatası** |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |
@@ -347,7 +372,9 @@ Teslim raporunda da açıkça yazılı:
    Kütüphaneyi de tespit mantığını da aynı kişi yazdı. İlk ölçüm 0.824'tü;
    bilerek zorlayıcı senaryolar eklendikten sonra üç boşluk bulunup kapatıldı.
    Ayrıntı: TEST_REPORT bölüm 5.
-5. NFR-3 (100k olay < 60 sn) henüz ölçülmedi.
+5. Ölçekte yanlış alarmların çoğu sözleşme kuralı P-1'den geliyor (5 dk'da 3
+   kez şifre yanlış giren kullanıcılar); kural değiştirilmedi. Benchmark
+   sonuçları üretecin varsayımları kadar gerçekçi (TEST_REPORT bölüm 9.3).
 6. Ham log adaptörü (EK-6) uygulanmadı; zorunlu işlevler önceliklendirildi.
 
 ---

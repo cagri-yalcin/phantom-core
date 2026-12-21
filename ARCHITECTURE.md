@@ -392,8 +392,30 @@ Grafik her iki kenar tipini aynı anda taşıdığı için bu iki örüntü de t
 ### 6.2 Kuruluş
 
 - **Düğüm:** doğrulanmış olay.
-- **Kenar:** `|t_i − t_j| ≤ W` **ve** (`actor_i = actor_j` **veya** `asset_i = asset_j`).
+- **Aktör kenarı:** `|t_i − t_j| ≤ W` **ve** `actor_i = actor_j`.
+- **Varlık kenarı:** `|t_i − t_j| ≤ W` **ve** `asset_i = asset_j` **ve** iki olay
+  da `recon_access` aşamasında (başarısız giriş). Bkz. ADR-9.
 - **Bileşen:** birleştirme-bulma (union-find) ile bağlı bileşenler → `Incident`.
+
+### ADR-9 — Varlık kenarları yalnızca başarısız girişler arasında
+
+**Problem.** İlk tasarımda aynı varlığı paylaşan **her** olay çifti pencere
+içindeyse bağlanıyordu. 7 satırlık örnekte ve senaryo kütüphanesinde sorun
+görünmedi. 100 bin olaylık benchmark'ta ise yoğun bir sunucuda birkaç saniyede
+bir mutlaka başka bir olay olduğu için bütün ortam **tek bir 91.415 olaylık
+incident'a** zincirlendi. Her bulgu o incident'ın aşama derinliğini miras aldı,
+`chain_depth` katkısı her bulguda +20 oldu ve 606 bulgudan 370'i `high` çıktı.
+
+**Karar.** Varlık üzerinden aktörler arası bağa yalnızca bir örüntünün ihtiyacı
+var: parola püskürtme, yani başarısız girişler. Yatay hareket ve ele geçirme
+zinciri aynı aktörün olayları; aktör kenarı onları zaten bağlıyor.
+
+**Sonuç.** En büyük incident 91.415 → 64-95 olay (5 farklı tohum).
+
+**Bedel.** Aynı makinede farklı aktörlerin başarılı oturumları artık
+ilişkilendirilmiyor. Örneğin iki ayrı hesabın aynı anda aynı makinede
+çalışması tek bir incident altında görünmez.
+
 
 **Karmaşıklık.** Saf kurulum O(n²). Uygulama, olayları `actor` ve `asset_id`
 kovalarına ayırıp her kovayı zamana göre sıralar ve kayan pencere içinde
@@ -417,14 +439,38 @@ bileşen temsilcisi bileşendeki en küçük `event_id` seçilir. Böylece `inci
 | Kod | Örüntü | Koşul | Kaynak |
 |---|---|---|---|
 | P-1 | Başarısız giriş yığılması | aynı actor+asset, ≤5 dk içinde ≥3 `login_failed` | **rehberin asgari kuralı** — `failed_login_threshold` eklentisi |
-| P-2 | Yatay hareket | aynı actor, ≥2 farklı asset, en az bir `access` aşaması | EK-1 |
+| P-2 | Yatay hareket | aynı actor, **10 dk içinde ≥3 farklı ve bu aktör için nadir** asset'e `access` (ADR-10) | EK-1 |
 | P-3 | Parola püskürtme | aynı asset, ≥N farklı actor `login_failed` | EK-1 |
 | P-4 | Başarılı ele geçirme zinciri | aynı actor: `recon_access`+ → `access` → `post_access`, zaman sıralı | EK-1 |
+| P-7 | Filo çapında püskürtme | pencere içinde ≥8 farklı actor, ≥2 asset `login_failed`; paylaşılan terminal bastırması | EK-7 |
 
 P-1 asgari işlev olduğu için **eklenti olarak** gerçeklenir
 (`failed_login_threshold`), korelatör içinde değil: aksi halde aynı kural iki
 yerde üretilir ve ikisinden biri sessizce bayatlardı. Korelatör yalnızca grafiğe
 ihtiyaç duyan örüntüleri (P-2, P-3, P-4) üretir.
+
+### ADR-10 — Yatay hareket "yenilik" ile tanımlanır
+
+**Problem.** P-2'nin ilk hali analiz edilen tüm verideki farklı varlıkları
+sayıyordu. Gerçekçi bir günde neredeyse her kullanıcı alışık olduğu 2-3 makineye
+giriyor; benchmark **598 yanlış alarm** verdi. Kurala zaman penceresi eklemek
+yetmedi, sonuç **1.461** oldu: yoğun kullanıcılar alışık oldukları makineler
+arasında dakikalar içinde gidip geliyor.
+
+**Karar.** Yatay hareketi ayıran şey hız ya da genişlik değil, **yenilik**.
+Saldırgan makinelere birer kez ulaşır; kullanıcı aynı makinelere onlarca kez
+döner. Bir varlık ancak bu aktörün analiz edilen veride ona en fazla 2 kez
+eriştiği durumda sayılır; kural, 10 dakika içinde bu türden ≥3 varlığa
+ulaşıldığında tetiklenir. Yenilik girdinin kendisinden hesaplanır, dolayısıyla
+kural verisinin saf fonksiyonu olarak kalır (saklanan bir geçmiş yok).
+
+**Sonuç.** P-2 yanlış alarmları 598 → 0. Gömülü saldırgan 5 tohumun 5'inde de
+yakalandı.
+
+**Bilinen kör nokta.** Ele geçirilmiş bir hesap yeni makinelerde **yoğun**
+kullanılırsa o makineler alışılmış görünür. Bunu kapatmak için çalıştırmalar
+arası "ilk kez görülme" geçmişi gerekir; o da varsayılan olarak kapalı olan
+taban çizgisi deposuna bağlı (ADR-7).
 
 İkinci eklenti `post_access_activity` (**P-5**) erişim sonrası etkinlik
 yığılmasını yakalar: aynı actor+asset için pencere içinde ≥3 `file_changed` /
@@ -443,6 +489,7 @@ Bulgu `F`, kanıt olayları `E` (|E| = n), kural eşiği `thr`, referans zaman `
 | # | Katkı | Formül | İşaret | Neden |
 |---|---|---|---|---|
 | 1 | `severity_base` | `w₁ · max(sev)/4` | + | En kötü olay tabanı belirler |
+| 1b | `rule_prior` | `min(w, prior[rule_id])` (konfigden, 0-25) | + | Örüntünün kendisinin ciddiyeti; bkz. ADR-11 |
 | 2 | `volume` | `w₂ · min(1, ln(1+n/thr) / ln(1+V))` | + | 3→6 artışı 300→600'den anlamlı; logaritmik |
 | 3 | `velocity` | `w₃ · min(1, rate/R)`, `rate = n/max(span_dk,1)` | + | 10 saniyede 3 deneme ≠ 5 dakikada 3 deneme (otomasyon) |
 | 4 | `asset_criticality` | `w₄ · (crit(asset) − 0.5) · 2` | ± | Tanımsız varlık nötr (Q-4) |
@@ -452,6 +499,26 @@ Bulgu `F`, kanıt olayları `E` (|E| = n), kural eşiği `thr`, referans zaman `
 
 Taban çizgisi yoksa 6. katkı 0'dır ve gerekçesi *"taban çizgisi yok"* yazar —
 sessizce sıfır değil, **açıkça** sıfır.
+
+### ADR-11 — Örüntü önceliği (sekizinci katkı)
+
+**Problem.** Model kurala kördü. Olay şiddeti kaynak tarafından olay başına
+atanıyor ve başarılı giriş her yerde şiddet 1. Benchmark'ta gerçek saldırganın
+yatay hareket bulgusu **27,88 puanla en sona** düştü; şifresini üç kez yanlış
+giren sıradan bir kullanıcı (51,88) bile üstündeydi.
+
+**Karar.** Kural başına yapılandırılmış bir `rule_prior` katkısı (0-25):
+P-1 0, P-5 5, P-3 10, P-6 10, P-7 15, P-2 20, P-4 25. P-1 sözleşme kuralı
+olduğu için 0'da kaldı; bu sayede yayımlanan çalışılmış örnek (55,46) değişmedi.
+
+**Sonuç.** Yatay hareket 27,88 → 53,76. Tam ele geçirme zinciri 73,04 → 84,53
+(`critical`). 5 tohumun 4'ünde her gerçek saldırı her yanlış alarmın üstünde.
+
+**Bilinçli olarak durulan yer.** Tohum 2'de, eşiğin tam sınırında (5 aktör)
+kalan ve bastırılamayan bir yanlış P-3 iki gerçek saldırının üstüne çıktı. Bunu
+düzeltmek için öncelikleri daha fazla oynatmak mümkündü; yapılmadı. Bu noktadan
+sonrası, kendi ürettiğimiz veriye göre ince ayar olurdu. Ölçüm olduğu gibi
+raporlandı (TEST_REPORT bölüm 9).
 
 ### 7.2 Sınırlama: doygunluk
 
@@ -464,7 +531,7 @@ score = 100 · (1 − e^(−S/τ))
 |---|---|---|
 | `S` içinde monoton artan | Sıralama her zaman korunur | `scripts/risk_scale_check.py` |
 | `0 ≤ score ≤ 100` | Aralık şartı sağlanır | aynı betik |
-| Pratik tavan bastırılmıyor | Mevcut kural setinin pozitif katkı bütçesi `S_max = 100`; bu da `89.16` puana karşılık gelir | aynı betik |
+| Pratik tavan bastırılmıyor | Mevcut kural setinin pozitif katkı bütçesi `S_max = 125` (ADR-11 ile 100'den); bu da `93.78` puana karşılık gelir | aynı betik |
 
 **Düzeltme (2026-12-21).** Bu bölümün ilk taslağında "fonksiyon asimptotiktir,
 hiçbir zaman 100'e ulaşmaz, dolayısıyla farklı iki `S` asla aynı puana oturmaz"
@@ -473,15 +540,16 @@ yazıyordu. Betik çalıştırılınca bu iddianın **float64'te yanlış** oldu
 İddia matematikte doğru, kayan noktada değil. Doğru ifade şudur:
 
 > Sıralama, `S < 1685` aralığında korunur. Mevcut kural setinin pozitif katkı
-> bütçesi `S_max = 100` olduğu için bu sınır gerçekçi hiçbir bulgu tarafından
+> bütçesi `S_max = 125` olduğu için bu sınır gerçekçi hiçbir bulgu tarafından
 > zorlanmaz; ileride eklenecek katkılar bütçeyi 1685'in üzerine çıkarırsa `τ`
 > yeniden ayarlanmalıdır.
 
 Kayıt: `AI_USAGE_LOG.md` AIL-005.
 
-**`τ = 45` seçimi.** `S_max = 100` → `89.16` puan. Üstteki ~11 puanlık boşluk
-bilinçli bırakıldı: yeni bir katkı eklendiğinde tüm ölçeğin yeniden
-ayarlanması gerekmesin diye. Alternatif `τ = 60` denendi; `S_max` puanı `81.1`
+**`τ = 45` seçimi.** İlk bütçede `S_max = 100` → `89.16` puan idi ve üstteki
+~11 puanlık boşluk, yeni bir katkı eklendiğinde ölçeğin yeniden ayarlanması
+gerekmesin diye bilinçli bırakılmıştı. ADR-11'deki örüntü önceliği tam olarak bu
+boşluğu kullandı: `S_max = 125` → `93.78`, τ değişmeden. Alternatif `τ = 60` denendi; `S_max` puanı `81.1`
 çıktığı için `critical` eşiği (80) neredeyse erişilemez hale geliyordu.
 
 **ADR-2 — Karar: klipleme yerine doygunluk.**
@@ -543,6 +611,7 @@ E03 10:02 olduğu için yaş **58 dakika**.
 | Katkı | Değer | Gerekçe |
 |---|---:|---|
 | `severity_base` | +12.50 | En yüksek şiddet 2/4 |
+| `rule_prior` | +0.00 | P-1 sözleşme kuralı, öncelik yok |
 | `volume` | +5.78 | 3 olay, eşik 3 — eşiğin tam üstünde |
 | `velocity` | +2.25 | 1.50 olay/dk — otomasyon referansının (10/dk) altında |
 | `asset_criticality` | +6.00 | LAB-01 kritikliği 0.80 (nötrün üstünde) |
@@ -766,7 +835,7 @@ tarafından servis ediliyor.
 | Çalıştırma listesi ve sayımlar | `GET /runs` |
 | Kayıt / geçerli / tekrar / hatalı kartları | `GET /analyses/{id}/report?format=json` |
 | Bulgular tablosu (puana göre sıralı) | `GET /analyses/{id}/findings` |
-| **Puanın gerekçesi** — 7 katkının imzalı çubuk grafiği | aynı uç, `contributions` alanı |
+| **Puanın gerekçesi** — 8 katkının imzalı çubuk grafiği | aynı uç, `contributions` alanı |
 | Olay zincirleri ve aşamaları | `GET /analyses/{id}/incidents` |
 | İki çalıştırmanın farkı ve **farkın kaynağı** | `GET /runs/diff` |
 | Yeni analiz için dosya seçici | `GET /sources` |
@@ -805,3 +874,6 @@ Dışarıdaki yol `SOURCE_FORBIDDEN` (403), izinli dizindeki olmayan dosya
 | ADR-6 | Veriden türeyen referans zaman | `datetime.now()` | Duvar saati tekrarlanabilirliği bozar |
 | ADR-7 | Taban çizgisi öğrenmesi varsayılan kapalı; açıkken parmak izine girer | Öğrenmeyi parmak izi dışında tutmak | Sessizce değişen puan tasarım tezine aykırı |
 | ADR-8 | Kaynak dosyalar için çözümlenmiş yol + izin listesi | İstekteki yolu olduğu gibi okumak | Panel, okuma yüzeyini tarayıcıya açıyor |
+| ADR-9 | Varlık kenarları yalnızca başarısız girişler arasında | Varlığı paylaşan her olayı bağlamak | 100k olayda tek bir 91.415 olaylık incident |
+| ADR-10 | Yatay hareket = kısa sürede nadir varlıklara erişim | Tüm veride ya da pencerede farklı varlık saymak | 598, sonra 1.461 yanlış alarm |
+| ADR-11 | Kural başına örüntü önceliği | Kurala kör model | Gerçek saldırgan en sona düşüyordu |

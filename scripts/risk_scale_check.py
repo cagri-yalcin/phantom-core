@@ -13,6 +13,7 @@ import math
 
 WEIGHTS = {
     "severity_base": 25.0,
+    "rule_prior": 25.0,
     "volume": 20.0,
     "velocity": 15.0,
     "asset_criticality": 10.0,
@@ -42,6 +43,7 @@ def contributions(
     rate = n / max(span_minutes, 1.0)
     return {
         "severity_base": WEIGHTS["severity_base"] * severity_max / 4,
+        "rule_prior": 0.0,  # P-1, the contract rule, carries no prior
         "volume": WEIGHTS["volume"]
         * min(1.0, math.log(1 + n / threshold) / math.log(1 + VOLUME_REFERENCE)),
         "velocity": WEIGHTS["velocity"] * min(1.0, rate / RATE_REFERENCE_PER_MIN),

@@ -18,7 +18,12 @@ correlation:
   # Fraction of failing actors that must also succeed on the same asset for a
   # spray candidate to be treated as a shared terminal rather than an attack.
   spray_benign_success_ratio: 0.6
-  lateral_distinct_assets: 2
+  # P-2: distinct assets reached by one actor within the lateral window.
+  lateral_distinct_assets: 3
+  lateral_window_seconds: 600
+  # Only assets this actor reached at most this often count as novel;
+  # habitual machines never contribute to lateral movement.
+  lateral_rare_max_accesses: 2
   # P-6: volume over hours, as opposed to P-1's burst rate over minutes.
   sustained_window_seconds: 7200
   sustained_threshold: 15
@@ -39,8 +44,21 @@ risk:
     # different run rather than a silently different score (ADR-7).
     enabled: false
     scope: actor_asset
+  # Per-rule pattern prior (0-25). Severity is set per event by the source and a
+  # successful login is always severity 1, so rules built from successful
+  # logins would otherwise rank below a few mistyped passwords. P-1 is the
+  # contract rule and stays at 0, which keeps the published worked example.
+  rule_priors:
+    P-1: 0      # failed-login burst: as often a typo storm as an attack
+    P-2: 20     # lateral movement via novel assets: credentials already in use
+    P-3: 10     # spraying one asset
+    P-4: 25     # all three intrusion stages, in order
+    P-5: 5      # post-access activity burst
+    P-6: 10     # deliberate low-and-slow evasion
+    P-7: 15     # spraying spread across the fleet
   weights:
     severity_base: 25.0
+    rule_prior: 25.0
     volume: 20.0
     velocity: 15.0
     asset_criticality: 10.0
