@@ -70,8 +70,9 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-021 | Yılsız syslog damgası için yıl ve saat dilimi seçimi | **Kabul, bir koşulla** | Seçenekler ADR-6 ve NFR-2'ye karşı tartıldı (ADR-12) |
 | AIL-022 | Jüri gözüyle dış inceleme: DNS rebinding, CSV formül enjeksiyonu, compose portu | Kabul | Çalıştırılarak denendi: curl ile Host başlığı, düzeltme geri alınınca kırmızı olan test |
 | AIL-023 | README'nin F1 başlığı ve sınırsız `config_overrides` | **Düzeltme** | Benchmark tablosuyla karşılaştırma; `window_seconds = 10^15` isteğinin 202 alması |
+| AIL-024 | ROADMAP'te var denen ama olmayan indirme betiği; ATT&CK Navigator katmanı | **Düzeltme** | `scripts/` listesi ile ROADMAP risk tablosunun karşılaştırılması |
 
-**23 kayıt: 4 kabul, 19 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**24 kayıt: 4 kabul, 20 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
 18 düzeltmenin 11'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
@@ -869,5 +870,35 @@ CLI `--set` sınırlanmadı: yerel kullanıcının kendi makinesindeki tercihi.
 **Doğrulama.** README'deki sayı bilerek bozuldu, test kırmızı oldu. 23 yeni
 ayar testi; varsayılan her değerin kendi aralığında olduğu da test ediliyor.
 `pytest` 311 test (1 atlama: yerelde font yok), `mypy --strict`, `ruff` temiz.
+
+**Commit.** bu kaydı içeren commit ve bir önceki
+
+---
+
+## AIL-024 · 2026-12-21 · Faz 06 · Var denen indirme betiği ve Navigator katmanı
+
+**Sorun.** ROADMAP risk tablosu AIT veri seti için "indirme betiği + atıf"
+diyordu; `scripts/` altında böyle bir betik yoktu. Söylenip yapılmamış tek
+iddia buydu.
+
+**Seçenekler.** Cümleyi gerçeğe göre düzeltmek ya da betiği yazmak. Proje
+sahibi "devam" dedi; seçim AI'a kaldı. Betik, ağ olmadan test edilebildiği
+(sahte arşiv, enjekte edilen indirme) ve Zenodo'nun yayımladığı MD5 sabit
+olduğu için yazıldı.
+
+**Karar.** `scripts/fetch_ait.py`: indir, MD5 ile doğrula, yalnızca `auth.log`
+dosyalarını etiketleriyle çıkar. Arşivdeki tek bir güvensiz yol (`..`, mutlak
+yol, sürücü harfi, sembolik bağ) çıkarmayı durdurur. Yıl ve saat dilimi
+tahmin edilmez (ADR-12).
+
+**Ek.** Bulguların ATT&CK teknikleri Navigator katmanı (biçim 4.5) olarak
+dışa aktarılabiliyor. Katman çalıştırma kimliğiyle değil parmak iziyle
+adlandırıldı; ilk sürüm çalıştırma kimliğini taşıdığı için iki ayrı
+veritabanında aynı dosyayı vermiyordu, tekrarlanabilirlik testi bunu yakaladı.
+
+**Doğrulama sınırı.** Zenodo bu oturumun ağından erişilemedi: gerçek indirme ve
+MD5 eşleşmesi denenmedi, arşivin iç yolları kaydın açıklamasından alındı.
+Katman Navigator'a yüklenerek denenmedi; alanlar biçim 4.5 belgesine göre
+kontrol edildi.
 
 **Commit.** bu kaydı içeren commit ve bir önceki

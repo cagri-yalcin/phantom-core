@@ -176,12 +176,76 @@ class CsvReportWriter:
         return buffer.getvalue()
 
 
-ReportWriterFactory = Callable[[], "JsonReportWriter | CsvReportWriter"]
+class AttackLayerWriter:
+    """The run's ATT&CK techniques as a MITRE ATT&CK Navigator layer (format 4.5).
 
-_WRITERS: dict[str, ReportWriterFactory] = {"json": JsonReportWriter, "csv": CsvReportWriter}
+    Open the file in the Navigator ("Open Existing Layer" > "Upload from local")
+    and the techniques this run found are coloured by their highest finding
+    score. Each technique's comment and metadata name the rules and findings
+    behind it, so the picture leads back to the evidence. Sub-techniques show
+    under their parent. Deterministic like the other reports: same run, same bytes.
+    """
+
+    format_name = "attack-layer"
+
+    def write(self, result: AnalysisResult) -> str:
+        by_technique: dict[str, list[Any]] = {}
+        for finding in result.findings:
+            for technique in techniques_for(finding.rule_id):
+                by_technique.setdefault(technique.technique_id, []).append(finding)
+
+        entries: dict[str, dict[str, Any]] = {}
+        for technique_id in sorted(by_technique):
+            findings = sorted(
+                by_technique[technique_id],
+                key=lambda f: (-(f.risk.score if f.risk else 0.0), f.finding_id),
+            )
+            top = findings[0]
+            rules = sorted({f.rule_id for f in findings})
+            entries[technique_id] = {
+                "techniqueID": technique_id,
+                "score": round(top.risk.score, 2) if top.risk else 0,
+                "comment": f"{len(findings)} finding(s) from {', '.join(rules)}",
+                "metadata": [
+                    {"name": "rules", "value": ", ".join(rules)},
+                    {"name": "top finding", "value": f"{top.finding_id} {top.title}"},
+                ],
+                "enabled": True,
+            }
+        for technique_id in list(entries):
+            parent = technique_id.split(".")[0]
+            if parent != technique_id:
+                entries.setdefault(parent, {"techniqueID": parent, "enabled": True})
+                entries[parent]["showSubtechniques"] = True
+
+        # Named by the run fingerprint, not the run id: the same data and
+        # configuration give the same file, wherever and whenever it is made.
+        fingerprint = result.run.fingerprint.value[:12]
+        layer: dict[str, Any] = {
+            "name": f"Phantom Core {fingerprint}",
+            "domain": "enterprise-attack",
+            "description": (
+                f"Techniques behind the findings of the run with fingerprint {fingerprint}. "
+                "Score = highest finding score."
+            ),
+            "techniques": [entries[k] for k in sorted(entries)],
+            "gradient": {"colors": ["#ffffff", "#ff6666"], "minValue": 0, "maxValue": 100},
+            "legendItems": [],
+            "hideDisabled": False,
+        }
+        return json.dumps(layer, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
-def writer_for(format_name: str) -> JsonReportWriter | CsvReportWriter:
+ReportWriterFactory = Callable[[], "JsonReportWriter | CsvReportWriter | AttackLayerWriter"]
+
+_WRITERS: dict[str, ReportWriterFactory] = {
+    "json": JsonReportWriter,
+    "csv": CsvReportWriter,
+    "attack-layer": AttackLayerWriter,
+}
+
+
+def writer_for(format_name: str) -> JsonReportWriter | CsvReportWriter | AttackLayerWriter:
     try:
         return _WRITERS[format_name.lower()]()
     except KeyError:

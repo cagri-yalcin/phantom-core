@@ -225,3 +225,11 @@ def test_findings_carry_attack_labels(client: Any, acceptance_csv: Path) -> None
             "tactic": "Credential Access",
         }
     ]
+
+
+def test_report_as_an_attack_navigator_layer(client: Any, acceptance_csv: Path) -> None:
+    run_id = _start(client, acceptance_csv)
+    _wait_for_completion(client, run_id)
+    layer = client.get(f"/api/v1/analyses/{run_id}/report?format=attack-layer").json()
+    assert layer["domain"] == "enterprise-attack"
+    assert [t["techniqueID"] for t in layer["techniques"]] == ["T1110", "T1110.001"]

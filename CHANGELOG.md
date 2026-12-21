@@ -22,6 +22,10 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 ### Added
 - Bulgulara MITRE ATT&CK etiketi: JSON raporu ve API'de `attack`, CSV'de
   `attack_techniques` sütunu, panelde seçili bulgunun teknikleri
+- `--report attack-layer` / `?format=attack-layer`: bulguların tekniklerini
+  MITRE ATT&CK Navigator katmanı (biçim 4.5) olarak verir
+- `scripts/fetch_ait.py`: AIT veri setini indirir, Zenodo MD5'iyle doğrular,
+  yalnızca `auth.log` dosyalarını etiketleriyle `data/external/ait/` altına çıkarır
 - `docs/TEKNIK_RAPOR.pdf` ve onu üreten `scripts/build_report.py`: sürüm, commit
   ve rehber örneğinin puan tablosu koddan alınır, elle yazılmaz
 - Faz 01 çıktıları: `REQUIREMENTS.md`, `ROADMAP.md`, `AI_GUIDELINES.md`,

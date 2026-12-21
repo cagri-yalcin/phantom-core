@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 311 geçiyor · satır kapsamı %91 |
+| **Test** | 332 geçiyor · satır kapsamı %91 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 11 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -116,6 +116,9 @@ phantom-core --db phantom.db analyze olaylar.csv --now 2026-06-01T00:00:00Z
 
 # Boru hattında kapı olarak kullan: medium ve üzeri bulguda çıkış kodu 1
 phantom-core --db phantom.db analyze olaylar.csv --fail-on medium
+
+# Bulguların ATT&CK tekniklerini MITRE ATT&CK Navigator katmanı olarak ver
+phantom-core --db phantom.db analyze olaylar.json --report attack-layer --out katman.json
 ```
 
 ### Ham Linux `auth.log` (sshd / sudo)
@@ -226,7 +229,7 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 | `GET` | `/api/v1/analyses/{run_id}` | Durum, sayımlar, parmak izi |
 | `GET` | `/api/v1/analyses/{run_id}/findings` | Bulgular (`min_score`, `level` filtreleri) |
 | `GET` | `/api/v1/analyses/{run_id}/incidents` | Olay zincirleri |
-| `GET` | `/api/v1/analyses/{run_id}/report` | `?format=json\|csv` |
+| `GET` | `/api/v1/analyses/{run_id}/report` | `?format=json\|csv\|attack-layer` |
 | `GET` | `/api/v1/runs` | Çalıştırma geçmişi |
 | `GET` | `/api/v1/runs/diff` | `?a=&b=` — fark ve farkın kaynağı |
 | `GET` | `/api/v1/plugins` | Keşfedilen kurallar |
@@ -336,6 +339,13 @@ ATT&CK etiketi JSON raporunda ve API'de `attack`, CSV raporunda
 puanlamaya girmez; tablo `src/phantom_core/report/attack.py` içinde, her kural
 kanıtının desteklediği en dar tekniğe eşlenmiş durumda.
 
+`--report attack-layer` (API'de `?format=attack-layer`) aynı teknikleri
+[ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) katmanı
+(biçim 4.5) olarak verir: Navigator'da "Open Existing Layer" ile açılan dosyada
+her teknik, arkasındaki en yüksek bulgu puanıyla renklenir; yorumunda hangi
+kuralların ve bulguların olduğu yazar. Dosya parmak iziyle adlandırılır; aynı
+veri ve ayar, bayt düzeyinde aynı dosyayı verir.
+
 ### Yeni kural eklemek
 
 Bir dosya ve bir konfig satırı. P-6 eklenirken çekirdekte değişen satır sayısı:
@@ -396,7 +406,7 @@ mimari karar (ADR-1 … ADR-12) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 311 test
+pytest                                      # 332 test
 pytest -m unit                              # 168 (Hypothesis özellik testleri dahil)
 pytest -m integration                       # 62
 pytest -m e2e                               # 7  (AC-1 … AC-6)

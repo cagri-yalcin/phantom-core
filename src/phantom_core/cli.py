@@ -69,7 +69,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--tz", default=None,
         help="sshd: time zone of RFC 3164 timestamps (UTC, +03:00 or an IANA name)",
     )
-    analyze.add_argument("--report", choices=("json", "csv"), default="json")
+    analyze.add_argument("--report", choices=("json", "csv", "attack-layer"), default="json")
     analyze.add_argument("--out", type=Path, default=None, help="write the report here")
     analyze.add_argument(
         "--now",
