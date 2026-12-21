@@ -244,7 +244,7 @@ def build() -> Path:
             [
                 ["Ölçüt", "Sonuç", "Kanıt"],
                 ["Kabul senaryoları AC-1 … AC-6", "6/6 geçiyor", "tests/e2e, CI'da CLI üzerinden ayrıca"],
-                ["Testler", "433 geçiyor, satır kapsamı %92", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
+                ["Testler", "440 geçiyor, satır kapsamı %93", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
                 ["100.000 olay (NFR-3, sınır 60 sn)", "ort. 5,4 sn, en kötü 5,8 sn", "scripts/benchmark.py, 5 tohum"],
                 ["Ölçekte tespit", "4/4 saldırı her tohumda; 0-4 yanlış alarm", "TEST_REPORT §9"],
                 ["Statik denetim", "mypy --strict ve ruff temiz", "CI 'types and lint' işi"],
@@ -407,7 +407,7 @@ def build() -> Path:
         ),
         Spacer(1, 3),
         para(
-            "Günlükte 30 kayıt var: 5 kabul, 25 ret veya düzeltme. Düzeltmelerin 15'i yalnızca "
+            "Günlükte 31 kayıt var: 5 kabul, 26 ret veya düzeltme. Düzeltmelerin 16'sı yalnızca "
             "bir şey çalıştırılarak bulundu, biri (AIL-018) yalnızca insan gözüyle. Bu ikincisi "
             "yöntemin sınırını gösteriyor: otomatik kapılar yalnızca sorulan soruları yakalar. "
             "Gerçek kayıt, kişisel bilgi veya gizli anahtar hiçbir AI servisine verilmedi; "

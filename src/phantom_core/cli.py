@@ -6,6 +6,7 @@ Subcommands:
 ``runs``      list stored runs
 ``diff``      compare two runs and attribute the difference
 ``plugins``   list discovered plugins
+``evidence``  show the events behind one finding
 ``triage``    record and review analyst decisions
 ``serve``     start the REST API
 """
@@ -15,9 +16,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import unicodedata
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TextIO
 
 from phantom_core import CODE_VERSION
 from phantom_core.config import apply_overrides, load_config
@@ -41,6 +44,25 @@ EXIT_FINDINGS = 1
 EXIT_ERROR = 2
 
 LEVEL_ORDER = ("info", "low", "medium", "high", "critical")
+
+
+def printable(text: str, keep: str = "") -> str:
+    """Show control and invisible formatting characters instead of sending them.
+
+    Actor and asset names come from the analysed log, so an attacker can choose
+    them. Printed raw, an escape sequence in a user name could clear the screen
+    or repaint a finding as harmless (AIL-031).
+    """
+    return "".join(
+        c if c in keep or unicodedata.category(c) not in ("Cc", "Cf")
+        else c.encode("unicode_escape").decode("ascii")
+        for c in text
+    )
+
+
+def _say(text: str = "", file: TextIO | None = None) -> None:
+    """The only way the CLI writes text for people."""
+    print(printable(text), file=file)
 
 
 def _parse_overrides(pairs: Sequence[str]) -> dict[str, object]:
@@ -108,6 +130,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     explain_cmd.add_argument("run_id")
     explain_cmd.add_argument("finding_id", nargs="?", help="default: the highest-scoring finding")
+
+    evidence = sub.add_parser("evidence", help="the events behind one finding, in time order")
+    evidence.add_argument("run_id")
+    evidence.add_argument("finding_id", nargs="?", help="default: the highest-scoring finding")
+    evidence.add_argument("--limit", type=int, default=50)
 
     triage = sub.add_parser("triage", help="record and review analyst decisions (ADR-15)")
     triage_sub = triage.add_subparsers(dest="triage_command", required=True)
@@ -189,17 +216,18 @@ def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
             raise ConfigurationError("--report pdf needs --out FILE; a PDF is not terminal text")
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_bytes(render_pdf(result))
-        print(f"report written to {args.out}")
+        _say(f"report written to {args.out}")
     else:
         report = writer_for(args.report).write(result)
         if args.out:
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(report, encoding="utf-8")
-            print(f"report written to {args.out}")
+            _say(f"report written to {args.out}")
         else:
-            print(report)
+            # Machine-readable output stays byte-exact in a pipe or a file.
+            print(printable(report, keep="\n\t") if sys.stdout.isatty() else report)
 
-    print(
+    _say(
         f"run {result.run.run_id}: {result.ingest.valid_count} valid, "
         f"{result.ingest.duplicate_count} duplicate, {result.ingest.invalid_count} invalid, "
         f"{len(result.findings)} finding(s)",
@@ -207,7 +235,7 @@ def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
     )
     for plugin_run in result.plugin_runs:
         if plugin_run.error:
-            print(f"plugin {plugin_run.plugin} failed: {plugin_run.error}", file=sys.stderr)
+            _say(f"plugin {plugin_run.plugin} failed: {plugin_run.error}", file=sys.stderr)
 
     if args.fail_on:
         cutoff = LEVEL_ORDER.index(args.fail_on)
@@ -222,11 +250,11 @@ def _cmd_runs(args: argparse.Namespace) -> int:
     repository.initialise()
     runs = repository.list_runs(args.limit)
     if not runs:
-        print("no runs stored")
+        _say("no runs stored")
         return EXIT_OK
-    print(f"{'run_id':16} {'status':10} {'valid':>6} {'dup':>4} {'bad':>4}  fingerprint")
+    _say(f"{'run_id':16} {'status':10} {'valid':>6} {'dup':>4} {'bad':>4}  fingerprint")
     for run in runs:
-        print(
+        _say(
             f"{run.run_id:16} {run.status.value:10} {run.valid_count:6} "
             f"{run.duplicate_count:4} {run.invalid_count:4}  {run.fingerprint.value[:16]}"
         )
@@ -240,26 +268,26 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     run_b = repository.get_run(args.run_b)
     if run_a is None or run_b is None:
         missing = args.run_a if run_a is None else args.run_b
-        print(f"run not found: {missing}", file=sys.stderr)
+        _say(f"run not found: {missing}", file=sys.stderr)
         return EXIT_ERROR
 
     differences = run_a.fingerprint.differences(run_b.fingerprint)
-    print(f"comparing {run_a.run_id} -> {run_b.run_id}")
-    print("fingerprint differs in: " + (", ".join(differences) if differences else "nothing"))
+    _say(f"comparing {run_a.run_id} -> {run_b.run_id}")
+    _say("fingerprint differs in: " + (", ".join(differences) if differences else "nothing"))
 
     findings_a = {f.finding_id: f for f in repository.get_findings(args.run_a)}
     findings_b = {f.finding_id: f for f in repository.get_findings(args.run_b)}
 
     for finding_id in sorted(set(findings_b) - set(findings_a)):
         finding = findings_b[finding_id]
-        print(f"  + {finding.rule_id} {finding_id} {finding.title}")
+        _say(f"  + {finding.rule_id} {finding_id} {finding.title}")
     for finding_id in sorted(set(findings_a) - set(findings_b)):
         finding = findings_a[finding_id]
-        print(f"  - {finding.rule_id} {finding_id} {finding.title}")
+        _say(f"  - {finding.rule_id} {finding_id} {finding.title}")
     for finding_id in sorted(set(findings_a) & set(findings_b)):
         before, after = findings_a[finding_id], findings_b[finding_id]
         if before.risk and after.risk and before.risk.score != after.risk.score:
-            print(
+            _say(
                 f"  ~ {after.rule_id} {finding_id} "
                 f"{before.risk.score:.2f} -> {after.risk.score:.2f}"
             )
@@ -269,13 +297,13 @@ def _cmd_diff(args: argparse.Namespace) -> int:
 def _cmd_plugins() -> int:
     registry = discover_plugins()
     if not registry:
-        print("no plugins discovered")
+        _say("no plugins discovered")
         return EXIT_OK
-    print(f"{'plugin_id':28} {'version':10} rules")
+    _say(f"{'plugin_id':28} {'version':10} rules")
     for plugin_id in sorted(registry):
         factory = registry[plugin_id]
         rules = ", ".join(getattr(factory, "rule_ids", ()))
-        print(f"{plugin_id:28} {getattr(factory, 'version', '?'):10} {rules}")
+        _say(f"{plugin_id:28} {getattr(factory, 'version', '?'):10} {rules}")
     return EXIT_OK
 
 
@@ -309,17 +337,44 @@ def _cmd_explain(args: argparse.Namespace, settings: dict[str, object]) -> int:
         raise RunNotFoundError(f"no matching finding in run {args.run_id}")
     finding = findings[0]
     result = explain(finding, settings)
-    print(f"{finding.finding_id}  {finding.title}")
-    print()
-    print(result.text)
-    print()
+    _say(f"{finding.finding_id}  {finding.title}")
+    _say()
+    for line in result.text.splitlines():
+        _say(line)
+    _say()
     label = "AI (yerel model)" if result.source.startswith("llm:") else "kural tabanlı"
     verified = "evet" if result.verified else "HAYIR"
-    print(f"kaynak: {result.source} ({label}); doğrulandı: {verified}")
+    _say(f"kaynak: {result.source} ({label}); doğrulandı: {verified}")
     if result.unverified:
-        print(f"bulguda olmayan: {', '.join(result.unverified)}")
+        _say(f"bulguda olmayan: {', '.join(result.unverified)}")
     for note in result.notes:
-        print(f"not: {note}")
+        _say(f"not: {note}")
+    return EXIT_OK
+
+
+def _cmd_evidence(args: argparse.Namespace) -> int:
+    repository = SqliteAnalysisRepository(args.db)
+    repository.initialise()
+    if repository.get_run(args.run_id) is None:
+        raise RunNotFoundError(f"no run with id '{args.run_id}'")
+    run_id = repository.resolve_run_id(args.run_id)
+    finding_id = args.finding_id
+    if finding_id is None:
+        findings = repository.get_findings(run_id)
+        if not findings:
+            raise RunNotFoundError(f"run {args.run_id} has no findings")
+        finding_id = findings[0].finding_id
+        _say(f"{finding_id}  {findings[0].title}")
+    total, events = repository.get_evidence(run_id, finding_id, max(1, args.limit))
+    for e in events:
+        offset = (e.timestamp - events[0].timestamp).total_seconds()
+        when = e.timestamp.isoformat(timespec="seconds")
+        _say(
+            f"{when}  +{offset:>7.0f}s  sev {e.severity}  {e.event_type:18} "
+            f"{e.actor:16} {e.asset_id:14} {e.event_id}"
+        )
+    if total > len(events):
+        _say(f"first {len(events)} of {total} events (--limit)")
     return EXIT_OK
 
 
@@ -329,12 +384,12 @@ def _cmd_triage(args: argparse.Namespace) -> int:
     if args.triage_command == "summary":
         rules = repository.triage_summary()
         if not rules:
-            print("no decisions recorded")
+            _say("no decisions recorded")
             return EXIT_OK
-        print(f"{'rule':6} {'confirmed':>9} {'false_pos':>9} {'precision':>9}")
+        _say(f"{'rule':6} {'confirmed':>9} {'false_pos':>9} {'precision':>9}")
         for r in rules:
-            print(f"{r.rule_id:6} {r.confirmed:9} {r.false_positive:9} {r.precision or 0.0:9.2f}")
-        print("decided findings only; findings nobody reviewed are not counted")
+            _say(f"{r.rule_id:6} {r.confirmed:9} {r.false_positive:9} {r.precision or 0.0:9.2f}")
+        _say("decided findings only; findings nobody reviewed are not counted")
         return EXIT_OK
 
     if repository.get_run(args.run_id) is None:
@@ -349,18 +404,18 @@ def _cmd_triage(args: argparse.Namespace) -> int:
             run_id, args.finding_id, Verdict(args.verdict),
             note=note, decided_by="cli", decided_at=datetime.now(timezone.utc),
         )
-        print(f"{args.finding_id}: {args.verdict}")
+        _say(f"{args.finding_id}: {args.verdict}")
         return EXIT_OK
     if args.triage_command == "history":
         for d in repository.decision_history(run_id, args.finding_id):
             when = d.decided_at.isoformat(timespec="seconds")
-            print(f"{when}  {d.verdict.value:14} {d.decided_by}  {d.note}")
+            _say(f"{when}  {d.verdict.value:14} {d.decided_by}  {d.note}")
         return EXIT_OK
     decisions = repository.current_decisions(run_id)
     for f in repository.get_findings(run_id):
         verdict = decisions[f.finding_id].verdict if f.finding_id in decisions else Verdict.OPEN
         score = f.risk.score if f.risk else 0.0
-        print(f"{f.finding_id}  {score:6.2f}  {f.rule_id:4} {verdict.value:14} {f.title}")
+        _say(f"{f.finding_id}  {score:6.2f}  {f.rule_id:4} {verdict.value:14} {f.title}")
     return EXIT_OK
 
 
@@ -370,19 +425,19 @@ def _cmd_keys(args: argparse.Namespace) -> int:
     store = KeyStore(args.db)
     if args.keys_command == "create":
         record, key = store.create(args.name, Role(args.role))
-        print(f"key_id: {record.key_id}  name: {record.name}  role: {record.role.value}")
-        print(f"key:    {key}")
-        print("Store it now; it is not saved anywhere and cannot be shown again.")
+        _say(f"key_id: {record.key_id}  name: {record.name}  role: {record.role.value}")
+        _say(f"key:    {key}")
+        _say("Store it now; it is not saved anywhere and cannot be shown again.")
         return EXIT_OK
     if args.keys_command == "list":
         for r in store.list():
             state = f"revoked {r.revoked_at}" if r.revoked_at else "active"
-            print(f"{r.key_id}  {r.role.value:8} {r.name:24} created {r.created_at}  {state}")
+            _say(f"{r.key_id}  {r.role.value:8} {r.name:24} created {r.created_at}  {state}")
         return EXIT_OK
     if store.revoke(args.key_id):
-        print(f"revoked {args.key_id}")
+        _say(f"revoked {args.key_id}")
         return EXIT_OK
-    print(f"no active key with id {args.key_id}", file=sys.stderr)
+    _say(f"no active key with id {args.key_id}", file=sys.stderr)
     return EXIT_ERROR
 
 
@@ -429,12 +484,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_serve(args, settings)
         if args.command == "keys":
             return _cmd_keys(args)
+        if args.command == "evidence":
+            return _cmd_evidence(args)
         if args.command == "triage":
             return _cmd_triage(args)
         if args.command == "explain":
             return _cmd_explain(args, settings)
     except PhantomCoreError as exc:
-        print(f"{exc.error_code}: {exc}", file=sys.stderr)
+        _say(f"{exc.error_code}: {exc}", file=sys.stderr)
         return EXIT_ERROR
     except KeyboardInterrupt:  # pragma: no cover
         return EXIT_ERROR

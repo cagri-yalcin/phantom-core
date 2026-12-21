@@ -547,18 +547,7 @@ class SqliteAnalysisRepository:
             rows = connection.execute(
                 "SELECT * FROM events WHERE run_id = ? ORDER BY timestamp, event_id", (run_id,)
             ).fetchall()
-        return tuple(
-            Event(
-                event_id=r["event_id"],
-                timestamp=datetime.fromisoformat(r["timestamp"]),
-                source=r["source"],
-                asset_id=r["asset_id"],
-                event_type=r["event_type"],
-                severity=int(r["severity"]),
-                actor=r["actor"],
-            )
-            for r in rows
-        )
+        return tuple(_event_from_row(r) for r in rows)
 
     def get_findings(self, run_id: str) -> tuple[Finding, ...]:
         with self._connect() as connection:
@@ -609,6 +598,29 @@ class SqliteAnalysisRepository:
             )
             for r in rows
         )
+
+    def get_evidence(
+        self, run_id: str, finding_id: str, limit: int
+    ) -> tuple[int, tuple[Event, ...]]:
+        with self._connect() as connection:
+            known = connection.execute(
+                "SELECT 1 FROM findings WHERE run_id = ? AND finding_id = ?",
+                (run_id, finding_id),
+            ).fetchone()
+            if known is None:
+                raise RunNotFoundError(f"no finding {finding_id} in run {run_id}")
+            total = connection.execute(
+                "SELECT COUNT(*) AS n FROM finding_evidence WHERE run_id = ? AND finding_id = ?",
+                (run_id, finding_id),
+            ).fetchone()["n"]
+            rows = connection.execute(
+                "SELECT e.* FROM finding_evidence fe JOIN events e "
+                "ON e.run_id = fe.run_id AND e.event_id = fe.event_id "
+                "WHERE fe.run_id = ? AND fe.finding_id = ? "
+                "ORDER BY e.timestamp, e.event_id LIMIT ?",
+                (run_id, finding_id, limit),
+            ).fetchall()
+        return int(total), tuple(_event_from_row(r) for r in rows)
 
     def get_incidents(self, run_id: str) -> tuple[Incident, ...]:
         with self._connect() as connection:
@@ -856,6 +868,18 @@ def _evidence_digests(
         # JSON quotes each field, so ("a", "bc") and ("ab", "c") cannot collide.
         digest.update(json.dumps(list(row)[1:]).encode("utf-8"))
     return {key: value.hexdigest()[:32] for key, value in hashes.items()}
+
+
+def _event_from_row(row: sqlite3.Row) -> Event:
+    return Event(
+        event_id=row["event_id"],
+        timestamp=datetime.fromisoformat(row["timestamp"]),
+        source=row["source"],
+        asset_id=row["asset_id"],
+        event_type=row["event_type"],
+        severity=int(row["severity"]),
+        actor=row["actor"],
+    )
 
 
 def _decision_from_row(row: sqlite3.Row) -> Decision:

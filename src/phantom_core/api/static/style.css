@@ -169,6 +169,22 @@ table.findings { width: 100%; border-collapse: collapse; }
 .contrib-fill.negative { background: var(--negative); border-radius: 4px 0 0 4px; }
 .contrib-reason { margin: 0; font-size: 12px; color: var(--muted); }
 
+.timeline { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.lane { display: grid; grid-template-columns: minmax(60px, 110px) 1fr; align-items: center; gap: 14px; }
+.lane-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane-track { position: relative; height: 0; border-bottom: 1px solid var(--border); margin-right: 8px; }
+.lane-dot { position: absolute; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; border: 1px solid var(--panel); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+.sev-0 { background: var(--info); }
+.sev-1 { background: var(--low); }
+.sev-2 { background: var(--medium); }
+.sev-3 { background: var(--high); }
+.sev-4 { background: var(--critical); }
+.table-scroll { overflow: auto; max-height: 340px; }
+.evidence-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.evidence-table th { text-align: left; font-weight: 500; color: var(--muted); padding: 4px 10px 4px 0; position: sticky; top: 0; background: var(--panel); }
+.evidence-table td { padding: 5px 10px 5px 0; border-top: 1px solid var(--border); white-space: nowrap; }
+
 .triage { margin: 16px 0; }
 .triage input { width: 100%; box-sizing: border-box; background: var(--panel-2); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; }
 .triage-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

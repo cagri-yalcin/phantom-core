@@ -75,12 +75,13 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-028 | Kuyruktaki iş görünmüyordu (404), veri okunmadan başarısız olan iş sonsuza dek 404 kalıyordu | **Düzeltme** | Panel headless Chromium'da kullanılırken konsolda tek bir 404 görüldü |
 | AIL-029 | Açıklama doğrulaması "puan 3" gibi bir iddiayı geçiriyordu | **Düzeltme** | Komut enjeksiyonu testi yazılıp çalıştırıldı; uydurma puan doğrulamadan geçti |
 | AIL-030 | Analist kararının yalnızca `finding_id`'ye bağlanması | **Düzeltme** | Kimliğin neyi kapsadığı okundu (yalnızca olay kimlikleri); çakışma testle üretildi |
+| AIL-031 | CLI, logdan gelen adları terminale ham yazıyordu | **Düzeltme** | Aktör adına `ESC[2J` konup komutlar çalıştırıldı; üçü de ham bastı |
 | AIL-026 | PDF raporunda girdi metninin kaçışlanması | Kabul, bozma denemesiyle | Kaçışlama kaldırıldı: reportlab saldırgan `<img>` etiketindeki yerel dosyayı gerçekten açmaya çalıştı |
 | AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**30 kayıt: 5 kabul, 25 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**31 kayıt: 5 kabul, 26 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-25 düzeltmenin 15'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+26 düzeltmenin 16'sı yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
 gözüyle bulundu.
 
@@ -1050,5 +1051,25 @@ Test, aktör adı değiştirilmiş ikinci bir dosyayla bu çakışmayı gerçekt
 **Aynı işte bulunan ikinci sorun.** `required_role` yalnızca analiz başlatma
 yolunu tanıyordu; yeni `POST …/decisions` ucu viewer'a açık olacaktı. Kural artık
 yönteme bakıyor: okuma dışındaki her istek en az `analyst` ister.
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-031 · 2026-12-22 · Faz 06 · Terminale ham yazılan adlar
+
+**Görev.** Kanıt olaylarını komut satırında göstermek (EK-18).
+
+**AI çıktısı.** Aktör ve varlık adını doğrudan yazdıran bir tablo. Aynı alışkanlık
+daha önce yazılan `diff` ve `explain` komutlarında da vardı.
+
+**Doğrulama.** Aktör adına ekranı silen bir kaçış dizisi kondu ve komutlar
+çalıştırıldı: `evidence`, `triage list` ve `explain` diziyi terminale ham bastı.
+Panel aynı adı baştan beri düz metin olarak gösteriyordu; CLI unutulmuştu.
+
+**Karar.** CLI'da insan için yazan tek işlev var (`_say`); kontrol ve görünmez
+biçim karakterlerini yazıyla gösterir. Bir test, dosyada başka `print` çağrısı
+olmadığını denetler: yeni bir komut kaçışlamayı unutamaz. İlk düzeltme yetmedi:
+`explain` metni satırlara bölündüğü için ada konan bir satır sonu hâlâ sahte satır
+üretebiliyordu; test bunu yakaladı.
 
 **Commit.** bu kaydı içeren commit

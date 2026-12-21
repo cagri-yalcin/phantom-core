@@ -464,11 +464,75 @@ function renderDetail(finding) {
     );
   }
 
-  const evidence = $("evidence");
-  clear(evidence);
-  for (const eventId of finding.evidence) {
-    evidence.appendChild(el("span", { cls: "chip mono", text: eventId }));
+  loadEvidence(finding);
+}
+
+// ------------------------------------------------------- evidence timeline
+
+const MAX_LANES = 10;
+
+function elapsed(seconds) {
+  if (seconds < 60) return `+${Math.round(seconds)} sn`;
+  if (seconds < 3600) return `+${Math.floor(seconds / 60)} dk ${Math.round(seconds % 60)} sn`;
+  return `+${Math.floor(seconds / 3600)} sa ${Math.floor((seconds % 3600) / 60)} dk`;
+}
+
+async function loadEvidence(finding) {
+  clear($("evidence"));
+  clear($("timeline"));
+  $("evidence-note").textContent = "yükleniyor…";
+  try {
+    const path = "/analyses/" + encodeURIComponent(state.current) + "/findings/" +
+      encodeURIComponent(finding.finding_id) + "/evidence";
+    const result = await api(path);
+    if (state.selected !== finding.finding_id) return; // another row was chosen meanwhile
+    renderEvidence(result);
+  } catch (error) {
+    if (state.selected === finding.finding_id) $("evidence-note").textContent = error.message;
   }
+}
+
+function renderEvidence({ events, total, truncated }) {
+  const times = events.map((e) => new Date(e.timestamp).getTime());
+  const start = times[0];
+  const span = times[times.length - 1] - start;
+
+  const body = $("evidence");
+  events.forEach((event, i) => {
+    body.appendChild(
+      el("tr", {}, [
+        el("td", { cls: "mono", text: i === 0 ? formatTime(event.timestamp) : elapsed((times[i] - start) / 1000) }),
+        el("td", {}, [el("span", { cls: "dot sev-" + event.severity }), el("span", { text: event.event_type })]),
+        el("td", { text: event.actor }),
+        el("td", { text: event.asset_id }),
+        el("td", { cls: "mono muted", text: event.event_id }),
+      ]),
+    );
+  });
+
+  // One lane per asset: a brute force is one busy lane, lateral movement is a staircase.
+  const lanes = new Map();
+  events.forEach((event, i) => {
+    if (!lanes.has(event.asset_id)) lanes.set(event.asset_id, []);
+    lanes.get(event.asset_id).push(i);
+  });
+  const timeline = $("timeline");
+  for (const [asset, indexes] of [...lanes].slice(0, MAX_LANES)) {
+    const track = el("div", { cls: "lane-track" });
+    for (const i of indexes) {
+      const dot = el("span", {
+        cls: "lane-dot sev-" + events[i].severity,
+        title: `${events[i].event_type} · ${events[i].actor} · ${formatTime(events[i].timestamp)}`,
+      });
+      dot.style.left = (span ? ((times[i] - start) / span) * 100 : 50) + "%";
+      track.appendChild(dot);
+    }
+    timeline.appendChild(el("div", { cls: "lane" }, [el("span", { cls: "lane-name mono", text: asset, title: asset }), track]));
+  }
+  const notes = [`${total} olay, ${elapsed(span / 1000).slice(1)} içinde`];
+  if (truncated) notes.push(`ilk ${events.length} tanesi gösteriliyor`);
+  if (lanes.size > MAX_LANES) notes.push(`${lanes.size} varlığın ilk ${MAX_LANES} tanesi çizildi`);
+  $("evidence-note").textContent = notes.join(" · ");
 }
 
 // ---------------------------------------------------------------- incidents

@@ -6,6 +6,18 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-22
+
+### Added
+- **Kanıt zaman çizelgesi (EK-18):** `…/findings/{id}/evidence`, `phantom-core
+  evidence`, panelde varlık başına bir şerit ve olay tablosu. Önceden yalnızca
+  olay kimlikleri görünüyordu
+
+### Security
+- Logdan gelen aktör ve varlık adları CLI'da ham yazdırılıyordu: içindeki bir
+  kaçış dizisi ekranı silebilir ya da sahte bir satır çizebilirdi. `diff` ve
+  `explain` de etkileniyordu. Artık bütün insan çıktısı tek işlevden geçer (AIL-031)
+
 ## [0.11.0] — 2026-12-22
 
 ### Added

@@ -83,12 +83,17 @@ class Explanation:
 # --- facts ---------------------------------------------------------------------
 
 
+def _one_line(title: str) -> str:
+    """A title quotes names from the log; a line break in one must not start a new line."""
+    return " ".join(title.split())
+
+
 def facts(finding: Finding) -> dict[str, Any]:
     """Everything the explanation may rely on, and nothing else."""
     risk = finding.risk
     return {
         "rule_id": finding.rule_id,
-        "title": finding.title,
+        "title": _one_line(finding.title),
         "score": round(risk.score, 2) if risk else None,
         "level": risk.level.value if risk else None,
         "raw_sum": round(risk.raw, 2) if risk else None,

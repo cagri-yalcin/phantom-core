@@ -149,6 +149,7 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | EK-15 | Çalıştırma başına PDF rapor: özet, sıralı bulgular, katkı çubukları, parmak izi; deterministik baytlar; girdiden gelen biçimlendirme etkisiz | Rehberin önerdiği "PDF raporlama"; paneli açmayacak birine verilecek belge | 06 ✅ |
 | EK-16 | AI destekli açıklama: yerel model (yalnızca loopback, yönlendirme yok), çıktıdaki her sayı ve kimlik bulguyla karşılaştırılır, puan iddiası puanla eşleşmeli; model yoksa kural tabanlı metin (ADR-14) | Rehberin önerdiği "AI destekli açıklama"; puanı değiştirmeden okunabilirlik, veriyi dışarı çıkarmadan | 06 ✅ |
 | EK-17 | Analist kararı: gerçek tehdit / yanlış alarm + gerekçe, eklenen geçmiş, kural başına isabet; API, CLI ve panel (ADR-15) | Ölçekte kalan yanlış alarmları yönetilebilir kılar; rehberde yok | 06 ✅ |
+| EK-18 | Kanıt zaman çizelgesi: bulgunun arkasındaki olaylar, varlık başına bir şerit; API, CLI, panel | Puanın gerekçesi kadar kanıtın kendisi de görünmeli; saldırının deseni şekilden okunur | 06 ✅ |
 
 ---
 

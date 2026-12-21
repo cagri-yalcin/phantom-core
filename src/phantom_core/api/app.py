@@ -458,6 +458,33 @@ def create_app(
         explanation = await run_in_threadpool(explain, finding, settings)
         return {"run_id": resolved, "finding_id": finding_id, **explanation.as_dict()}
 
+    @app.get("/api/v1/analyses/{run_id}/findings/{finding_id}/evidence")
+    async def get_evidence(
+        run_id: str, finding_id: str, limit: int = Query(default=200, ge=1, le=1000)
+    ) -> dict[str, Any]:
+        """The evidence events themselves, in time order, not only their ids."""
+        _require_run(repository, run_id)
+        total, events = repository.get_evidence(
+            repository.resolve_run_id(run_id), finding_id, limit
+        )
+        return {
+            "finding_id": finding_id,
+            "total": total,
+            "truncated": total > len(events),
+            "events": [
+                {
+                    "event_id": e.event_id,
+                    "timestamp": e.timestamp.isoformat(),
+                    "source": e.source,
+                    "asset_id": e.asset_id,
+                    "event_type": e.event_type,
+                    "severity": e.severity,
+                    "actor": e.actor,
+                }
+                for e in events
+            ],
+        }
+
     @app.post("/api/v1/analyses/{run_id}/findings/{finding_id}/decisions", status_code=201)
     async def add_decision(
         run_id: str, finding_id: str, request: DecisionRequest, http: Request
