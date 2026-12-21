@@ -1,0 +1,158 @@
+"""Event source adapters: CSV and JSON.
+
+Readers do no validation. They turn a medium into ``(line_no, record)`` pairs and
+report a digest of what they read. Deciding whether a record is acceptable is a
+domain concern and lives in :mod:`phantom_core.ingest.collector`.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+from collections.abc import Iterator
+from pathlib import Path
+
+from phantom_core.domain.errors import SourceUnreadableError, UnsupportedFormatError
+from phantom_core.ports import RawRecord
+
+#: Guard against a pathological input exhausting memory. 512 MiB.
+MAX_SOURCE_BYTES = 512 * 1024 * 1024
+
+CONTRACT_FIELDS = (
+    "event_id",
+    "timestamp",
+    "source",
+    "asset_id",
+    "event_type",
+    "severity",
+    "actor",
+)
+
+
+def _read_text(path: Path) -> str:
+    try:
+        size = path.stat().st_size
+    except OSError as exc:
+        raise SourceUnreadableError(f"cannot stat {path}: {exc}") from exc
+    if size > MAX_SOURCE_BYTES:
+        raise SourceUnreadableError(
+            f"{path} is {size} bytes, above the {MAX_SOURCE_BYTES} byte limit"
+        )
+    try:
+        return path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise SourceUnreadableError(f"{path} is not valid UTF-8: {exc}") from exc
+    except OSError as exc:
+        raise SourceUnreadableError(f"cannot read {path}: {exc}") from exc
+
+
+class CsvEventSource:
+    """Reads the contract as CSV with a header row."""
+
+    format_name = "csv"
+
+    def __init__(self, path: Path | str) -> None:
+        self._path = Path(path)
+        self._text: str | None = None
+
+    def _load(self) -> str:
+        if self._text is None:
+            self._text = _read_text(self._path)
+        return self._text
+
+    def read(self) -> Iterator[tuple[int, RawRecord]]:
+        text = self._load()
+        reader = csv.DictReader(text.splitlines())
+        if reader.fieldnames is None:
+            raise SourceUnreadableError(f"{self._path} has no header row")
+        missing = [f for f in CONTRACT_FIELDS if f not in reader.fieldnames]
+        if missing:
+            raise SourceUnreadableError(
+                f"{self._path} header is missing contract fields: {', '.join(missing)}"
+            )
+        # DictReader starts at the row after the header, so line 2 is the first record.
+        for offset, row in enumerate(reader, start=2):
+            yield offset, {k: ("" if v is None else str(v)) for k, v in row.items()}
+
+    def content_digest(self) -> str:
+        return hashlib.sha256(self._load().encode("utf-8")).hexdigest()[:32]
+
+
+class JsonEventSource:
+    """Reads the contract as a JSON array of objects, or as JSON Lines."""
+
+    format_name = "json"
+
+    def __init__(self, path: Path | str) -> None:
+        self._path = Path(path)
+        self._text: str | None = None
+
+    def _load(self) -> str:
+        if self._text is None:
+            self._text = _read_text(self._path)
+        return self._text
+
+    def read(self) -> Iterator[tuple[int, RawRecord]]:
+        text = self._load().strip()
+        if not text:
+            raise SourceUnreadableError(f"{self._path} is empty")
+
+        if text[0] == "[":
+            try:
+                payload = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise SourceUnreadableError(f"{self._path} is not valid JSON: {exc}") from exc
+            if not isinstance(payload, list):
+                raise SourceUnreadableError(f"{self._path} must hold a JSON array")
+            for offset, item in enumerate(payload, start=1):
+                yield offset, _stringify(item, self._path, offset)
+            return
+
+        # JSON Lines: one object per line, so a single bad line is recoverable.
+        for offset, line in enumerate(text.splitlines(), start=1):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                item = json.loads(stripped)
+            except json.JSONDecodeError:
+                # Surfaced as a rejected record, not a fatal read error.
+                yield offset, {"__parse_error__": stripped[:200]}
+                continue
+            yield offset, _stringify(item, self._path, offset)
+
+    def content_digest(self) -> str:
+        return hashlib.sha256(self._load().encode("utf-8")).hexdigest()[:32]
+
+
+def _stringify(item: object, path: Path, offset: int) -> RawRecord:
+    if not isinstance(item, dict):
+        return {"__parse_error__": f"record {offset} in {path.name} is not an object"}
+    out: dict[str, str] = {}
+    for key, value in item.items():
+        if value is None:
+            out[str(key)] = ""
+        elif isinstance(value, bool):
+            out[str(key)] = "true" if value else "false"
+        else:
+            out[str(key)] = str(value)
+    return out
+
+
+_READERS = {"csv": CsvEventSource, "json": JsonEventSource}
+
+
+def source_for(format_name: str, path: Path | str) -> CsvEventSource | JsonEventSource:
+    """Return the reader registered for ``format_name``.
+
+    Adding a format means adding an entry here; nothing in the core changes.
+    """
+    try:
+        factory = _READERS[format_name.lower()]
+    except KeyError:
+        supported = ", ".join(sorted(_READERS))
+        raise UnsupportedFormatError(
+            f"no reader for format '{format_name}'; supported: {supported}"
+        ) from None
+    return factory(path)

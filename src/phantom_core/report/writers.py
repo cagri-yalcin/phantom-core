@@ -1,0 +1,169 @@
+"""JSON and CSV report serialisation.
+
+Both formats carry the three counts the contract asks for (valid, duplicate,
+invalid) and every finding's evidence and risk justification. The JSON form is
+the complete record; the CSV form is one row per finding with the contributions
+flattened, because that is what opens in a spreadsheet.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+from typing import Any
+
+from phantom_core.domain.errors import UnsupportedFormatError
+from phantom_core.domain.models import AnalysisResult
+
+
+def _summary(result: AnalysisResult) -> dict[str, Any]:
+    return {
+        "valid_events": result.ingest.valid_count,
+        "duplicate_records": result.ingest.duplicate_count,
+        "invalid_records": result.ingest.invalid_count,
+        "total_records": result.ingest.total_records,
+        "incidents": len(result.incidents),
+        "findings": len(result.findings),
+    }
+
+
+class JsonReportWriter:
+    """Full result as a single JSON document."""
+
+    format_name = "json"
+
+    def write(self, result: AnalysisResult) -> str:
+        run = result.run
+        payload: dict[str, Any] = {
+            "run": {
+                "run_id": run.run_id,
+                "status": run.status.value,
+                "created_at": run.created_at.isoformat(),
+                "reference_time": run.reference_time.isoformat() if run.reference_time else None,
+                "fingerprint": {
+                    "value": run.fingerprint.value,
+                    "data_hash": run.fingerprint.data_hash,
+                    "config_hash": run.fingerprint.config_hash,
+                    "ruleset_version": run.fingerprint.ruleset_version,
+                    "code_version": run.fingerprint.code_version,
+                },
+            },
+            "summary": _summary(result),
+            "rejected_records": [
+                {"line_no": r.line_no, "reasons": list(r.reasons), "raw": dict(r.raw)}
+                for r in result.ingest.rejected
+            ],
+            "duplicate_records": [
+                {"line_no": d.line_no, "event_id": d.event_id, "identical": d.identical}
+                for d in result.ingest.duplicates
+            ],
+            "incidents": [
+                {
+                    "incident_id": i.incident_id,
+                    "actors": sorted(i.actors),
+                    "assets": sorted(i.assets),
+                    "started_at": i.started_at.isoformat(),
+                    "ended_at": i.ended_at.isoformat(),
+                    "stages": [s.value for s in i.stages],
+                    "event_ids": list(i.event_ids),
+                }
+                for i in result.incidents
+            ],
+            "findings": [
+                {
+                    "finding_id": f.finding_id,
+                    "rule_id": f.rule_id,
+                    "plugin": f.plugin,
+                    "title": f.title,
+                    "incident_id": f.incident_id,
+                    "evidence": list(f.evidence),
+                    "details": dict(f.details),
+                    "risk": None
+                    if f.risk is None
+                    else {
+                        "score": f.risk.score,
+                        "level": f.risk.level.value,
+                        "raw": f.risk.raw,
+                        "contributions": [
+                            {
+                                "name": c.name,
+                                "value": c.value,
+                                "weight": c.weight,
+                                "inputs": dict(c.inputs),
+                                "reason": c.reason,
+                            }
+                            for c in f.risk.contributions
+                        ],
+                    },
+                }
+                for f in result.findings
+            ],
+            "plugin_runs": [
+                {
+                    "plugin": p.plugin,
+                    "status": p.status.value,
+                    "duration_ms": p.duration_ms,
+                    "findings": p.finding_count,
+                    "error": p.error,
+                }
+                for p in result.plugin_runs
+            ],
+        }
+        return json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+
+
+class CsvReportWriter:
+    """One row per finding, with the risk justification flattened into a column."""
+
+    format_name = "csv"
+
+    def write(self, result: AnalysisResult) -> str:
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, lineterminator="\n")
+        writer.writerow(
+            [
+                "run_id", "finding_id", "rule_id", "plugin", "incident_id", "score",
+                "level", "raw_score", "evidence", "title", "risk_justification",
+            ]
+        )
+        for finding in result.findings:
+            risk = finding.risk
+            justification = (
+                " | ".join(f"{c.name} {c.value:+.2f}: {c.reason}" for c in risk.contributions)
+                if risk
+                else ""
+            )
+            writer.writerow(
+                [
+                    result.run.run_id,
+                    finding.finding_id,
+                    finding.rule_id,
+                    finding.plugin,
+                    finding.incident_id or "",
+                    f"{risk.score:.2f}" if risk else "",
+                    risk.level.value if risk else "",
+                    f"{risk.raw:.6f}" if risk else "",
+                    ";".join(finding.evidence),
+                    finding.title,
+                    justification,
+                ]
+            )
+        writer.writerow([])
+        writer.writerow(["summary_key", "summary_value"])
+        for key, value in _summary(result).items():
+            writer.writerow([key, value])
+        return buffer.getvalue()
+
+
+_WRITERS = {"json": JsonReportWriter, "csv": CsvReportWriter}
+
+
+def writer_for(format_name: str) -> JsonReportWriter | CsvReportWriter:
+    try:
+        return _WRITERS[format_name.lower()]()
+    except KeyError:
+        supported = ", ".join(sorted(_WRITERS))
+        raise UnsupportedFormatError(
+            f"no report writer for '{format_name}'; supported: {supported}"
+        ) from None

@@ -62,9 +62,10 @@ def saturate(raw: float, tau: float = TAU) -> float:
 
 def main() -> None:
     print("== AC-3 senaryosu (rehberin E01-E03 ornegi) ==")
+    # Yas: en yeni kanit E03 10:02, referans zaman 11:00 -> 58 dakika.
     c = contributions(
         n=3, threshold=3, severity_max=2, span_minutes=2,
-        criticality=0.8, stages=2, z=None, age_hours=1,
+        criticality=0.8, stages=2, z=None, age_hours=58 / 60,
     )
     for name, value in c.items():
         print(f"  {name:20s} {value:+7.2f}")

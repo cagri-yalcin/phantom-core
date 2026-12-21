@@ -1,0 +1,350 @@
+"""Event-graph correlation.
+
+Why a graph instead of ``groupby``: a single grouping key sees one relation at a
+time. Grouping by actor splits password spraying into per-actor noise that never
+reaches a threshold; grouping by asset splits lateral movement into unrelated
+findings. The graph carries both edge kinds at once, so both patterns fall out of
+one structure (ARCHITECTURE section 6).
+
+Determinism: events are processed in ``(timestamp, event_id)`` order and every
+component is named after its smallest ``event_id``. No set or dict iteration
+order can reach the output.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import datetime, timedelta
+
+from phantom_core.domain.models import Event, Finding, Incident, Stage
+from phantom_core.domain.windows import distinct_actor_windows, sliding_window_hits
+from phantom_core.ports import AnalysisContext
+
+DEFAULT_WINDOW_SECONDS = 300
+DEFAULT_FAILED_LOGIN_THRESHOLD = 3
+DEFAULT_SPRAY_DISTINCT_ACTORS = 5
+DEFAULT_LATERAL_DISTINCT_ASSETS = 2
+#: Upper bound on how long one correlated session may run before it is cut.
+#: Without this, a continuously active asset merges into a single giant
+#: incident and every finding inherits its stage depth.
+DEFAULT_MAX_SESSION_SECONDS = 86_400
+
+RULE_FAILED_LOGIN_BURST = "P-1"
+RULE_LATERAL_MOVEMENT = "P-2"
+RULE_PASSWORD_SPRAYING = "P-3"
+RULE_COMPROMISE_CHAIN = "P-4"
+
+
+class UnionFind:
+    """Disjoint-set over event indices, with union by size and path halving."""
+
+    __slots__ = ("_parent", "_size")
+
+    def __init__(self, count: int) -> None:
+        self._parent = list(range(count))
+        self._size = [1] * count
+
+    def find(self, item: int) -> int:
+        parent = self._parent
+        while parent[item] != item:
+            parent[item] = parent[parent[item]]
+            item = parent[item]
+        return item
+
+    def union(self, left: int, right: int) -> None:
+        a, b = self.find(left), self.find(right)
+        if a == b:
+            return
+        if self._size[a] < self._size[b]:
+            a, b = b, a
+        self._parent[b] = a
+        self._size[a] += self._size[b]
+
+    def groups(self) -> dict[int, list[int]]:
+        out: dict[int, list[int]] = {}
+        for item in range(len(self._parent)):
+            out.setdefault(self.find(item), []).append(item)
+        return out
+
+
+def _stage_map(ctx: AnalysisContext) -> dict[str, Stage]:
+    """Invert the configured stage -> event-type mapping."""
+    configured = ctx.setting("correlation.stages")
+    mapping: dict[str, Stage] = {}
+    if isinstance(configured, Mapping):
+        for stage_name, types in configured.items():
+            try:
+                stage = Stage(str(stage_name))
+            except ValueError:
+                continue
+            if isinstance(types, Iterable) and not isinstance(types, (str, bytes)):
+                for event_type in types:
+                    mapping[str(event_type)] = stage
+    if not mapping:
+        mapping = {
+            "login_failed": Stage.RECON_ACCESS,
+            "login_success": Stage.ACCESS,
+            "file_changed": Stage.POST_ACCESS,
+            "error": Stage.POST_ACCESS,
+            "privilege_change": Stage.POST_ACCESS,
+        }
+    return mapping
+
+
+def _int_setting(ctx: AnalysisContext, key: str, default: int) -> int:
+    value = ctx.setting(key, default)
+    try:
+        return int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+
+
+class GraphCorrelator:
+    """Builds incidents from an event graph and derives cross-event findings."""
+
+    plugin_id = "graph_correlator"
+    version = "1.0.0"
+
+    def correlate(
+        self, events: Sequence[Event], ctx: AnalysisContext
+    ) -> tuple[tuple[Incident, ...], tuple[Finding, ...]]:
+        if not events:
+            return (), ()
+
+        ordered = sorted(events, key=lambda e: e.sort_key)
+        stages = _stage_map(ctx)
+        window = timedelta(seconds=_int_setting(ctx, "correlation.window_seconds", DEFAULT_WINDOW_SECONDS))
+        max_session = timedelta(
+            seconds=_int_setting(ctx, "correlation.max_session_seconds", DEFAULT_MAX_SESSION_SECONDS)
+        )
+
+        incidents = self._build_incidents(ordered, stages, window, max_session)
+        incident_of: dict[str, str] = {}
+        for incident in incidents:
+            for event_id in incident.event_ids:
+                incident_of[event_id] = incident.incident_id
+
+        findings: list[Finding] = []
+        # P-1 (contract minimum) lives in the failed_login_threshold plugin, so the
+        # same rule is never produced twice. The correlator owns only the patterns
+        # that need the graph: P-2, P-3 and P-4.
+        findings.extend(self._password_spraying(ordered, ctx, window, incident_of))
+        findings.extend(self._lateral_movement(ordered, ctx, stages, incident_of))
+        findings.extend(self._compromise_chains(ordered, ctx, stages, window, incident_of))
+        findings.sort(key=lambda f: (f.rule_id, f.finding_id))
+        return incidents, tuple(findings)
+
+    # ------------------------------------------------------------------ graph
+
+    def _build_incidents(
+        self,
+        ordered: Sequence[Event],
+        stages: Mapping[str, Stage],
+        window: timedelta,
+        max_session: timedelta,
+    ) -> tuple[Incident, ...]:
+        """Link events sharing an actor or an asset within the window, then group.
+
+        Linking consecutive events per key turns the window into sessionisation:
+        an idle gap longer than the window starts a new incident. ``max_session``
+        bounds a continuously active key so one incident cannot swallow a day.
+        """
+        union = UnionFind(len(ordered))
+        buckets: dict[str, list[int]] = {}
+        for index, event in enumerate(ordered):
+            buckets.setdefault(f"actor:{event.actor}", []).append(index)
+            buckets.setdefault(f"asset:{event.asset_id}", []).append(index)
+
+        for key in sorted(buckets):
+            indices = buckets[key]
+            session_start = ordered[indices[0]].timestamp
+            for previous, current in zip(indices, indices[1:], strict=False):
+                gap = ordered[current].timestamp - ordered[previous].timestamp
+                if gap <= window and ordered[current].timestamp - session_start <= max_session:
+                    union.union(previous, current)
+                else:
+                    session_start = ordered[current].timestamp
+
+        incidents: list[Incident] = []
+        for members in union.groups().values():
+            members.sort()
+            group = [ordered[i] for i in members]
+            event_ids = tuple(sorted(e.event_id for e in group))
+            present = {stages.get(e.event_type, Stage.OTHER) for e in group}
+            incidents.append(
+                Incident(
+                    incident_id=f"INC-{event_ids[0]}",
+                    actors=frozenset(e.actor for e in group),
+                    assets=frozenset(e.asset_id for e in group),
+                    started_at=group[0].timestamp,
+                    ended_at=group[-1].timestamp,
+                    stages=tuple(sorted(present, key=lambda s: s.value)),
+                    event_ids=event_ids,
+                )
+            )
+        incidents.sort(key=lambda i: (i.started_at, i.incident_id))
+        return tuple(incidents)
+
+    # --------------------------------------------------------------- patterns
+
+    def _password_spraying(
+        self,
+        ordered: Sequence[Event],
+        ctx: AnalysisContext,
+        window: timedelta,
+        incident_of: Mapping[str, str],
+    ) -> list[Finding]:
+        """P-3: one asset, many distinct actors failing. Invisible to per-actor grouping."""
+        threshold = _int_setting(
+            ctx, "correlation.spray_distinct_actors", DEFAULT_SPRAY_DISTINCT_ACTORS
+        )
+        per_asset: dict[str, list[Event]] = {}
+        for event in ordered:
+            if event.event_type == "login_failed":
+                per_asset.setdefault(event.asset_id, []).append(event)
+
+        findings: list[Finding] = []
+        for asset in sorted(per_asset):
+            for cluster in distinct_actor_windows(per_asset[asset], threshold, window):
+                actors = sorted({e.actor for e in cluster})
+                evidence = tuple(e.event_id for e in cluster)
+                span = (cluster[-1].timestamp - cluster[0].timestamp).total_seconds()
+                findings.append(
+                    Finding(
+                        finding_id=Finding.make_id(RULE_PASSWORD_SPRAYING, evidence),
+                        rule_id=RULE_PASSWORD_SPRAYING,
+                        plugin=self.plugin_id,
+                        title=(
+                            f"Password spraying on {asset}: {len(actors)} distinct actors "
+                            f"failed within {int(span)}s"
+                        ),
+                        evidence=evidence,
+                        incident_id=incident_of.get(evidence[0]),
+                        details={
+                            "asset_id": asset,
+                            "distinct_actors": len(actors),
+                            "threshold": threshold,
+                            "count": len(cluster),
+                            "span_seconds": span,
+                        },
+                    )
+                )
+        return findings
+
+    def _lateral_movement(
+        self,
+        ordered: Sequence[Event],
+        ctx: AnalysisContext,
+        stages: Mapping[str, Stage],
+        incident_of: Mapping[str, str],
+    ) -> list[Finding]:
+        """P-2: one actor gaining access on several assets. Invisible to per-asset grouping."""
+        threshold = _int_setting(
+            ctx, "correlation.lateral_distinct_assets", DEFAULT_LATERAL_DISTINCT_ASSETS
+        )
+        per_actor: dict[str, list[Event]] = {}
+        for event in ordered:
+            if stages.get(event.event_type) is Stage.ACCESS:
+                per_actor.setdefault(event.actor, []).append(event)
+
+        findings: list[Finding] = []
+        for actor in sorted(per_actor):
+            access_events = per_actor[actor]
+            assets = sorted({e.asset_id for e in access_events})
+            if len(assets) < threshold:
+                continue
+            evidence = tuple(e.event_id for e in access_events)
+            span = (access_events[-1].timestamp - access_events[0].timestamp).total_seconds()
+            findings.append(
+                Finding(
+                    finding_id=Finding.make_id(RULE_LATERAL_MOVEMENT, evidence),
+                    rule_id=RULE_LATERAL_MOVEMENT,
+                    plugin=self.plugin_id,
+                    title=(
+                        f"Lateral movement: '{actor}' authenticated on {len(assets)} assets "
+                        f"({', '.join(assets)})"
+                    ),
+                    evidence=evidence,
+                    incident_id=incident_of.get(evidence[0]),
+                    details={
+                        "actor": actor,
+                        "distinct_assets": len(assets),
+                        "threshold": threshold,
+                        "count": len(access_events),
+                        "span_seconds": span,
+                    },
+                )
+            )
+        return findings
+
+    def _compromise_chains(
+        self,
+        ordered: Sequence[Event],
+        ctx: AnalysisContext,
+        stages: Mapping[str, Stage],
+        window: timedelta,
+        incident_of: Mapping[str, str],
+    ) -> list[Finding]:
+        """P-4: failed logins, then a success, then activity. The ordered three-stage chain."""
+        threshold = _int_setting(
+            ctx, "correlation.failed_login_threshold", DEFAULT_FAILED_LOGIN_THRESHOLD
+        )
+        per_pair: dict[tuple[str, str], list[Event]] = {}
+        for event in ordered:
+            per_pair.setdefault((event.actor, event.asset_id), []).append(event)
+
+        findings: list[Finding] = []
+        for actor, asset in sorted(per_pair):
+            series = per_pair[(actor, asset)]
+            for position, event in enumerate(series):
+                if stages.get(event.event_type) is not Stage.ACCESS:
+                    continue
+                preceding = [
+                    e
+                    for e in series[:position]
+                    if stages.get(e.event_type) is Stage.RECON_ACCESS
+                    and event.timestamp - e.timestamp <= window
+                ]
+                if len(preceding) < threshold:
+                    continue
+                following = [
+                    e
+                    for e in series[position + 1 :]
+                    if stages.get(e.event_type) is Stage.POST_ACCESS
+                    and e.timestamp - event.timestamp <= window
+                ]
+                if not following:
+                    continue
+                cluster = [*preceding, event, *following]
+                evidence = tuple(e.event_id for e in cluster)
+                span = (cluster[-1].timestamp - cluster[0].timestamp).total_seconds()
+                findings.append(
+                    Finding(
+                        finding_id=Finding.make_id(RULE_COMPROMISE_CHAIN, evidence),
+                        rule_id=RULE_COMPROMISE_CHAIN,
+                        plugin=self.plugin_id,
+                        title=(
+                            f"Compromise chain on {asset}: '{actor}' failed "
+                            f"{len(preceding)}x, then succeeded, then {len(following)} "
+                            f"post-access events"
+                        ),
+                        evidence=evidence,
+                        incident_id=incident_of.get(evidence[0]),
+                        details={
+                            "actor": actor,
+                            "asset_id": asset,
+                            "failed_before": len(preceding),
+                            "post_access_events": len(following),
+                            "count": len(cluster),
+                            "threshold": threshold,
+                            "span_seconds": span,
+                            "stage_count": 3,
+                        },
+                    )
+                )
+        return findings
+
+
+def reference_time_of(events: Sequence[Event]) -> datetime:
+    """Latest event time. Scoring uses this instead of the wall clock (ADR-6)."""
+    return max(e.timestamp for e in events)

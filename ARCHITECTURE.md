@@ -416,13 +416,21 @@ bileşen temsilcisi bileşendeki en küçük `event_id` seçilir. Böylece `inci
 
 | Kod | Örüntü | Koşul | Kaynak |
 |---|---|---|---|
-| P-1 | Başarısız giriş yığılması | aynı actor+asset, ≤5 dk içinde ≥3 `login_failed` | **rehberin asgari kuralı** |
+| P-1 | Başarısız giriş yığılması | aynı actor+asset, ≤5 dk içinde ≥3 `login_failed` | **rehberin asgari kuralı** — `failed_login_threshold` eklentisi |
 | P-2 | Yatay hareket | aynı actor, ≥2 farklı asset, en az bir `access` aşaması | EK-1 |
 | P-3 | Parola püskürtme | aynı asset, ≥N farklı actor `login_failed` | EK-1 |
 | P-4 | Başarılı ele geçirme zinciri | aynı actor: `recon_access`+ → `access` → `post_access`, zaman sıralı | EK-1 |
 
-P-1 asgari işlev olduğu için bağımsız bir eklenti olarak da çalışır; P-2…P-4
-grafik üzerinden üretilir.
+P-1 asgari işlev olduğu için **eklenti olarak** gerçeklenir
+(`failed_login_threshold`), korelatör içinde değil: aksi halde aynı kural iki
+yerde üretilir ve ikisinden biri sessizce bayatlardı. Korelatör yalnızca grafiğe
+ihtiyaç duyan örüntüleri (P-2, P-3, P-4) üretir.
+
+İkinci eklenti `post_access_activity` (**P-5**) erişim sonrası etkinlik
+yığılmasını yakalar: aynı actor+asset için pencere içinde ≥3 `file_changed` /
+`privilege_change` / `error` olayı **ve** en az biri şiddet ≥3. P-4'ten farkı,
+önceden başarısız giriş aramamasıdır — geçerli kimlik bilgisiyle giren bir aktör
+P-4'ü tetiklemez ama P-5'i tetikler.
 
 ---
 
@@ -492,26 +500,63 @@ anlamsız, önemli olan 40 ile 70 arasının ayrışması.
 - Kayan nokta toplama sırası sabittir (katkılar sabit sırada toplanır).
 - Raporda 2 ondalığa yuvarlanır; sıralama için tam hassasiyet veritabanında tutulur.
 
+### 7.3.1 ADR-7 — Taban çizgisi öğrenmesi varsayılan olarak kapalı
+
+**Problem.** `baseline_deviation` katkısı veritabanındaki öğrenilmiş durumu
+okur. Öğrenme açıkken birinci çalıştırma taban çizgisini yazar, ikinci
+çalıştırma onu okur — yani **aynı veri ve aynı ayarla farklı puan** çıkar.
+Bu, NFR-1 (tekrarlanabilirlik) ve AC-6 (tekrar çalıştırma) ile doğrudan çelişir.
+Bu çelişki uygulama sırasında, iki kez çalıştırma testi yazılırken ortaya çıktı;
+tasarım aşamasında gözden kaçmıştı.
+
+**Reddedilen çözüm.** "Taban çizgisini parmak izinin dışında tut, nasılsa
+küçük bir fark." Reddedildi: puanın açıklanamayan biçimde değişmesi, projenin
+tasarım tezinin tam tersi.
+
+**Karar.**
+1. `risk.baseline.enabled` varsayılan `false`. Kapalıyken katkı **ilan edilmiş
+   sıfırdır** — gerekçesi "taban çizgisi yok" yazar, sessizce atlanmaz. Çalıştırma
+   girdilerinin saf fonksiyonudur.
+2. Açıkken, taban çizgisi tablosunun özeti (`baseline_state`) parmak izinin
+   **beşinci bileşeni** olur. Öğrenmeden sonraki bir çalıştırma farklı parmak
+   izine sahip olur; yani "aynı çalıştırmanın tekrarı" değil, dürüstçe **yeni bir
+   çalıştırma** sayılır ve `runs diff` farkın kaynağını `baseline_state` olarak
+   gösterir.
+
+**Bedel.** Taban çizgisi özelliği varsayılan akışta devre dışı; değer üretmesi
+için kullanıcının bilinçli olarak açması gerekiyor. Bu bedel kabul edildi,
+çünkü sessizce değişen bir puan, hiç olmayan bir özellikten daha zararlı.
+
+**Kanıt.** `tests/e2e/test_acceptance.py::test_acceptance_rerun_idempotent`
+aynı dosyayı iki kez ve aynı veriyi JSON biçiminde bir kez çalıştırır; üç
+çalıştırma da aynı `run_id`, aynı parmak izi ve aynı puanı üretir, tablolardaki
+kayıt sayısı değişmez.
+
 ### 7.4 Çalışılmış örnek — rehberin E01-E03 senaryosu
 
 Girdi: 3 × `login_failed`, `severity = 2`, `actor = u1`, `asset = LAB-01`
 (kritiklik 0.8), zaman aralığı 10:00-10:02 (span 2 dk), eşik 3.
 Incident E04 (`login_success`) ile birleştiği için aşama sayısı 2.
-Taban çizgisi yok. Referans zaman = 11:00 (en geç olay), yaş ≈ 1 saat.
+Taban çizgisi yok. Referans zaman = 11:00 (en geç olay, E05); en yeni kanıt
+E03 10:02 olduğu için yaş **58 dakika**.
 
 | Katkı | Değer | Gerekçe |
 |---|---:|---|
 | `severity_base` | +12.50 | En yüksek şiddet 2/4 |
 | `volume` | +5.78 | 3 olay, eşik 3 — eşiğin tam üstünde |
-| `velocity` | +2.25 | 1.5 olay/dk — otomasyon eşiğinin (10/dk) altında |
-| `asset_criticality` | +6.00 | LAB-01 kritikliği 0.8 (nötrün üstünde) |
-| `chain_depth` | +10.00 | 2 aşama: başarısız girişler + başarılı giriş |
+| `velocity` | +2.25 | 1.50 olay/dk — otomasyon referansının (10/dk) altında |
+| `asset_criticality` | +6.00 | LAB-01 kritikliği 0.80 (nötrün üstünde) |
+| `chain_depth` | +10.00 | 3 aşamanın 2'si: başarısız girişler + başarılı giriş |
 | `baseline_deviation` | +0.00 | Bu actor+asset için taban çizgisi yok |
-| `recency_decay` | −0.14 | Bulgu ≈1 saat eski (yarı ömür 72 saat) |
-| **S (toplam)** | **+36.39** | |
-| **Puan** | **55.46** | `100 · (1 − e^(−36.39/45))` → seviye `medium` |
+| `recency_decay` | −0.13 | Kanıt 0.97 saat eski (yarı ömür 72 saat) |
+| **S (toplam)** | **+36.397935** | |
+| **Puan** | **55.46** | `100 · (1 − e^(−36.397935/45))` → seviye `medium` |
 
-Bu sayılar `python scripts/risk_scale_check.py` ile yeniden üretilebilir.
+Bu sayılar iki bağımsız yoldan üretilir ve eşleşmek zorundadır:
+`python scripts/risk_scale_check.py` (formüllerin elle kodlanmış hali) ve
+`ExplainableRiskModel` (üretim kodu). İlk taslakta yaş 1 saat varsayılmış ve
+`recency_decay` −0.14 yazılmıştı; üretim kodu çalıştırılınca gerçek yaşın 58
+dakika olduğu görüldü ve tablo düzeltildi.
 Faz 03'te aynı senaryo `tests/e2e/test_acceptance.py::test_acceptance_risk`
 içinde sabitlenecek.
 
@@ -628,7 +673,7 @@ işaretlenir (orphan recovery).
 
 ```
 fingerprint = sha256(
-    data_hash | config_hash | ruleset_version | code_version
+    data_hash | config_hash | ruleset_version | code_version | baseline_state
 )
 ```
 
@@ -638,6 +683,7 @@ fingerprint = sha256(
 | `config_hash` | Etkin konfigürasyonun kanonik JSON hash'i |
 | `ruleset_version` | Etkin eklentilerin `plugin_id@version` listesi |
 | `code_version` | Paket sürümü + varsa git commit |
+| `baseline_state` | Öğrenilmiş taban çizgisi tablosunun özeti; öğrenme kapalıyken sabit `disabled` (ADR-7) |
 
 `data_hash` dosya adından ve satır sırasından bağımsızdır: aynı olay kümesi
 farklı sırada verilse de aynı hash çıkar. Böylece "aynı veri" iddiası biçimsel
@@ -715,3 +761,4 @@ Bu üç test, ADR-1'in gerekçesini iddia olmaktan çıkarıp kanıta çevirir.
 | ADR-4 | SQLite + repository portu | Doğrudan PostgreSQL | Sıfır işletim; Postgres adaptör olarak açık kalır |
 | ADR-5 | Olay grafiği + union-find | Tek boyutlu gruplama | Yatay hareket ve püskürtme gruplamada görünmez |
 | ADR-6 | Veriden türeyen referans zaman | `datetime.now()` | Duvar saati tekrarlanabilirliği bozar |
+| ADR-7 | Taban çizgisi öğrenmesi varsayılan kapalı; açıkken parmak izine girer | Öğrenmeyi parmak izi dışında tutmak | Sessizce değişen puan tasarım tezine aykırı |

@@ -25,6 +25,12 @@ risk:
   rate_reference_per_min: 10.0
   recency_half_life_hours: 72
   max_stages: 3
+  baseline:
+    # Opt-in. Enabled, scoring consults learned state and the baseline digest
+    # joins the run fingerprint, so a re-run after learning is honestly a
+    # different run rather than a silently different score (ADR-7).
+    enabled: false
+    scope: actor_asset
   weights:
     severity_base: 25.0
     volume: 20.0

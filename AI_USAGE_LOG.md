@@ -199,3 +199,84 @@ olarak eklenebilir. Karar ADR-3 olarak yazıldı.
 3 komut şartı ölçülecek.
 
 **Commit.** `faz02: mimari, veri modeli ve ADR kararlari`
+
+---
+
+## AIL-007 · 2026-12-21 · Faz 03 · Taban çizgisi öğrenmesi tekrarlanabilirliği bozuyordu
+
+**Görev.** Tekrar çalıştırma kabul testini (AC-6) yaz ve doğrula.
+
+**Prompt özeti.** "Aynı dosyayı iki kez çalıştır; run_id, parmak izi, puanlar ve
+tablo kayıt sayıları aynı mı?"
+
+**Öneri.** AI'ın ilk tasarımında taban çizgisi (`baseline_deviation`) her
+çalıştırmada otomatik güncelleniyordu ve bu durum parmak izine girmiyordu.
+
+**Karar.** **Reddedildi / yeniden tasarlandı.**
+
+**Gerekçe.** Testi yazarken çelişki ortaya çıktı: birinci çalıştırma taban
+çizgisini yazıyor, ikinci çalıştırma onu okuyor. Yani **aynı veri ve aynı
+ayarla ikinci çalıştırma farklı puan üretiyor** — NFR-1 ve AC-6 doğrudan
+ihlal. Üstelik parmak izi aynı kaldığı için sistem bu farkı "aynı çalıştırma"
+gibi gösteriyor, `runs diff` de nedenini söyleyemiyordu. Bu, projenin tasarım
+tezinin ("puan neden değiştiği söylenebilmeli") tam tersi.
+
+**Düzeltilmiş karar (ADR-7).** İki parçalı:
+1. `risk.baseline.enabled` varsayılan `false`; kapalıyken katkı ilan edilmiş
+   sıfır, çalıştırma girdilerinin saf fonksiyonu.
+2. Açıkken taban çizgisi tablosunun özeti parmak izinin beşinci bileşeni olur,
+   böylece öğrenme sonrası çalıştırma dürüstçe yeni bir çalıştırma sayılır ve
+   farkın kaynağı `baseline_state` olarak raporlanır.
+
+**Test komutu ve gerçek sonuç.** Aynı CSV iki kez, ardından aynı verinin JSON
+biçimi bir kez çalıştırıldı:
+```
+run1 id: run-9c591f699261 | fp: 54b055581ca34adf
+run2 id: run-9c591f699261 | fp: 54b055581ca34adf
+run3 id (JSON): run-9c591f699261 | fp: 54b055581ca34adf
+ayni run_id: True
+ayni puan: True
+kayit sayilari: runs=1 events=5 findings=1 finding_evidence=3
+                contributions=7 incidents=2 plugin_runs=2  (uc calistirmada da ayni)
+KATLANMA YOK: True
+```
+CSV ve JSON biçimlerinin aynı `run_id`'ye düşmesi, `data_hash`'in dosya adından
+ve satır sırasından bağımsız olduğunu da doğruluyor.
+
+**Ders.** Durum okuyan bir puanlama fonksiyonu, o durum parmak izine girmeden
+"tekrarlanabilir" sayılamaz. Hata mimari dokümanda değil, uygulama ile dokümanın
+kesiştiği yerde ortaya çıktı; yalnızca testi yazarken görüldü.
+
+**Commit.** `faz03: cekirdek, eklentiler, korelasyon, risk ve kalicilik`
+
+---
+
+## AIL-008 · 2026-12-21 · Faz 03 · Aynı kuralın iki yerde üretilmesi
+
+**Görev.** Rehberin asgari korelasyon kuralını (P-1) nereye yerleştir.
+
+**Prompt özeti.** "Asgari kural hem korelatörde hem eklentide var; hangisi kalsın?"
+
+**Öneri.** AI'ın ilk kodunda P-1 hem `GraphCorrelator` içinde hem de
+`failed_login_threshold` eklentisinde üretiliyordu; çıktıda içerik türevli
+kimlik sayesinde tekilleşiyor, bu yüzden hata görünmüyordu.
+
+**Karar.** Korelatördeki kopya **silindi**.
+
+**Gerekçe.** Çıktı doğru olsa bile aynı kuralın iki gerçeklenmesi, birinin
+sessizce bayatlamasına açık kapı bırakır: eşik mantığı bir tarafta düzeltilip
+diğerinde unutulabilir. Ayrıca rehber "ortak arayüz üzerinden en az iki çalışan
+eklenti" istiyor; asgari kuralı eklenti olarak gerçeklemek bu şartı gerçek
+işlevle karşılıyor. Korelatör yalnızca grafiğe ihtiyaç duyan örüntüleri
+(P-2 yatay hareket, P-3 püskürtme, P-4 ele geçirme zinciri) üretiyor.
+
+**Yan düzeltme.** Pencere yardımcıları (`sliding_window_hits`,
+`distinct_actor_windows`) `correlate` paketinden `domain/windows.py` içine
+taşındı. Aksi halde eklenti `phantom_core.correlate` import etmek zorunda
+kalıyordu ve "eklenti yalnızca domain ve ports import eder" sözleşmesi
+yazılı olarak doğru, fiilen yanlış olacaktı.
+
+**Doğrulama.** `tests/unit/test_dependency_boundaries.py` eklenti import
+grafiğini kontrol ediyor.
+
+**Commit.** `faz03: cekirdek, eklentiler, korelasyon, risk ve kalicilik`

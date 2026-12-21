@@ -1,0 +1,642 @@
+"""SQLite adapter for :class:`~phantom_core.ports.AnalysisRepository`.
+
+SQLite was chosen over PostgreSQL because the platform must install and run with
+no service to administer (NFR-4) and because CI must not depend on a running
+database. The repository interface keeps PostgreSQL a drop-in replacement: it is
+the only module that would change (ADR-4).
+
+Writes are idempotent. A re-run with the same fingerprint reuses its run row and
+replaces findings on their content-derived keys, so re-running an analysis does
+not grow the database (FR-5.3, AC-6).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+
+from phantom_core.domain.errors import StorageError
+from phantom_core.domain.models import (
+    AnalysisResult,
+    Contribution,
+    DuplicateRecord,
+    Event,
+    Finding,
+    Fingerprint,
+    Incident,
+    IngestResult,
+    PluginRun,
+    PluginStatus,
+    RejectedRecord,
+    RiskLevel,
+    RiskScore,
+    RunMeta,
+    RunStatus,
+    Stage,
+)
+
+SCHEMA_VERSION = 1
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS runs (
+    run_id          TEXT PRIMARY KEY,
+    fingerprint     TEXT NOT NULL UNIQUE,
+    created_at      TEXT NOT NULL,
+    status          TEXT NOT NULL,
+    data_hash       TEXT NOT NULL,
+    config_hash     TEXT NOT NULL,
+    ruleset_version TEXT NOT NULL,
+    code_version    TEXT NOT NULL,
+    baseline_state  TEXT NOT NULL DEFAULT 'disabled',
+    reference_time  TEXT,
+    valid_count     INTEGER NOT NULL DEFAULT 0,
+    duplicate_count INTEGER NOT NULL DEFAULT 0,
+    invalid_count   INTEGER NOT NULL DEFAULT 0,
+    total_records   INTEGER NOT NULL DEFAULT 0,
+    error_code      TEXT,
+    error_message   TEXT
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    run_id     TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    event_id   TEXT NOT NULL,
+    timestamp  TEXT NOT NULL,
+    source     TEXT NOT NULL,
+    asset_id   TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    severity   INTEGER NOT NULL CHECK (severity BETWEEN 0 AND 4),
+    actor      TEXT NOT NULL,
+    PRIMARY KEY (run_id, event_id)
+);
+CREATE INDEX IF NOT EXISTS idx_events_actor_time ON events(run_id, actor, timestamp);
+CREATE INDEX IF NOT EXISTS idx_events_asset_time ON events(run_id, asset_id, timestamp);
+
+CREATE TABLE IF NOT EXISTS rejected_records (
+    run_id  TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    line_no INTEGER NOT NULL,
+    raw     TEXT NOT NULL,
+    reasons TEXT NOT NULL,
+    PRIMARY KEY (run_id, line_no)
+);
+
+CREATE TABLE IF NOT EXISTS duplicate_records (
+    run_id    TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    line_no   INTEGER NOT NULL,
+    event_id  TEXT NOT NULL,
+    identical INTEGER NOT NULL,
+    PRIMARY KEY (run_id, line_no)
+);
+
+CREATE TABLE IF NOT EXISTS incidents (
+    run_id      TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    incident_id TEXT NOT NULL,
+    actors      TEXT NOT NULL,
+    assets      TEXT NOT NULL,
+    started_at  TEXT NOT NULL,
+    ended_at    TEXT NOT NULL,
+    stages      TEXT NOT NULL,
+    event_ids   TEXT NOT NULL,
+    PRIMARY KEY (run_id, incident_id)
+);
+
+CREATE TABLE IF NOT EXISTS findings (
+    run_id      TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    finding_id  TEXT NOT NULL,
+    incident_id TEXT,
+    rule_id     TEXT NOT NULL,
+    plugin      TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    level       TEXT NOT NULL,
+    score       REAL NOT NULL,
+    raw_score   REAL NOT NULL,
+    details     TEXT NOT NULL,
+    PRIMARY KEY (run_id, finding_id)
+);
+CREATE INDEX IF NOT EXISTS idx_findings_score ON findings(run_id, score DESC);
+
+CREATE TABLE IF NOT EXISTS finding_evidence (
+    run_id     TEXT NOT NULL,
+    finding_id TEXT NOT NULL,
+    event_id   TEXT NOT NULL,
+    position   INTEGER NOT NULL,
+    PRIMARY KEY (run_id, finding_id, event_id)
+);
+
+CREATE TABLE IF NOT EXISTS contributions (
+    run_id     TEXT NOT NULL,
+    finding_id TEXT NOT NULL,
+    position   INTEGER NOT NULL,
+    name       TEXT NOT NULL,
+    value      REAL NOT NULL,
+    weight     REAL NOT NULL,
+    inputs     TEXT NOT NULL,
+    reason     TEXT NOT NULL,
+    PRIMARY KEY (run_id, finding_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS plugin_runs (
+    run_id      TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    plugin      TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    findings    INTEGER NOT NULL DEFAULT 0,
+    error       TEXT,
+    PRIMARY KEY (run_id, plugin)
+);
+
+CREATE TABLE IF NOT EXISTS baselines (
+    scope   TEXT NOT NULL,
+    key     TEXT NOT NULL,
+    rule_id TEXT NOT NULL,
+    n       INTEGER NOT NULL,
+    mean    REAL NOT NULL,
+    m2      REAL NOT NULL,
+    PRIMARY KEY (scope, key, rule_id)
+);
+"""
+
+
+class SqliteAnalysisRepository:
+    """File-backed repository. Every ``sqlite3`` failure leaves as a ``StorageError``."""
+
+    def __init__(self, database: Path | str = "phantom_core.db") -> None:
+        self._path = str(database)
+
+    # ------------------------------------------------------------ plumbing
+
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        try:
+            connection = sqlite3.connect(self._path, isolation_level=None)
+        except sqlite3.Error as exc:
+            raise StorageError(f"cannot open database {self._path}: {exc}") from exc
+        try:
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA foreign_keys = ON")
+            yield connection
+        except sqlite3.Error as exc:
+            raise StorageError(f"database operation failed: {exc}") from exc
+        finally:
+            connection.close()
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                yield connection
+            except BaseException:
+                connection.execute("ROLLBACK")
+                raise
+            connection.execute("COMMIT")
+
+    def initialise(self) -> None:
+        with self._connect() as connection:
+            connection.executescript(_SCHEMA)
+            row = connection.execute("SELECT version FROM schema_version").fetchone()
+            if row is None:
+                connection.execute(
+                    "INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,)
+                )
+
+    # ----------------------------------------------------------------- runs
+
+    def find_run_by_fingerprint(self, fingerprint: str) -> RunMeta | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM runs WHERE fingerprint = ?", (fingerprint,)
+            ).fetchone()
+        return _run_from_row(row) if row else None
+
+    def create_run(self, run: RunMeta) -> None:
+        with self._transaction() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO runs (
+                    run_id, fingerprint, created_at, status, data_hash, config_hash,
+                    ruleset_version, code_version, baseline_state, reference_time,
+                    valid_count, duplicate_count, invalid_count, total_records,
+                    error_code, error_message
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """,
+                (
+                    run.run_id,
+                    run.fingerprint.value,
+                    run.created_at.isoformat(),
+                    run.status.value,
+                    run.fingerprint.data_hash,
+                    run.fingerprint.config_hash,
+                    run.fingerprint.ruleset_version,
+                    run.fingerprint.code_version,
+                    run.fingerprint.baseline_state,
+                    run.reference_time.isoformat() if run.reference_time else None,
+                    run.valid_count,
+                    run.duplicate_count,
+                    run.invalid_count,
+                    0,
+                    run.error_code,
+                    run.error_message,
+                ),
+            )
+
+    def update_run_status(
+        self,
+        run_id: str,
+        status: RunStatus,
+        *,
+        error_code: str | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        with self._transaction() as connection:
+            connection.execute(
+                "UPDATE runs SET status = ?, error_code = ?, error_message = ? WHERE run_id = ?",
+                (status.value, error_code, error_message, run_id),
+            )
+
+    def get_run(self, run_id: str) -> RunMeta | None:
+        with self._connect() as connection:
+            row = connection.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+        return _run_from_row(row) if row else None
+
+    def list_runs(self, limit: int = 50) -> tuple[RunMeta, ...]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM runs ORDER BY created_at DESC, run_id DESC LIMIT ?",
+                (max(1, limit),),
+            ).fetchall()
+        return tuple(_run_from_row(r) for r in rows)
+
+    def reset_orphaned_runs(self) -> int:
+        """Mark runs left ``running`` by a crash as failed. Returns how many."""
+        with self._transaction() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE runs SET status = ?, error_code = ?, error_message = ?
+                WHERE status IN (?, ?)
+                """,
+                (
+                    RunStatus.FAILED.value,
+                    "INTERNAL_ERROR",
+                    "run was interrupted before completion",
+                    RunStatus.RUNNING.value,
+                    RunStatus.QUEUED.value,
+                ),
+            )
+            return int(cursor.rowcount or 0)
+
+    # --------------------------------------------------------------- result
+
+    def save_result(self, result: AnalysisResult) -> None:
+        """Write the whole result in one transaction, replacing any previous rows."""
+        run = result.run
+        with self._transaction() as connection:
+            connection.execute(
+                """
+                UPDATE runs SET status = ?, reference_time = ?, valid_count = ?,
+                       duplicate_count = ?, invalid_count = ?, total_records = ?,
+                       error_code = ?, error_message = ?
+                WHERE run_id = ?
+                """,
+                (
+                    run.status.value,
+                    run.reference_time.isoformat() if run.reference_time else None,
+                    result.ingest.valid_count,
+                    result.ingest.duplicate_count,
+                    result.ingest.invalid_count,
+                    result.ingest.total_records,
+                    run.error_code,
+                    run.error_message,
+                    run.run_id,
+                ),
+            )
+
+            # Replace rather than append: a re-run must not grow the tables.
+            for table in (
+                "events", "rejected_records", "duplicate_records", "incidents",
+                "findings", "finding_evidence", "contributions", "plugin_runs",
+            ):
+                connection.execute(f"DELETE FROM {table} WHERE run_id = ?", (run.run_id,))
+
+            connection.executemany(
+                "INSERT INTO events VALUES (?,?,?,?,?,?,?,?)",
+                [
+                    (
+                        run.run_id, e.event_id, e.timestamp.isoformat(), e.source,
+                        e.asset_id, e.event_type, e.severity, e.actor,
+                    )
+                    for e in result.ingest.events
+                ],
+            )
+            connection.executemany(
+                "INSERT INTO rejected_records VALUES (?,?,?,?)",
+                [
+                    (
+                        run.run_id, r.line_no,
+                        json.dumps(dict(r.raw), ensure_ascii=False, sort_keys=True),
+                        json.dumps(list(r.reasons), ensure_ascii=False),
+                    )
+                    for r in result.ingest.rejected
+                ],
+            )
+            connection.executemany(
+                "INSERT INTO duplicate_records VALUES (?,?,?,?)",
+                [
+                    (run.run_id, d.line_no, d.event_id, int(d.identical))
+                    for d in result.ingest.duplicates
+                ],
+            )
+            connection.executemany(
+                "INSERT INTO incidents VALUES (?,?,?,?,?,?,?,?)",
+                [
+                    (
+                        run.run_id, i.incident_id,
+                        json.dumps(sorted(i.actors)), json.dumps(sorted(i.assets)),
+                        i.started_at.isoformat(), i.ended_at.isoformat(),
+                        json.dumps([s.value for s in i.stages]),
+                        json.dumps(list(i.event_ids)),
+                    )
+                    for i in result.incidents
+                ],
+            )
+
+            for finding in result.findings:
+                risk = finding.risk
+                connection.execute(
+                    "INSERT INTO findings VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        run.run_id, finding.finding_id, finding.incident_id,
+                        finding.rule_id, finding.plugin, finding.title,
+                        risk.level.value if risk else RiskLevel.INFO.value,
+                        risk.score if risk else 0.0,
+                        risk.raw if risk else 0.0,
+                        json.dumps(dict(finding.details), ensure_ascii=False, sort_keys=True),
+                    ),
+                )
+                connection.executemany(
+                    "INSERT INTO finding_evidence VALUES (?,?,?,?)",
+                    [
+                        (run.run_id, finding.finding_id, event_id, position)
+                        for position, event_id in enumerate(finding.evidence)
+                    ],
+                )
+                if risk:
+                    connection.executemany(
+                        "INSERT INTO contributions VALUES (?,?,?,?,?,?,?,?)",
+                        [
+                            (
+                                run.run_id, finding.finding_id, position, c.name,
+                                c.value, c.weight,
+                                json.dumps(dict(c.inputs), ensure_ascii=False, sort_keys=True),
+                                c.reason,
+                            )
+                            for position, c in enumerate(risk.contributions)
+                        ],
+                    )
+
+            connection.executemany(
+                "INSERT INTO plugin_runs VALUES (?,?,?,?,?,?)",
+                [
+                    (
+                        run.run_id, p.plugin, p.status.value, p.duration_ms,
+                        p.finding_count, p.error,
+                    )
+                    for p in result.plugin_runs
+                ],
+            )
+
+    # -------------------------------------------------------------- getters
+
+    def get_events(self, run_id: str) -> tuple[Event, ...]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM events WHERE run_id = ? ORDER BY timestamp, event_id", (run_id,)
+            ).fetchall()
+        return tuple(
+            Event(
+                event_id=r["event_id"],
+                timestamp=datetime.fromisoformat(r["timestamp"]),
+                source=r["source"],
+                asset_id=r["asset_id"],
+                event_type=r["event_type"],
+                severity=int(r["severity"]),
+                actor=r["actor"],
+            )
+            for r in rows
+        )
+
+    def get_findings(self, run_id: str) -> tuple[Finding, ...]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM findings WHERE run_id = ? ORDER BY score DESC, finding_id",
+                (run_id,),
+            ).fetchall()
+            evidence_rows = connection.execute(
+                "SELECT finding_id, event_id FROM finding_evidence WHERE run_id = ? "
+                "ORDER BY finding_id, position",
+                (run_id,),
+            ).fetchall()
+            contribution_rows = connection.execute(
+                "SELECT * FROM contributions WHERE run_id = ? ORDER BY finding_id, position",
+                (run_id,),
+            ).fetchall()
+
+        evidence: dict[str, list[str]] = {}
+        for row in evidence_rows:
+            evidence.setdefault(row["finding_id"], []).append(row["event_id"])
+        contributions: dict[str, list[Contribution]] = {}
+        for row in contribution_rows:
+            contributions.setdefault(row["finding_id"], []).append(
+                Contribution(
+                    name=row["name"],
+                    value=float(row["value"]),
+                    weight=float(row["weight"]),
+                    inputs=json.loads(row["inputs"]),
+                    reason=row["reason"],
+                )
+            )
+
+        return tuple(
+            Finding(
+                finding_id=r["finding_id"],
+                rule_id=r["rule_id"],
+                plugin=r["plugin"],
+                title=r["title"],
+                evidence=tuple(evidence.get(r["finding_id"], [])),
+                incident_id=r["incident_id"],
+                risk=RiskScore(
+                    raw=float(r["raw_score"]),
+                    score=float(r["score"]),
+                    level=RiskLevel(r["level"]),
+                    contributions=tuple(contributions.get(r["finding_id"], [])),
+                ),
+                details=json.loads(r["details"]),
+            )
+            for r in rows
+        )
+
+    def get_incidents(self, run_id: str) -> tuple[Incident, ...]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM incidents WHERE run_id = ? ORDER BY started_at, incident_id",
+                (run_id,),
+            ).fetchall()
+        return tuple(
+            Incident(
+                incident_id=r["incident_id"],
+                actors=frozenset(json.loads(r["actors"])),
+                assets=frozenset(json.loads(r["assets"])),
+                started_at=datetime.fromisoformat(r["started_at"]),
+                ended_at=datetime.fromisoformat(r["ended_at"]),
+                stages=tuple(Stage(s) for s in json.loads(r["stages"])),
+                event_ids=tuple(json.loads(r["event_ids"])),
+            )
+            for r in rows
+        )
+
+    def get_ingest_summary(self, run_id: str) -> IngestResult | None:
+        run = self.get_run(run_id)
+        if run is None:
+            return None
+        with self._connect() as connection:
+            rejected_rows = connection.execute(
+                "SELECT * FROM rejected_records WHERE run_id = ? ORDER BY line_no", (run_id,)
+            ).fetchall()
+            duplicate_rows = connection.execute(
+                "SELECT * FROM duplicate_records WHERE run_id = ? ORDER BY line_no", (run_id,)
+            ).fetchall()
+            total_row = connection.execute(
+                "SELECT total_records FROM runs WHERE run_id = ?", (run_id,)
+            ).fetchone()
+        return IngestResult(
+            events=self.get_events(run_id),
+            duplicates=tuple(
+                DuplicateRecord(
+                    line_no=int(r["line_no"]),
+                    event_id=r["event_id"],
+                    identical=bool(r["identical"]),
+                )
+                for r in duplicate_rows
+            ),
+            rejected=tuple(
+                RejectedRecord(
+                    line_no=int(r["line_no"]),
+                    raw=json.loads(r["raw"]),
+                    reasons=tuple(json.loads(r["reasons"])),
+                )
+                for r in rejected_rows
+            ),
+            total_records=int(total_row["total_records"]) if total_row else 0,
+        )
+
+    def get_plugin_runs(self, run_id: str) -> tuple[PluginRun, ...]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM plugin_runs WHERE run_id = ? ORDER BY plugin", (run_id,)
+            ).fetchall()
+        return tuple(
+            PluginRun(
+                plugin=r["plugin"],
+                status=PluginStatus(r["status"]),
+                duration_ms=int(r["duration_ms"]),
+                finding_count=int(r["findings"]),
+                error=r["error"],
+            )
+            for r in rows
+        )
+
+    # ------------------------------------------------------------ baselines
+
+    def baseline_for(self, scope: str, key: str, rule_id: str) -> tuple[int, float, float]:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT n, mean, m2 FROM baselines WHERE scope = ? AND key = ? AND rule_id = ?",
+                (scope, key, rule_id),
+            ).fetchone()
+        if row is None or int(row["n"]) < 2:
+            return (int(row["n"]) if row else 0, float(row["mean"]) if row else 0.0, 0.0)
+        count = int(row["n"])
+        return (count, float(row["mean"]), float(row["m2"]) / (count - 1))
+
+    def baseline_digest(self) -> str:
+        """Digest of the whole baseline table.
+
+        Scoring consults learned state, so that state has to be part of the run
+        fingerprint. Digesting the table rather than the consulted rows avoids a
+        circular dependency: which rows get read depends on the findings, which
+        depend on the score.
+        """
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT scope, key, rule_id, n, mean, m2 FROM baselines "
+                "ORDER BY scope, key, rule_id"
+            ).fetchall()
+        if not rows:
+            return "empty"
+        payload = "\x1e".join(
+            "\x1f".join(
+                (
+                    str(r["scope"]),
+                    str(r["key"]),
+                    str(r["rule_id"]),
+                    str(int(r["n"])),
+                    repr(round(float(r["mean"]), 10)),
+                    repr(round(float(r["m2"]), 10)),
+                )
+            )
+            for r in rows
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
+
+    def update_baseline(self, scope: str, key: str, rule_id: str, observation: float) -> None:
+        """Fold one observation in using Welford's method (numerically stable)."""
+        with self._transaction() as connection:
+            row = connection.execute(
+                "SELECT n, mean, m2 FROM baselines WHERE scope = ? AND key = ? AND rule_id = ?",
+                (scope, key, rule_id),
+            ).fetchone()
+            if row is None:
+                connection.execute(
+                    "INSERT INTO baselines VALUES (?,?,?,?,?,?)",
+                    (scope, key, rule_id, 1, observation, 0.0),
+                )
+                return
+            count = int(row["n"]) + 1
+            mean = float(row["mean"])
+            delta = observation - mean
+            mean += delta / count
+            m2 = float(row["m2"]) + delta * (observation - mean)
+            connection.execute(
+                "UPDATE baselines SET n = ?, mean = ?, m2 = ? "
+                "WHERE scope = ? AND key = ? AND rule_id = ?",
+                (count, mean, m2, scope, key, rule_id),
+            )
+
+
+def _run_from_row(row: Mapping[str, object] | sqlite3.Row) -> RunMeta:
+    reference = row["reference_time"]
+    return RunMeta(
+        run_id=str(row["run_id"]),
+        fingerprint=Fingerprint(
+            data_hash=str(row["data_hash"]),
+            config_hash=str(row["config_hash"]),
+            ruleset_version=str(row["ruleset_version"]),
+            code_version=str(row["code_version"]),
+            baseline_state=str(row["baseline_state"]),
+        ),
+        created_at=datetime.fromisoformat(str(row["created_at"])),
+        status=RunStatus(str(row["status"])),
+        reference_time=datetime.fromisoformat(str(reference)) if reference else None,
+        valid_count=int(row["valid_count"]),
+        duplicate_count=int(row["duplicate_count"]),
+        invalid_count=int(row["invalid_count"]),
+        error_code=str(row["error_code"]) if row["error_code"] else None,
+        error_message=str(row["error_message"]) if row["error_message"] else None,
+    )
+

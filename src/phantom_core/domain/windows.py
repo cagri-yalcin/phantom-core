@@ -1,0 +1,82 @@
+"""Pure sliding-window helpers over ordered events.
+
+These live in the domain because they are algorithm, not infrastructure, and
+because both the correlator and the plugins need them. Putting them here keeps
+the plugin contract ("imports only ``domain`` and ``ports``") literally true
+instead of carved out with an exception.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Sequence
+from datetime import timedelta
+
+from phantom_core.domain.models import Event
+
+
+def _merge_spans(spans: Sequence[tuple[int, int]]) -> list[list[int]]:
+    merged: list[list[int]] = []
+    for start, end in spans:
+        if merged and start <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged
+
+
+def sliding_window_hits(
+    events: Sequence[Event], threshold: int, window: timedelta
+) -> list[tuple[Event, ...]]:
+    """Maximal clusters in which some window of length ``window`` holds >= ``threshold`` events.
+
+    A strict reading of a "N events within T" rule: the window is a real time
+    window, not a chain of gaps. Three events four minutes apart span eight
+    minutes and do not satisfy "three within five minutes".
+
+    Overlapping hits are merged so one burst produces one finding rather than
+    one per qualifying event.
+    """
+    if threshold <= 0 or len(events) < threshold:
+        return []
+
+    spans: list[tuple[int, int]] = []
+    queue: deque[int] = deque()
+    for right, event in enumerate(events):
+        queue.append(right)
+        while events[queue[0]].timestamp < event.timestamp - window:
+            queue.popleft()
+        if len(queue) >= threshold:
+            spans.append((queue[0], queue[-1]))
+    if not spans:
+        return []
+    return [tuple(events[start : end + 1]) for start, end in _merge_spans(spans)]
+
+
+def distinct_actor_windows(
+    events: Sequence[Event], threshold: int, window: timedelta
+) -> list[tuple[Event, ...]]:
+    """Clusters in which a window holds events from >= ``threshold`` distinct actors.
+
+    Counting distinct actors rather than events is what makes password spraying
+    visible: each individual actor stays below any per-actor threshold.
+    """
+    if threshold <= 0 or len(events) < threshold:
+        return []
+
+    spans: list[tuple[int, int]] = []
+    queue: deque[int] = deque()
+    counts: dict[str, int] = {}
+    for right, event in enumerate(events):
+        queue.append(right)
+        counts[event.actor] = counts.get(event.actor, 0) + 1
+        while events[queue[0]].timestamp < event.timestamp - window:
+            dropped = events[queue.popleft()]
+            counts[dropped.actor] -= 1
+            if counts[dropped.actor] == 0:
+                del counts[dropped.actor]
+        if len(counts) >= threshold:
+            spans.append((queue[0], queue[-1]))
+    if not spans:
+        return []
+    return [tuple(events[start : end + 1]) for start, end in _merge_spans(spans)]
