@@ -94,6 +94,13 @@ api:
   # Paths are resolved first, so "../" and outward symlinks are refused.
   allowed_source_dirs:
     - data
+  # Host names the API answers to. Anything else gets 400 HOST_NOT_ALLOWED,
+  # which is what defeats DNS rebinding against an API without authentication.
+  # Add the name or address you use when you serve on a LAN; "*" turns it off.
+  allowed_hosts:
+    - 127.0.0.1
+    - localhost
+    - "::1"
 
 logging:
   level: "INFO"

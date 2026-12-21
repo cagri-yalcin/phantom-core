@@ -96,6 +96,13 @@ def _build_parser() -> argparse.ArgumentParser:
     serve = sub.add_parser("serve", help="start the REST API")
     serve.add_argument("--host", default=None)
     serve.add_argument("--port", type=int, default=None)
+    serve.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="extra Host name the API answers to (repeatable); see api.allowed_hosts",
+    )
 
     return parser
 
@@ -217,14 +224,20 @@ def _cmd_plugins() -> int:
 def _cmd_serve(args: argparse.Namespace, settings: dict[str, object]) -> int:
     import uvicorn
 
-    from phantom_core.api.app import create_app
+    from phantom_core.api.app import DEFAULT_ALLOWED_HOSTS, create_app
 
     api_cfg = settings.get("api", {})
     if not isinstance(api_cfg, dict):
         api_cfg = {}
     host = args.host or api_cfg.get("host", "127.0.0.1")
     port = args.port or api_cfg.get("port", 8000)
-    uvicorn.run(create_app(settings, args.db), host=str(host), port=int(port))
+    allowed = [str(h) for h in api_cfg.get("allowed_hosts", DEFAULT_ALLOWED_HOSTS)]
+    allowed += list(args.allow_host)
+    # Binding to one specific address is an explicit choice to be reached there.
+    if str(host) not in ("0.0.0.0", "::"):
+        allowed.append(str(host))
+    app = create_app(settings, args.db, allowed_hosts=allowed)
+    uvicorn.run(app, host=str(host), port=int(port))
     return EXIT_OK
 
 

@@ -21,7 +21,7 @@ def client(settings: dict[str, Any], database: Path, tmp_path: Path) -> Any:
     from tests.conftest import SAMPLES
 
     app = create_app(settings, database, allowed_source_dirs=[SAMPLES, tmp_path])
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="http://127.0.0.1") as test_client:
         yield test_client
 
 

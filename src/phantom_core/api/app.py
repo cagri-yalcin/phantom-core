@@ -71,12 +71,29 @@ SECURITY_HEADERS = {
 #: framework's own defaults rather than the strict policy above.
 _DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
 
+#: Host names the API answers to unless configured otherwise. A browser sends
+#: the name it typed in the Host header, so a page on another site that points
+#: its own DNS name at 127.0.0.1 (DNS rebinding) arrives with that foreign name
+#: and is refused here, even though the connection itself is local.
+DEFAULT_ALLOWED_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def host_without_port(header: str) -> str:
+    """``localhost:8000`` -> ``localhost``; ``[::1]:8000`` -> ``::1``."""
+    value = header.strip().lower()
+    if value.startswith("["):
+        return value[1 : value.find("]")] if "]" in value else value
+    if value.count(":") == 1:
+        return value.split(":", 1)[0]
+    return value
+
 
 def create_app(
     settings: Mapping[str, Any],
     database: Path | str = "phantom_core.db",
     *,
     allowed_source_dirs: Iterable[Path | str] | None = None,
+    allowed_hosts: Iterable[str] | None = None,
 ) -> FastAPI:
     repository = SqliteAnalysisRepository(database)
     repository.initialise()
@@ -90,6 +107,17 @@ def create_app(
     policy = SourcePolicy(
         allowed_source_dirs if allowed_source_dirs is not None else configured_dirs
     )
+
+    configured_hosts = (
+        api_settings.get("allowed_hosts", list(DEFAULT_ALLOWED_HOSTS))
+        if isinstance(api_settings, Mapping)
+        else list(DEFAULT_ALLOWED_HOSTS)
+    )
+    hosts = frozenset(
+        host_without_port(str(h))
+        for h in (allowed_hosts if allowed_hosts is not None else configured_hosts)
+    )
+    any_host = "*" in hosts
 
     def handle(run_id: str, payload: Mapping[str, Any]) -> None:
         effective = apply_overrides(settings, payload.get("config_overrides") or {})
@@ -134,6 +162,29 @@ def create_app(
     app.state.queue = queue
     app.state.settings = settings
     app.state.source_policy = policy
+
+    @app.middleware("http")
+    async def _host_allow_list(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # The API has no authentication (REQUIREMENTS section 6), so the Host
+        # check is what stops a foreign web page from driving it through DNS
+        # rebinding. It runs before routing, so it guards every endpoint.
+        host = host_without_port(request.headers.get("host", ""))
+        if not any_host and host not in hosts:
+            _logger.warning("request refused: host not allowed", extra={"host": host})
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error_code": "HOST_NOT_ALLOWED",
+                    "message": (
+                        "the Host header is not in api.allowed_hosts; add the name you "
+                        "use to reach the API there, or pass --allow-host to serve"
+                    ),
+                    "details": None,
+                },
+            )
+        return await call_next(request)
 
     @app.middleware("http")
     async def _security_headers(

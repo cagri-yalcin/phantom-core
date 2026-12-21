@@ -20,7 +20,10 @@ pytestmark = pytest.mark.integration
 
 @pytest.fixture
 def client(settings: dict[str, Any], database: Path) -> Any:
-    with TestClient(create_app(settings, database, allowed_source_dirs=[SAMPLES])) as test_client:
+    with TestClient(
+        create_app(settings, database, allowed_source_dirs=[SAMPLES]),
+        base_url="http://127.0.0.1",
+    ) as test_client:
         yield test_client
 
 
@@ -166,7 +169,7 @@ def test_hostile_event_fields_come_back_as_inert_json(
     hostile.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
     app = create_app(settings, database, allowed_source_dirs=[tmp_path])
-    with TestClient(app) as local:
+    with TestClient(app, base_url="http://127.0.0.1") as local:
         run_id = local.post(
             "/api/v1/analyses", json={"source": {"type": "csv", "path": str(hostile)}}
         ).json()["run_id"]
