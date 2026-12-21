@@ -116,4 +116,21 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8000/api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
+          # The panel ships as package data; a missing file would only show here.
+          curl -fsS http://127.0.0.1:8000/dashboard | grep -q 'Phantom Core'
+          curl -fsS -o /dev/null http://127.0.0.1:8000/static/app.js
+          curl -fsSI http://127.0.0.1:8000/dashboard | grep -qi "content-security-policy: default-src 'self'"
+          # An analysis through the API, inside the container, on the shipped sample.
+          job=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/analyses \
+                  -H 'content-type: application/json' \
+                  -d '{"source":{"type":"csv","path":"data/samples/acceptance.csv"}}' \
+                | python3 -c 'import json,sys; print(json.load(sys.stdin)["run_id"])')
+          for i in $(seq 1 30); do
+            status=$(curl -fsS "http://127.0.0.1:8000/api/v1/analyses/$job" \
+                     | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])' || true)
+            [ "$status" = "completed" ] && break
+            sleep 1
+          done
+          echo "analysis status: $status"
+          test "$status" = "completed"
           docker rm -f pc
