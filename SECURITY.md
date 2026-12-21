@@ -85,6 +85,7 @@ yüzeyi budur.
 | Eklenti çökmesi | `PluginManager` istisnayı yakalar, `plugin_runs` tablosuna `failed` yazar, analiz devam eder | `test_a_failing_plugin_does_not_hide_other_findings` |
 | Ham log satırında aşırı uzunluk | `auth.log` adaptörü 8.192 bayttan uzun satırı desene sokmadan, gerekçesiyle reddeder | `test_an_oversized_line_is_rejected_with_a_reason` |
 | Yılsız/dilimsiz syslog damgası | Tahmin edilmez; `year` ve `tz` verilmeden satır reddedilir (ADR-12) | `test_syslog_auth.py` |
+| PDF raporunda biçimlendirme enjeksiyonu (ör. aktör adı `<img src="/etc/hostname"/>`) | Girdiden gelen her metin reportlab'a verilmeden önce XML-kaçışlanır; `<img>` diskten dosya okuyamaz, `<a href>` canlı bağlantı olamaz. Test, kaçışlama kaldırılınca reportlab'ın dosyayı gerçekten açmaya çalıştığını gösterdi | `test_markup_in_the_input_is_printed_not_executed` |
 | CSV raporunda formül enjeksiyonu (ör. `event_id` = `=HYPERLINK(...)`) | `=`, `+`, `-`, `@`, sekme ve satır başı ile başlayan metin hücreleri başına `'` alır; hesap tablosu onları metin olarak gösterir. JSON raporu değerleri olduğu gibi taşır | `test_hostile_event_ids_are_written_as_text` |
 | Veritabanı erişilemez | `sqlite3` hataları `StorageError`'a çevrilir; çekirdeğe `sqlite3` tipi sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
 

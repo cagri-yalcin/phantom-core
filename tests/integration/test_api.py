@@ -233,3 +233,15 @@ def test_report_as_an_attack_navigator_layer(client: Any, acceptance_csv: Path) 
     layer = client.get(f"/api/v1/analyses/{run_id}/report?format=attack-layer").json()
     assert layer["domain"] == "enterprise-attack"
     assert [t["techniqueID"] for t in layer["techniques"]] == ["T1110", "T1110.001"]
+
+
+def test_pdf_report_is_served_as_a_download(client: Any, acceptance_csv: Path) -> None:
+    pytest.importorskip("reportlab")
+    run_id = _start(client, acceptance_csv)
+    _wait_for_completion(client, run_id)
+    response = client.get(f"/api/v1/analyses/{run_id}/report", params={"format": "pdf"})
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert "attachment" in response.headers["content-disposition"]
+    assert response.content.startswith(b"%PDF")
+

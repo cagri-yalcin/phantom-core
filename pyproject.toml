@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phantom-core"
-version = "0.8.0"
+version = "0.9.0"
 description = "Modular security event analysis platform with explainable, reproducible risk scoring"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -35,6 +35,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# `--report pdf` / `?format=pdf`. Optional so the core install stays small.
+pdf = ["reportlab>=4.0"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=4.1",
@@ -61,7 +63,14 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # The web panel ships inside the wheel so `pip install` and Docker both serve it.
-phantom_core = ["api/static/*.html", "api/static/*.js", "api/static/*.css"]
+phantom_core = [
+    "api/static/*.html",
+    "api/static/*.js",
+    "api/static/*.css",
+    # Bundled for the PDF report: the PDF base fonts cannot draw ğ, ş, ı, İ.
+    "report/fonts/*.ttf",
+    "report/fonts/LICENSE-DejaVu.txt",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -88,6 +97,11 @@ branch = true
 
 [tool.coverage.report]
 exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[[tool.mypy.overrides]]
+# reportlab ships no type information; the PDF module is the only user.
+module = ["reportlab", "reportlab.*"]
+ignore_missing_imports = true
 
 [tool.mypy]
 python_version = "3.10"

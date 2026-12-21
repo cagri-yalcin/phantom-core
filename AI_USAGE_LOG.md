@@ -71,9 +71,10 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-022 | Jüri gözüyle dış inceleme: DNS rebinding, CSV formül enjeksiyonu, compose portu | Kabul | Çalıştırılarak denendi: curl ile Host başlığı, düzeltme geri alınınca kırmızı olan test |
 | AIL-023 | README'nin F1 başlığı ve sınırsız `config_overrides` | **Düzeltme** | Benchmark tablosuyla karşılaştırma; `window_seconds = 10^15` isteğinin 202 alması |
 | AIL-024 | ROADMAP'te var denen ama olmayan indirme betiği; ATT&CK Navigator katmanı | **Düzeltme** | `scripts/` listesi ile ROADMAP risk tablosunun karşılaştırılması |
+| AIL-026 | PDF raporunda girdi metninin kaçışlanması | Kabul, bozma denemesiyle | Kaçışlama kaldırıldı: reportlab saldırgan `<img>` etiketindeki yerel dosyayı gerçekten açmaya çalıştı |
 | AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**25 kayıt: 4 kabul, 21 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**26 kayıt: 5 kabul, 21 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
 21 düzeltmenin 13'ü yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
@@ -933,6 +934,30 @@ panel testi eklendi.
 
 **Gerekçe.** Bir önceki ret kaydı (teknik rapor) yanlış bir genellemeydi; bu
 kayıt onu düzeltir.
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-026 · 2026-12-21 · Faz 06 · PDF raporu ve etkisiz kalması gereken girdi
+
+**Görev.** Rehberin önerdiği "PDF raporlama" özelliği: çalıştırma başına,
+paneli açmayacak birine verilecek bir belge.
+
+**AI çıktısı.** `report/pdf.py`. Bulgu başlıkları aktör ve varlık adlarını,
+kanıt satırları olay kimliklerini taşır; bunların hepsi güvenilmeyen girdi
+dosyasından gelir. Tasarım, her birini reportlab'a vermeden önce XML-kaçışlamak.
+
+**Doğrulama, bozarak.** Kaçışlamanın gerçekten bir şeyi engellediğini görmek
+için kaldırıldı ve aktör adı `<img src="/etc/hostname" …/>` olan bir olay dosyası
+analiz edildi. reportlab etiketi resim sandı ve **yerel dosyayı açmaya çalıştı**;
+dosya gerçek bir resim olsaydı analistin makinesinden PDF'e gömülecekti. Yani
+risk varsayım değil, gözlemlendi. Kaçışlama geri kondu; test artık PDF'te resim
+nesnesi ve bağlantı olmadığını, etiketin düz metin olarak göründüğünü sınıyor.
+
+**Ayrıca.** Aynı çalıştırma iki kez basıldığında baytlar birebir aynı
+(reportlab'ın invariant modu: zaman damgası ve rastgele belge kimliği yok).
+Türkçe karakterler için DejaVu fontları pakete kondu; PDF'in temel fontları
+ğ, ş, ı ve İ çizemez.
 
 **Commit.** bu kaydı içeren commit
 

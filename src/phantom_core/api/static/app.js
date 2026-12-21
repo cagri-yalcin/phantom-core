@@ -264,8 +264,10 @@ function renderRun(run, report) {
   const base = API + "/analyses/" + encodeURIComponent(run.run_id) + "/report";
   $("download-json").href = base + "?format=json";
   $("download-csv").href = base + "?format=csv";
+  $("download-pdf").href = base + "?format=pdf";
   $("download-json").dataset.filename = run.run_id + ".json";
   $("download-csv").dataset.filename = run.run_id + ".csv";
+  $("download-pdf").dataset.filename = run.run_id + ".pdf";
 
   const summary = report.summary || {};
   const stats = $("stats");
@@ -539,7 +541,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("key-input").value = "";
     try { await loadEverything(); } catch (error) { if (!(error instanceof AuthError)) setStatus(error.message, "error"); }
   });
-  for (const id of ["download-json", "download-csv"]) {
+  for (const id of ["download-json", "download-csv", "download-pdf"]) {
     $(id).addEventListener("click", download);
   }
   $("run-button").addEventListener("click", startAnalysis);

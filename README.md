@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 376 geçiyor · satır kapsamı %91 |
+| **Test** | 386 geçiyor · satır kapsamı %92 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 11 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -119,7 +119,17 @@ phantom-core --db phantom.db analyze olaylar.csv --fail-on medium
 
 # Bulguların ATT&CK tekniklerini MITRE ATT&CK Navigator katmanı olarak ver
 phantom-core --db phantom.db analyze olaylar.json --report attack-layer --out katman.json
+
+# Paneli açmayacak birine verilecek PDF rapor (pip install -e ".[pdf]")
+phantom-core --db phantom.db analyze olaylar.json --report pdf --out rapor.pdf
 ```
+
+PDF raporda özet, puana göre sıralı bulgu tablosu ve en yüksek puanlı 25
+bulgunun her biri için katkı çubukları ile gerekçeleri var. Aynı çalıştırma her
+seferinde **aynı baytları** üretir (zaman damgası ya da rastgele kimlik
+gömülmez). Girdiden gelen her metin kaçışlanır: reportlab'ın biçimlendirmesinde
+`<img src=…>` diskten dosya okur, kaçışlanmasa bir olay dosyası raporun içine
+analistin makinesindeki bir dosyayı gömdürebilirdi (AIL-026).
 
 ### Ham Linux `auth.log` (sshd / sudo)
 
@@ -230,7 +240,7 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 | `GET` | `/api/v1/analyses/{run_id}` | Durum, sayımlar, parmak izi |
 | `GET` | `/api/v1/analyses/{run_id}/findings` | Bulgular (`min_score`, `level` filtreleri) |
 | `GET` | `/api/v1/analyses/{run_id}/incidents` | Olay zincirleri |
-| `GET` | `/api/v1/analyses/{run_id}/report` | `?format=json\|csv\|attack-layer` |
+| `GET` | `/api/v1/analyses/{run_id}/report` | `?format=json\|csv\|attack-layer\|pdf` |
 | `GET` | `/api/v1/runs` | Çalıştırma geçmişi |
 | `GET` | `/api/v1/runs/diff` | `?a=&b=` — fark ve farkın kaynağı |
 | `GET` | `/api/v1/plugins` | Keşfedilen kurallar |
@@ -438,9 +448,9 @@ mimari karar (ADR-1 … ADR-13) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 376 test
-pytest -m unit                              # 212 (Hypothesis özellik testleri dahil)
-pytest -m integration                       # 148
+pytest                                      # 386 test
+pytest -m unit                              # 221 (Hypothesis özellik testleri dahil)
+pytest -m integration                       # 149
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 9  (senaryo kütüphanesi + ölçekte kalite)
 python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
@@ -476,7 +486,7 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-13 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 25 kayıt, **21'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 26 kayıt, **21'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |

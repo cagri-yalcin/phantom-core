@@ -244,7 +244,7 @@ def build() -> Path:
             [
                 ["Ölçüt", "Sonuç", "Kanıt"],
                 ["Kabul senaryoları AC-1 … AC-6", "6/6 geçiyor", "tests/e2e, CI'da CLI üzerinden ayrıca"],
-                ["Testler", "376 geçiyor, satır kapsamı %91", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
+                ["Testler", "386 geçiyor, satır kapsamı %92", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
                 ["100.000 olay (NFR-3, sınır 60 sn)", "ort. 5,4 sn, en kötü 5,8 sn", "scripts/benchmark.py, 5 tohum"],
                 ["Ölçekte tespit", "4/4 saldırı her tohumda; 0-4 yanlış alarm", "TEST_REPORT §9"],
                 ["Statik denetim", "mypy --strict ve ruff temiz", "CI 'types and lint' işi"],
@@ -350,8 +350,8 @@ def build() -> Path:
         _table(
             [
                 ["Tür", "Sayı", "Ne kanıtlıyor"],
-                ["unit", "212", "Pencere semantiği, risk, korelasyon, adaptör, bağımlılık sınırı, Hypothesis özellikleri, doküman = davranış"],
-                ["integration", "148", "SQLite, REST API, CLI, panel, Host ve kaynak izin listeleri, API anahtarları ve roller"],
+                ["unit", "221", "Pencere semantiği, risk, korelasyon, adaptör, bağımlılık sınırı, Hypothesis özellikleri, doküman = davranış"],
+                ["integration", "149", "SQLite, REST API, CLI, panel, Host ve kaynak izin listeleri, API anahtarları ve roller"],
                 ["e2e", "7", "Rehberin AC-1 … AC-6 kabul ölçütleri"],
                 ["quality", "9", "Etiketli 11 senaryoda F1 = 1.000; 30 bin olayda 4 saldırı ve yanlış alarm sınırı"],
             ],
@@ -407,7 +407,7 @@ def build() -> Path:
         ),
         Spacer(1, 3),
         para(
-            "Günlükte 25 kayıt var: 4 kabul, 21 ret veya düzeltme. Düzeltmelerin 13'ü yalnızca "
+            "Günlükte 26 kayıt var: 5 kabul, 21 ret veya düzeltme. Düzeltmelerin 13'ü yalnızca "
             "bir şey çalıştırılarak bulundu, biri (AIL-018) yalnızca insan gözüyle. Bu ikincisi "
             "yöntemin sınırını gösteriyor: otomatik kapılar yalnızca sorulan soruları yakalar. "
             "Gerçek kayıt, kişisel bilgi veya gizli anahtar hiçbir AI servisine verilmedi; "
@@ -424,7 +424,7 @@ def build() -> Path:
                 ["Madde", "Durum ve gerekçe"],
                 ["Kimlik doğrulama", "API anahtarı + üç rol var (ADR-13), varsayılan kapalı; kapalıyken ağa açılma reddedilir. Kullanıcı hesabı ve TLS yok: ağa açarken önüne TLS'li ters vekil konmalı."],
                 ["AI destekli açıklama", "Bilerek yok: deterministik gerekçeyi bozar ve veriyi dış servise gönderir. Katkı tablosu zaten açıklamadır."],
-                ["PDF raporlama özelliği", "Yok; çıktı JSON/CSV ve panel. Bu rapor bir betikle koddan üretiliyor."],
+                ["PDF raporlama", "Var (EK-15): çalıştırma başına deterministik PDF. Girdiden gelen metin kaçışlanıyor, çünkü reportlab'ın &lt;img&gt; etiketi diskten dosya okur."],
                 ["F1 = 1.000", "Kendi 11 senaryoluk kütüphanemizin tavanı, gerçekliğin değil; senaryoyu da kuralı da aynı taraf yazdı."],
                 ["Ölçekte yanlış alarm", "Çoğu sözleşme kuralı P-1'den; kural değiştirilmedi. Tohum 2'de bir yanlış P-3 iki saldırının üstünde; ölçen üretece göre ince ayar yapılmadı (AIL-017)."],
                 ["auth.log adaptörü", "Yalnızca sshd ve sudo. Kaynak IP okunur ama sözleşmede alanı yok. Gerçek AIT dosyalarıyla değil, o biçimdeki sentetik satırlarla test edildi."],

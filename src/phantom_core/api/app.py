@@ -446,6 +446,16 @@ def create_app(
             findings=repository.get_findings(run_id),
             plugin_runs=repository.get_plugin_runs(run_id),
         )
+        if report_format.lower() == "pdf":
+            from phantom_core.report.pdf import render_pdf
+
+            return Response(
+                content=render_pdf(result),
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{run_id}.pdf"',
+                },
+            )
         body = writer_for(report_format).write(result)
         if report_format.lower() == "csv":
             return PlainTextResponse(body, media_type="text/csv")

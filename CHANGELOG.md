@@ -6,6 +6,20 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-21
+
+### Added
+- **PDF rapor (EK-15):** `--report pdf --out FILE`, `?format=pdf`, panelde "PDF
+  rapor". Özet, parmak izi, puana göre bulgu tablosu, en yüksek puanlı 25 bulgu
+  için katkı çubukları ve gerekçeler, eklenti durumları. Aynı çalıştırma aynı
+  baytları üretir. `pip install "phantom-core[pdf]"`; DejaVu fontları pakette
+  (Türkçe karakterler için)
+- Docker imajı ve kilit dosyası `[pdf]` ekiyle; CI duman testi PDF indirir
+
+### Security
+- PDF raporunda girdiden gelen metin XML-kaçışlanır: reportlab'ın `<img>`
+  etiketi diskten dosya okuyabiliyordu (AIL-026)
+
 ## [0.8.0] — 2026-12-21
 
 ### Security

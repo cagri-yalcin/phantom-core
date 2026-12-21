@@ -69,7 +69,9 @@ def _build_parser() -> argparse.ArgumentParser:
         "--tz", default=None,
         help="sshd: time zone of RFC 3164 timestamps (UTC, +03:00 or an IANA name)",
     )
-    analyze.add_argument("--report", choices=("json", "csv", "attack-layer"), default="json")
+    analyze.add_argument(
+        "--report", choices=("json", "csv", "attack-layer", "pdf"), default="json"
+    )
     analyze.add_argument("--out", type=Path, default=None, help="write the report here")
     analyze.add_argument(
         "--now",
@@ -152,13 +154,22 @@ def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
     )
     result = AnalysisEngine(repository).run(source, settings, reference_time=reference)
 
-    report = writer_for(args.report).write(result)
-    if args.out:
+    if args.report == "pdf":
+        from phantom_core.report.pdf import render_pdf
+
+        if not args.out:
+            raise ConfigurationError("--report pdf needs --out FILE; a PDF is not terminal text")
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(report, encoding="utf-8")
+        args.out.write_bytes(render_pdf(result))
         print(f"report written to {args.out}")
     else:
-        print(report)
+        report = writer_for(args.report).write(result)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(report, encoding="utf-8")
+            print(f"report written to {args.out}")
+        else:
+            print(report)
 
     print(
         f"run {result.run.run_id}: {result.ingest.valid_count} valid, "

@@ -139,4 +139,7 @@ jobs:
           done
           echo "analysis status: $status"
           test "$status" = "completed"
+          # The image carries the [pdf] extra and its bundled fonts.
+          curl -fsS -o report.pdf "http://127.0.0.1:8000/api/v1/analyses/$job/report?format=pdf"
+          head -c 5 report.pdf | grep -q '%PDF-'
           docker rm -f pc
