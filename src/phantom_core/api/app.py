@@ -101,7 +101,12 @@ def create_app(
             if reference_raw
             else None
         )
-        source = source_for(str(payload["format"]), str(payload["path"]))
+        source = source_for(
+            str(payload["format"]),
+            str(payload["path"]),
+            year=payload.get("year"),
+            tz=payload.get("tz"),
+        )
         AnalysisEngine(repository).run(
             source, effective, reference_time=reference, run_id=run_id
         )
@@ -180,6 +185,8 @@ def create_app(
             {
                 "path": str(path),
                 "format": request.source.type,
+                "year": request.source.year,
+                "tz": request.source.tz,
                 "config_overrides": request.config_overrides,
                 "reference_time": request.reference_time,
             },

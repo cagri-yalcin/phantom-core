@@ -193,3 +193,22 @@ def test_plugins_endpoint_lists_discovered_rules(client: Any) -> None:
     payload = client.get("/api/v1/plugins").json()
     ids = {p["plugin_id"] for p in payload["plugins"]}
     assert {"failed_login_threshold", "post_access_activity"} <= ids
+
+
+def test_auth_log_can_be_analysed_through_the_api(client: Any) -> None:
+    """The sshd adapter is reachable from the API, with its year/tz options."""
+    from tests.conftest import SAMPLES
+
+    run_id = _start(
+        client, SAMPLES / "auth_rfc3164.log", source_type="sshd"
+    )
+    rejected = _wait_for_completion(client, run_id)
+    assert rejected["counts"]["invalid"] == 5, "no year/tz: every line must be rejected"
+
+    response = client.post(
+        "/api/v1/analyses",
+        json={"source": {"type": "sshd", "path": str(SAMPLES / "auth_rfc3164.log"),
+                         "year": 2025, "tz": "+03:00"}},
+    )
+    accepted = _wait_for_completion(client, response.json()["run_id"])
+    assert accepted["counts"]["valid"] == 5

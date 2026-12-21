@@ -1,0 +1,5 @@
+Dec 31 23:58:40 vpn-01 sshd[811]: Failed password for root from 203.0.113.99 port 60001 ssh2
+Dec 31 23:59:10 vpn-01 sshd[811]: Failed password for root from 203.0.113.99 port 60001 ssh2
+Dec 31 23:59:40 vpn-01 sshd[814]: Failed password for root from 203.0.113.99 port 60004 ssh2
+Jan  1 00:00:05 vpn-01 sshd[814]: Failed password for root from 203.0.113.99 port 60004 ssh2
+Jan  1 00:00:31 vpn-01 sshd[817]: Accepted password for root from 203.0.113.99 port 60007 ssh2

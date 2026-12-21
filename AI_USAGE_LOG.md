@@ -4,12 +4,44 @@ Bu günlük, projede yapay zekânın nasıl kullanıldığını, hangi öneriler
 edildiğini ve **hangilerinin reddedildiğini** kayıt altına alır. Kurallar
 `AI_GUIDELINES.md` içindedir.
 
-Kullanılan araç: Claude (Anthropic) — Opus 5 / Opus 5.5.
-Kod üretimi için AI kullanılmıştır; mimari kararlar, kabul ölçütleri ve
-doğrulama proje sahibine aittir.
+Kullanılan araç: Claude (Anthropic), Opus 5 ve Opus 5.5, ajan modunda (dosya
+okuma/yazma, kabuk, git, tarayıcı).
 
-Kayıt alanları: tarih/faz · görev · prompt özeti · öneri · karar · gerekçe ·
-test komutu ve gerçek sonuç · commit.
+## Bu projede AI fiilen nasıl kullanıldı
+
+Bu bölüm bilerek en başta duruyor, çünkü aşağıdaki her kaydın doğru okunması
+buna bağlı.
+
+**AI bir asistan olarak değil, ajan olarak çalıştı.** Görev bölüşümü şöyleydi:
+
+| Kim | Ne yaptı |
+|---|---|
+| **Proje sahibi** | Hedefi ve kapsamı koydu: rehberdeki her şey yapılacak, üstüne gerekçeli özgün değer eklenecek, işlemleri AI yürütecek. Dışarıdan gelen geri bildirimi taşıdı: şefin Challenge 001 yorumu ve katkıda bulunanlar listesindeki hata (AIL-018). Geri dönüşü olmayan adımları açıkça onayladı (örneğin force-push). Teslim kararları ve teknik savunma ona ait. |
+| **AI ajanı** | Gereksinim dokümanını, mimari alternatifleri ve ADR'leri, kodu, testleri, CI'ı ve dokümanları yazdı. Kararları da o verdi ve doğrulamayı da o yürüttü. |
+
+Bu yüzden aşağıdaki **"ret" ve "düzeltme" kayıtlarının çoğu, ajanın kendi
+önerisini kendi çalıştırdığı bir testle, betikle, CI ile ya da benchmark ile
+çürütmesidir.** İnsanın diff'i satır satır okuyarak yakaladığı hatalar değildir.
+Böyle olduğunu gizlemek, bu günlüğü değersiz kılardı.
+
+**Kontrol mekanizması buna göre kuruldu.** "Diff'i insan okur" varsayımı yerine
+şu kural uygulandı: **hiçbir iddia çalıştırılmadan kabul edilmez.** Kuralı
+zorlayan otomatik kapılar:
+
+- CI'da kabul testleri, kapsam eşiği (%85) ve tespit kalitesi eşiği (F1 ≥ 0,85)
+- `mypy --strict` ve `ruff`
+- Bağımlılık sınırı testleri (ADR-1'i iddia olmaktan çıkarır)
+- Ölçekte kalite testi (600 yanlış alarm hatasının geri dönmesini engeller)
+- Dokümandaki sayıları gerçek çıktıyla karşılaştıran testler
+  (`tests/unit/test_docs_match_behaviour.py`)
+
+Sınırlaması da açık: bu kapılar ancak **sorulan** soruları yakalar. Hiçbir
+testin sormadığı bir hata, insan incelemesi olmadan gözden kaçabilir. Bunun
+somut örneği AIL-018: commit yazarı hatasını hiçbir kapı değil, proje sahibi
+GitHub sayfasına bakarak yakaladı.
+
+Kayıt alanları: tarih/faz · görev · prompt veya yönerge özeti · öneri · karar ·
+gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 
 ## Özet
 
@@ -32,11 +64,16 @@ test komutu ve gerçek sonuç · commit.
 | AIL-015 | `tomllib` ile sürüm testi | **Düzeltme** | Python 3.10'da yok; CI'a gitmeden fark edildi |
 | AIL-016 | Olay grafiği ve P-2'nin ilk tasarımı; ardından "pencere ekle" önerisi | **Ret (iki kez)** | 100k olay benchmark'ı: 600, sonra 1.461 yanlış alarm |
 | AIL-017 | Tohum 2'deki sıralama için eşik/öncelik ince ayarı | **Ret** | Ölçümü yapan üretece göre ayar olurdu |
+| AIL-018 | Commit yazarı olarak tahmin edilen e-posta | **Düzeltme** | **Proje sahibi** GitHub'da fark etti; hiçbir kapı yakalamadı |
+| AIL-019 | Günlüğün ve kuralların "kararları proje sahibi verdi" anlatımı | **Düzeltme** | Rehberle satır satır karşılaştırma |
+| AIL-020 | Pencere kümeleri için ilk özellik testi | **Düzeltme (testin kendisi)** | AIL-009 hatası geri kondu, test yine geçti |
+| AIL-021 | Yılsız syslog damgası için yıl ve saat dilimi seçimi | **Kabul, bir koşulla** | Seçenekler ADR-6 ve NFR-2'ye karşı tartıldı (ADR-12) |
 
-**17 kayıt: 2 kabul, 15 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**21 kayıt: 3 kabul, 18 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-15 düzeltmenin 10'u yalnızca çalıştırarak bulundu: test, betik, CI, izleme ya
-da benchmark. Kod incelemesi tek başına bunları göstermiyordu.
+18 düzeltmenin 11'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+izleme, benchmark ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
+gözüyle bulundu.
 
 ---
 
@@ -63,7 +100,7 @@ edildi; EK-1 … EK-6 özgün katkıları ROADMAP'e eklendi.
 **Doğrulama.** Puan tablosu kalem kalem REQUIREMENTS ve ROADMAP maddeleriyle
 eşlendi; eşleşmeyen kalem bırakılmadı.
 
-**Commit.** `faz01: gereksinimler, yol haritası ve AI kuralları`
+**Commit.** `201ec06`
 
 ---
 
@@ -98,7 +135,7 @@ ve ingest katmanını doğrudan onun formatına göre tasarlamaktı.
 **Doğrulama.** Zenodo kaydının lisansı ve dosya boyutları kaynağından okundu
 (CC BY-NC-SA 4.0; AIT-LDS-v1_1.zip 3,4 GB).
 
-**Commit.** `faz01: gereksinimler, yol haritası ve AI kuralları`
+**Commit.** `201ec06`
 
 ---
 
@@ -124,7 +161,7 @@ korunur; hiçbir iki farklı katkı toplamı aynı puana oturmaz.
 **Doğrulama.** Faz 03'te monotonluk ve sınır (0 ≤ puan ≤ 100) özellikleri
 birim testi ile doğrulanacak: `pytest tests/unit/test_risk_bounds.py`.
 
-**Commit.** Faz 03'te bağlanacak.
+**Commit.** `a4ced79`
 
 ---
 
@@ -148,7 +185,7 @@ erken bağlanma olurdu.
 **Doğrulama.** Faz 02 çıkışında, seçilen mimarinin "eklenti eklerken çekirdek
 dosyaları değişmiyor" iddiası git diff ile gösterilecek.
 
-**Commit.** Faz 02'de bağlanacak.
+**Commit.** `4a747e4`
 
 ---
 
@@ -196,7 +233,7 @@ nokta aritmetiğinde doğrulanmadan dokümana yazılmamalı. AI çıktısındaki
 mantık hatası değil, **uygulama bağlamının atlanmasıydı**; bu tür hatalar
 yalnızca çalıştırarak yakalanır.
 
-**Commit.** `faz02: mimari, veri modeli ve ADR kararlari`
+**Commit.** `4a747e4`
 
 ---
 
@@ -225,7 +262,7 @@ olarak eklenebilir. Karar ADR-3 olarak yazıldı.
 **Doğrulama.** Faz 04'te `docker compose up` sonrası kurulum adımı sayılacak;
 3 komut şartı ölçülecek.
 
-**Commit.** `faz02: mimari, veri modeli ve ADR kararlari`
+**Commit.** `4a747e4`
 
 ---
 
@@ -274,7 +311,7 @@ ve satır sırasından bağımsız olduğunu da doğruluyor.
 "tekrarlanabilir" sayılamaz. Hata mimari dokümanda değil, uygulama ile dokümanın
 kesiştiği yerde ortaya çıktı; yalnızca testi yazarken görüldü.
 
-**Commit.** `faz03: cekirdek, eklentiler, korelasyon, risk ve kalicilik`
+**Commit.** `a4ced79`
 
 ---
 
@@ -306,7 +343,7 @@ yazılı olarak doğru, fiilen yanlış olacaktı.
 **Doğrulama.** `tests/unit/test_dependency_boundaries.py` eklenti import
 grafiğini kontrol ediyor.
 
-**Commit.** `faz03: cekirdek, eklentiler, korelasyon, risk ve kalicilik`
+**Commit.** `a4ced79`
 
 ---
 
@@ -341,7 +378,7 @@ $ pytest tests/unit/test_windows.py -q
 **Ders.** Bu hata, kodun çıktısı "makul göründüğü" için incelemede gözden
 kaçabilirdi. Yakalayan şey, davranışın **ne olması gerektiğini** önce yazmaktı.
 
-**Commit.** `faz05: testler, CI, docker, guvenlik ve tespit kalitesi olcumu`
+**Commit.** `485540a`
 
 ---
 
@@ -381,7 +418,7 @@ belgelenmiş ama sezgiye aykırı bir davranışıydı. Aynı `INSERT OR REPLACE
 `events`, `findings` ve `contributions` tablolarını da sessizce silebilirdi.
 Hipotezle yetinmeyip çağrıyı izlemek gerekti.
 
-**Commit.** `faz04: REST API, asenkron kuyruk, raporlama ve test paketi`
+**Commit.** `485540a`
 
 ---
 
@@ -408,7 +445,7 @@ $ pytest tests/integration/test_api.py -q
 16 passed
 ```
 
-**Commit.** `faz04: REST API, asenkron kuyruk, raporlama ve test paketi`
+**Commit.** `485540a`
 
 ---
 
@@ -455,7 +492,7 @@ yazıyor.
 **Ders.** Bir metriğin yüksek çıkması iyi haber değildir; metriğin **ne ölçtüğü**
 sorulmadan okunan her sayı yanıltıcıdır.
 
-**Commit.** `faz05: testler, CI, docker, guvenlik ve tespit kalitesi olcumu`
+**Commit.** `485540a`
 
 ---
 
@@ -489,7 +526,7 @@ $ env -u PYTHONPATH python3 -m pytest -q
 test sayısı da kapsam da yanıltıcıdır. İlk CI çalıştırması bu yüzden değerliydi:
 dokuz saatlik geliştirmenin görmediğini ilk iki dakikada gösterdi.
 
-**Commit.** `fix(ci): tests paketini PYTHONPATH'ten bagimsiz cozulebilir yap`
+**Commit.** `d466787`
 
 ---
 
@@ -529,7 +566,7 @@ tam ele geçirme zinciri (P-4, 72.75).
 paylaşıldığında senaryolar birbirinin bağlamı olur. Bir demo, ölçülmüş
 davranışı göstermeli, birleştirmenin yan etkisini değil.
 
-**Commit.** `faz06: web paneli, kaynak izin listesi ve demo veri seti`
+**Commit.** `20feb82`
 
 ---
 
@@ -557,7 +594,7 @@ $ pytest tests/unit/test_config_and_logging.py -q
 15 passed
 ```
 
-**Commit.** `faz06: web paneli, kaynak izin listesi ve demo veri seti`
+**Commit.** `20feb82`
 
 ---
 
@@ -607,7 +644,7 @@ yenilik P-2   79                  8       2              0.750
 göremezdi, çünkü içlerinde **sıradan kullanıcı** yoktu. Bir tespit sistemi
 saldırılarla değil, saldırı olmayan trafikle sınanır.
 
-**Commit.** `v0.6.0: olcekte benchmark ve buldugu uc tasarim hatasi`
+**Commit.** `1487844`
 
 ---
 
@@ -646,4 +683,126 @@ için değil. Durulacak yer, iyileştirmenin genel bir ilkeye (burada "örüntü
 kendi ciddiyeti") dayanmayı bırakıp belirli bir veri örneğine uymaya başladığı
 yerdir.
 
-**Commit.** `v0.6.0: olcekte benchmark ve buldugu uc tasarim hatasi`
+**Commit.** `1487844`
+
+---
+
+## AIL-018 · 2026-12-21 · Faz 06 · Commit yazarı yanlış hesaba düşüyordu
+
+**Görev.** Projeyi GitHub'a push et.
+
+**Öneri / hata.** Ajan, commit yazarı olarak `cagriyalcin@users.noreply.github.com`
+adresini **tahmin etti** ve kontrol etmedi. GitHub'da tiresiz `cagriyalcin`
+başka bir hesap; dolayısıyla 10 commit'in hepsi o hesaba atfedildi. Proje
+sahibinin hesabı `cagri-yalcin` ve diğer repolarında kullandığı adres
+`cagriyalcin05@gmail.com`.
+
+**Nasıl yakalandı.** Proje sahibi, repo sayfasındaki "Contributors" kutusunda
+tanımadığı bir hesabı gördü ve sordu. **Hiçbir otomatik kapı bunu
+yakalamadı:** CI, testler ve lint, kodun kime ait göründüğüyle ilgilenmez.
+
+**Karar.** Düzeltildi.
+1. Doğru adres, proje sahibinin diğer 5 reposundaki commit'lerden **doğrulandı**
+   (tahmin edilmedi).
+2. 10 commit `git filter-branch` ile yeniden yazıldı; dosya içerikleri birebir
+   aynı kaldı (`git diff` boş).
+3. Force-push, auto mode tarafından iki kez engellendi; proje sahibinin açık
+   onayı ("phantom-core main dalına force-push yap") alındıktan sonra yapıldı.
+4. `v0.4.0` sürümü ve etiketi silinip doğru commit üzerinde yeniden yayımlandı.
+5. Repo yerel git yapılandırması doğru adrese sabitlendi.
+
+**Doğrulama.**
+```
+$ gh api repos/cagri-yalcin/phantom-core/contributors
+cagri-yalcin: 10
+```
+
+**Ders.** Kimlik bilgisi tahmin edilmez, mevcut kayıttan okunur. Ve otomatik
+kapılar yalnızca kendilerine sorulan soruları yanıtlar; bu hata hiçbir testin
+alanına girmiyordu.
+
+**Commit.** `d466787` (yeniden yazılmış geçmişin ucu)
+
+---
+
+## AIL-019 · 2026-12-21 · Faz 06 · Bu günlüğün kendi anlatımı
+
+**Görev.** Teslim öncesi, projeyi rehberle satır satır yeniden karşılaştır.
+
+**Bulgu.** Bu günlüğün girişi ve `AI_GUIDELINES.md` şunu söylüyordu: *"mimari
+kararlar, kabul ölçütleri ve doğrulama proje sahibine aittir"* ve *"kararı proje
+sahibi verir, diff satır satır incelenir"*. Bu, projenin fiilen nasıl
+yürütüldüğünü anlatmıyordu. Proje sahibi hedefi ve sınırları koydu ve geri
+dönüşü olmayan adımları onayladı. Kararları ise ajan verdi, doğrulamayı da ajan
+yaptı. Önceki kayıtlardaki "reddedildi"lerin çoğu ajanın kendi önerisini
+çürütmesiydi.
+
+**Karar.** Anlatım düzeltildi. Günlüğün başına "Bu projede AI fiilen nasıl
+kullanıldı" bölümü eklendi. `AI_GUIDELINES.md` içine de kuralların bu projede
+nasıl uygulandığını ve hangi kontrolün otomatik, hangisinin insan eliyle
+olduğunu ayıran bir bölüm yazıldı.
+
+**Gerekçe.** Rehber AI kullanımını yasaklamıyor; **yönetilmesini ve dürüstçe
+kaydedilmesini** istiyor. Yanlış anlatılmış bir süreç, içindeki doğru kayıtların
+güvenilirliğini de götürür. Doğru anlatılan süreç ise savunulabilir: kontrol,
+insanın her satırı okumasıyla değil, hiçbir iddianın çalıştırılmadan kabul
+edilmemesiyle sağlandı ve bunu zorlayan kapılar repoda duruyor.
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-020 · 2026-12-21 · Faz 06 · Zayıf bir özellik testi
+
+**Görev.** Örnek tabanlı testlerin göremeyeceği girdileri denemek için
+Hypothesis özellik testleri yaz.
+
+**AI çıktısı.** Pencere kümeleri için ilk özellik: "her küme en az eşik kadar
+olay içerir ve kümeler örtüşmez".
+
+**Doğrulama.** Testin işe yaradığını görmek için AIL-009'daki gerçek hata
+(birleştirmede `start <= end + 1`) koda **bilerek geri kondu.** Test yine geçti.
+Yazılan özellik doğruydu ama hatanın bozduğu şeyi sormuyordu: bitişik iki
+küme yanlışlıkla birleşince sonuç hâlâ "örtüşmeyen, yeterince dolu" kümelerdi.
+
+**Karar.** Özellik, tanımın kendisiyle yeniden yazıldı: çıktı, yoğun pencerelerin
+*yalnızca örtüşenler birleştirilerek* elde edilen kümesine **eşit** olmalı.
+Bu sürüm hatayı yakalıyor; Hypothesis karşı örneği `[[0, 1]] == [[0, 0], [1, 1]]`
+biçimine kadar küçülttü. Hata geri alındı. Aynı yöntem doküman testlerine de
+uygulandı (README'de bir sayı, bir uç nokta, konfigde bir öncelik bozuldu; üçü
+de yakalandı). Ayrıntı: TEST_REPORT bölüm 10.
+
+**Gerekçe.** Yeşil bir test, yakalaması gereken hatayı yakaladığı gösterilmedikçe
+yalnızca kodun bir şey yaptığını söyler. Özellik testi "rastgele girdi" olduğu
+için güçlü *görünür*; gücü sorulan özelliğe bağlıdır.
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-021 · 2026-12-21 · Faz 06 · Yılı olmayan zaman damgası
+
+**Görev.** AIT veri setindeki biçimde `auth.log` okuyan bir adaptör yaz.
+
+**Sorun.** Klasik syslog damgası (`Dec 31 23:58:10`) yıl ve saat dilimi taşımaz.
+Üç seçenek değerlendirildi: içinde bulunulan yıl ve yerel dilim; dosyanın
+değiştirilme zamanı; ikisini de açıkça istemek.
+
+**Karar.** Açıkça istemek (ADR-12). Verilmezse satır tahmin edilmez, nasıl
+düzeltileceğini söyleyen bir gerekçeyle reddedilir. Aralık → ocak geçişi dosya
+içinde yılı ilerletir; bunun için ayrı bir test var.
+
+**Koşul.** Kabul edilen tasarım bir sınırı açıkça yazmayı gerektirdi: kaynak IP
+okunur ama sözleşmede alanı yok. Adaptör bunu "çözmeye" çalışmıyor; README
+sınırlama 6 ve ARCHITECTURE §13.2'de yazılı.
+
+**Gerekçe.** İlk iki seçenek sonucu analizin çalıştığı makineye ve güne bağlardı:
+aynı dosya iki makinede iki farklı parmak izi verirdi. Bu, ADR-6'nın duvar
+saatini yasaklama sebebiyle ve toplayıcının zaman dilimsiz ISO damgasını
+reddetme sebebiyle aynı.
+
+**Doğrulama sınırı.** Adaptör gerçek AIT dosyalarıyla değil, o biçimde elle
+yazılmış sentetik satırlarla test edildi. Rehber gerçek kayıtları AI servislerine
+yüklemeyi yasaklıyor; gerçek veriyle doğrulama proje sahibinin kendi makinesinde
+yapılabilir.
+
+**Commit.** bu kaydı içeren commit
+

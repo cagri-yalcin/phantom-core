@@ -16,9 +16,14 @@ FROM python:3.13-slim AS runtime
 RUN useradd --create-home --shell /usr/sbin/nologin phantom
 
 WORKDIR /app
+# Pinned runtime dependencies first, then the wheel without resolving again:
+# the image is built from exactly the versions the lock file was tested with.
+COPY requirements/runtime.lock /tmp/runtime.lock
 COPY --from=builder /dist/*.whl /tmp/
-RUN python -m pip install --no-cache-dir /tmp/*.whl \
- && rm -f /tmp/*.whl
+RUN python -m pip install --no-cache-dir -r /tmp/runtime.lock \
+ && python -m pip install --no-cache-dir --no-deps /tmp/*.whl \
+ && python -m pip check \
+ && rm -f /tmp/*.whl /tmp/runtime.lock
 
 COPY config/ ./config/
 COPY data/samples/ ./data/samples/

@@ -17,110 +17,20 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import tempfile
 import time
 from collections import Counter
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import yaml
+from generate_benchmark_data import generate
 
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.ingest.readers import source_for
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
 
 ROOT = Path(__file__).resolve().parents[1]
-START = datetime(2026, 4, 1, 0, 0, tzinfo=timezone.utc)
-DAY_SECONDS = 86_400
-RETRY_SUCCESS_RATE = 0.9
-
-
-def _stamp(seconds: float) -> str:
-    return (START + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
-
-
-def generate(total: int, seed: int) -> tuple[list[dict[str, Any]], list[str]]:
-    """Background traffic plus injected attacks. Returns events and attack labels."""
-    rng = random.Random(seed)
-    users = [f"user{i:04d}" for i in range(800)]
-    assets = [f"SRV-{i:03d}" for i in range(60)]
-    # Each user has a small set of machines they normally use.
-    habits = {u: rng.sample(assets, rng.randint(1, 4)) for u in users}
-
-    events: list[dict[str, Any]] = []
-    counter = 0
-    #: Attack events are prefixed "A", background "B", so every finding can be
-    #: scored as a true or a false alarm without hand labelling.
-    prefix = "A"
-
-    def add(seconds: float, source: str, asset: str, kind: str, severity: int, actor: str) -> None:
-        nonlocal counter
-        counter += 1
-        events.append(
-            {
-                "event_id": f"{prefix}{counter:07d}",
-                "timestamp": _stamp(seconds),
-                "source": source,
-                "asset_id": asset,
-                "event_type": kind,
-                "severity": severity,
-                "actor": actor,
-            }
-        )
-
-    attacks: list[str] = []
-
-    # --- injected attacks (kept small; the background is the point)
-    base = 20_000
-    for i in range(14):  # brute force: 14 failures in ~2 minutes
-        add(base + i * 9, "auth", "SRV-007", "login_failed", 2, "svc_backup")
-    attacks.append("P-1 brute force svc_backup@SRV-007")
-
-    base = 40_000
-    for i in range(5):  # compromise chain
-        add(base + i * 15, "auth", "SRV-021", "login_failed", 2, "jdoe")
-    add(base + 90, "auth", "SRV-021", "login_success", 1, "jdoe")
-    add(base + 140, "file", "SRV-021", "file_changed", 3, "jdoe")
-    add(base + 170, "file", "SRV-021", "privilege_change", 4, "jdoe")
-    add(base + 200, "file", "SRV-021", "file_changed", 3, "jdoe")
-    attacks.append("P-4 compromise chain jdoe@SRV-021")
-
-    base = 60_000
-    for i in range(9):  # spraying one asset
-        add(base + i * 25, "auth", "SRV-033", "login_failed", 2, f"spray{i:02d}")
-    attacks.append("P-3 spraying SRV-033")
-
-    base = 70_000
-    for i, asset in enumerate(["SRV-040", "SRV-041", "SRV-042", "SRV-043"]):
-        add(base + i * 60, "auth", asset, "login_success", 1, "intruder")
-    attacks.append("P-2 lateral movement intruder")
-
-    # --- background: a working day, heavier in office hours
-    prefix = "B"
-    while len(events) < total:
-        user = rng.choice(users)
-        hour = rng.choices(range(24), weights=[1] * 7 + [6] * 11 + [2] * 6)[0]
-        seconds = hour * 3600 + rng.random() * 3600
-        asset = rng.choice(habits[user])
-        roll = rng.random()
-        if roll < 0.62:
-            add(seconds, "auth", asset, "login_success", 1, user)
-        elif roll < 0.70:
-            add(seconds, "auth", asset, "login_failed", 1, user)
-            # People who mistype their own password retry within seconds and
-            # get in. The first version of this generator drew failures as
-            # independent events, which no real user produces; one in ten is
-            # still left unrecovered (gave up, locked out, wrong machine).
-            if rng.random() < RETRY_SUCCESS_RATE:
-                add(seconds + rng.uniform(4, 45), "auth", asset, "login_success", 1, user)
-        elif roll < 0.95:
-            add(seconds, "file", asset, "file_changed", rng.choice((0, 1, 1, 2)), user)
-        else:
-            add(seconds, "app", asset, "error", rng.choice((1, 2)), user)
-
-    return events[:total], attacks
 
 
 def main() -> None:

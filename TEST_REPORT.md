@@ -1,6 +1,6 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.6.0
+**Sürüm:** 0.7.0
 **Tarih:** 2026-12-21
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
@@ -42,22 +42,22 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-194 passed in 5.52s
+245 passed in 13.83s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 117 | Pencere semantiği, içe aktarım, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı |
-| `integration` | 61 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi** |
+| `unit` | 167 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç |
+| `integration` | 62 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
 | `quality` | 9 | Tespit kalitesi: senaryo kütüphanesi (4) ve **ölçekte kalite** (5) |
-| **Toplam** | **194** | |
+| **Toplam** | **245** | |
 
 ### Statik denetim
 
 ```
 $ mypy
-Success: no issues found in 35 source files
+Success: no issues found in 36 source files
 
 $ ruff check src tests scripts
 All checks passed!
@@ -68,10 +68,10 @@ All checks passed!
 ### Kapsam
 
 ```
-TOTAL                                                         1895    147    468     67    90%
+TOTAL                                                         2022    145    512     68    91%
 ```
 
-Satır kapsamı **%90**, NFR-6 eşiği %85. CI'da `--cov-fail-under=85` ile zorlanır.
+Satır kapsamı **%91**, NFR-6 eşiği %85. CI'da `--cov-fail-under=85` ile zorlanır.
 
 En düşük kapsamlı modüller ve sebepleri:
 
@@ -254,6 +254,7 @@ kod incelemesi hiçbirini göstermemişti.
 | 3 | Zamanca ayrı iki patlama, indis komşuluğu yüzünden tek kümede birleşiyordu | `test_separate_bursts_stay_separate` | AIL-009 |
 | 4 | `INSERT OR REPLACE`, çakışmada DELETE+INSERT yapıp `ON DELETE CASCADE` tetikleyerek takma adları siliyordu | `test_run_alias_resolves_to_the_canonical_run` | AIL-010 |
 | 5 | İş kuyruğunda `task_done()` hem iptal dalında hem `finally`'de çağrılıyordu | API testleri kapanışta çöktü | AIL-011 |
+| 6 | İlk pencere özellik testi, 3 numaralı hata geri konduğunda **yine geçiyordu**; test zayıftı, kod değil | Hata bilerek geri kondu, test çalıştırıldı | AIL-020 |
 
 ---
 
@@ -265,7 +266,7 @@ kod incelemesi hiçbirini göstermemişti.
 | NFR-7 (F1 ≥ 0.85) | Karşılandı ama kütüphane küçük | Bölüm 5.1 |
 | Kimlik doğrulama | Kapsam dışı | REQUIREMENTS bölüm 6 |
 | PostgreSQL | Uygulanmadı | Repository portu arkasında açık (ADR-4) |
-| Ham log adaptörü (EK-6) | Uygulanmadı | Faz 06 hedefi; zorunlu işlevler önce |
+| Ham log adaptörü (EK-6) | **Karşılandı**, kısmen | sshd + sudo; IP sözleşmede yok; gerçek AIT dosyalarıyla değil, biçimindeki sentetik satırlarla test edildi |
 
 ---
 
@@ -341,4 +342,26 @@ kullanıcı yoktu. Üçü de yalnızca gerçekçi bir arka plan trafiği altınd
   CI'da 30 bin olayla çalıştırır. Şunları zorlar: 4 saldırının hepsi bulunur,
   yanlış alarm ≤ 3, hiçbir sıradan kullanıcı P-2'yi tetiklemez, en büyük
   incident ≤ 500 olay, ele geçirme zinciri her yanlış alarmın üstündedir.
+
+---
+
+## 10. Testleri test etmek (v0.7.0)
+
+Geçen bir test, yalnızca yakalaması gereken hatayı yakaladığı biliniyorsa bir
+şey kanıtlar. Bu sürümde eklenen iki test türü bu yüzden **bilerek bozulan kodla**
+denendi; her bozma işleminden sonra dosyalar geri alındı.
+
+| Bozulan şey | Beklenen | Sonuç |
+|---|---|---|
+| Pencere birleştirmede `+1` hatası geri kondu (AIL-009) | Özellik testi kırılmalı | İlk sürüm **geçti** → test yeniden yazıldı; şimdi kırılıyor. Hypothesis en küçük karşı örneği buldu: `[[0, 1]]` ≠ `[[0, 0], [1, 1]]` (AIL-020) |
+| README'deki `velocity` değeri değiştirildi | Doküman testi kırılmalı | Kırıldı |
+| README'ye var olmayan bir uç nokta eklendi | Doküman testi kırılmalı | Kırıldı |
+| Konfigde P-2 önceliği değiştirildi, ARCHITECTURE değişmedi | Doküman testi kırılmalı | Kırıldı |
+
+### 10.1 Sabit sürümlerle tekrar
+
+`requirements/runtime.lock` temiz bir sanal ortamda `pyproject.toml`'dan çözüldü
+ve tüm takım o sürümlerle ayrıca çalıştırıldı: `245 passed`. Docker imajı bu
+dosyadan kurulur ve `pip check` ile doğrulanır; CI aralıklardan kurmaya devam
+eder.
 

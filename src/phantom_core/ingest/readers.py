@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from phantom_core.domain.errors import SourceUnreadableError, UnsupportedFormatError
-from phantom_core.ports import RawRecord
+from phantom_core.ports import EventSource, RawRecord
 
 #: Guard against a pathological input exhausting memory. 512 MiB.
 MAX_SOURCE_BYTES = 512 * 1024 * 1024
@@ -140,15 +140,38 @@ def _stringify(item: object, path: Path, offset: int) -> RawRecord:
     return out
 
 
-EventSourceFactory = Callable[[Path | str], "CsvEventSource | JsonEventSource"]
+def _sshd_source(path: Path | str, **options: object) -> EventSource:
+    # Imported lazily: the adapter imports this module for _read_text.
+    from phantom_core.ingest.syslog_auth import SshdAuthLogSource
 
-_READERS: dict[str, EventSourceFactory] = {"csv": CsvEventSource, "json": JsonEventSource}
+    year = options.get("year")
+    tz = options.get("tz")
+    return SshdAuthLogSource(
+        path,
+        year=int(year) if isinstance(year, (int, str)) and str(year) else None,
+        tz=str(tz) if tz else None,
+    )
 
 
-def source_for(format_name: str, path: Path | str) -> CsvEventSource | JsonEventSource:
+def _plain(factory: Callable[[Path | str], EventSource]) -> Callable[..., EventSource]:
+    def build(path: Path | str, **_options: object) -> EventSource:
+        return factory(path)
+
+    return build
+
+
+_READERS: dict[str, Callable[..., EventSource]] = {
+    "csv": _plain(CsvEventSource),
+    "json": _plain(JsonEventSource),
+    "sshd": _sshd_source,
+}
+
+
+def source_for(format_name: str, path: Path | str, **options: object) -> EventSource:
     """Return the reader registered for ``format_name``.
 
     Adding a format means adding an entry here; nothing in the core changes.
+    ``options`` carries format-specific settings (``year`` and ``tz`` for sshd).
     """
     try:
         factory = _READERS[format_name.lower()]
@@ -157,4 +180,4 @@ def source_for(format_name: str, path: Path | str) -> CsvEventSource | JsonEvent
         raise UnsupportedFormatError(
             f"no reader for format '{format_name}'; supported: {supported}"
         ) from None
-    return factory(path)
+    return factory(path, **options)

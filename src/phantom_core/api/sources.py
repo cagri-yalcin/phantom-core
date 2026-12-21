@@ -16,7 +16,7 @@ from pathlib import Path
 
 from phantom_core.domain.errors import SourceForbiddenError, SourceUnreadableError
 
-SUPPORTED_SUFFIXES = {".csv": "csv", ".json": "json", ".jsonl": "json"}
+SUPPORTED_SUFFIXES = {".csv": "csv", ".json": "json", ".jsonl": "json", ".log": "sshd"}
 MAX_LISTED_SOURCES = 500
 
 

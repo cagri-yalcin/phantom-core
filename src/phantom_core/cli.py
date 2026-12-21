@@ -60,7 +60,15 @@ def _build_parser() -> argparse.ArgumentParser:
 
     analyze = sub.add_parser("analyze", help="run an analysis over an event file")
     analyze.add_argument("path", type=Path, help="input file")
-    analyze.add_argument("--format", choices=("csv", "json"), default=None)
+    analyze.add_argument("--format", choices=("csv", "json", "sshd"), default=None)
+    analyze.add_argument(
+        "--year", type=int, default=None,
+        help="sshd: year for RFC 3164 timestamps, which carry none",
+    )
+    analyze.add_argument(
+        "--tz", default=None,
+        help="sshd: time zone of RFC 3164 timestamps (UTC, +03:00 or an IANA name)",
+    )
     analyze.add_argument("--report", choices=("json", "csv"), default="json")
     analyze.add_argument("--out", type=Path, default=None, help="write the report here")
     analyze.add_argument(
@@ -95,7 +103,12 @@ def _build_parser() -> argparse.ArgumentParser:
 def _format_from_path(path: Path, explicit: str | None) -> str:
     if explicit:
         return explicit
-    return "json" if path.suffix.lower() == ".json" else "csv"
+    suffix = path.suffix.lower()
+    if suffix in {".json", ".jsonl"}:
+        return "json"
+    if suffix == ".log" or path.name.startswith("auth.log"):
+        return "sshd"
+    return "csv"
 
 
 def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
@@ -108,7 +121,9 @@ def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
         parsed = datetime.fromisoformat(args.now.replace("Z", "+00:00"))
         reference = parsed.astimezone(timezone.utc)
 
-    source = source_for(_format_from_path(args.path, args.format), args.path)
+    source = source_for(
+        _format_from_path(args.path, args.format), args.path, year=args.year, tz=args.tz
+    )
     result = AnalysisEngine(repository).run(source, settings, reference_time=reference)
 
     report = writer_for(args.report).write(result)

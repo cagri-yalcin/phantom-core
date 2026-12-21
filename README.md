@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 194 geçiyor · satır kapsamı %90 |
+| **Test** | 245 geçiyor · satır kapsamı %91 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | precision 1.000 · recall 1.000 · F1 1.000 (11 etiketli senaryo) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -117,6 +117,26 @@ phantom-core --db phantom.db analyze olaylar.csv --now 2026-06-01T00:00:00Z
 phantom-core --db phantom.db analyze olaylar.csv --fail-on medium
 ```
 
+### Ham Linux `auth.log` (sshd / sudo)
+
+Rehberin paylaştığı AIT veri setindeki sunucular sözleşme biçiminde değil, düz
+syslog `auth.log` yazar. Adaptör bu satırları sözleşmeye çevirip **aynı
+doğrulayıcıdan** geçirir; çekirdek adaptörün varlığını bilmez (ADR-1).
+
+```bash
+# ISO 8601 damgalı log (rsyslog varsayılanı): doğrudan
+phantom-core --db phantom.db analyze data/samples/auth.log
+
+# Klasik "Dec 31 23:58:10" damgası yıl ve saat dilimi taşımaz: ikisi de zorunlu
+phantom-core --db phantom.db analyze data/samples/auth_rfc3164.log --year 2025 --tz +03:00
+```
+
+`.log` ve `auth.log*` uzantıları `sshd` biçimi olarak tanınır (`--format sshd`
+ile de seçilir). Yıl ya da saat dilimi verilmezse satırlar **tahmin edilmez,
+gerekçesiyle reddedilir** (ADR-12): yanlış tahmin edilen saat dilimi her
+korelasyon penceresini saatlerce kaydırır. Örnek dosyalar sentetiktir, IP'ler
+belgelendirme aralığındandır (RFC 5737).
+
 ---
 
 ## Web paneli
@@ -165,6 +185,25 @@ bilinen saldırı. 5 farklı tohumda sonuç:
 İlk çalıştırmada 100 bin olayda **600 yanlış alarm** vardı ve bütün ortam tek bir
 91.415 olaylık olay zincirine bağlanıyordu. Bulunan hatalar ve düzeltmeleri:
 [TEST_REPORT.md](TEST_REPORT.md) bölüm 9, kararlar ARCHITECTURE ADR-9, 10, 11.
+
+---
+
+### Diğer katılımcılar için: paylaşılabilir benchmark verisi
+
+`scripts/generate_benchmark_data.py` **tek dosya ve yalnızca standart
+kütüphane**; herhangi bir projeye kopyalanıp çalıştırılabilir. Sözleşmenin yedi
+alanında CSV ve JSON, ayrıca hangi olayın gömülü saldırıya ait olduğunu söyleyen
+bir `labels.json` üretir:
+
+```bash
+python scripts/generate_benchmark_data.py --events 100000 --seed 7 --out bench/
+```
+
+Saldırı olaylarının kimliği `A`, arka plan olaylarınınki `B` ile başlar. Bir
+bulgunun kanıtı çoğunlukla `B` ise o bulgu sıradan trafikte verilmiş yanlış
+alarmdır. Küçük, elle yazılmış bir örnek bu sayıyı veremez. Bu platformu ölçen
+veri ile başkalarına verilen veri birebir aynıdır (aynı tohum, aynı çıktı;
+`test_benchmark_generator.py`).
 
 ---
 
@@ -229,7 +268,11 @@ curl localhost:8000/api/v1/health
 ```
 
 İmaj çok aşamalı; çalışma zamanında derleme aracı yok ve `phantom` adlı root
-olmayan kullanıcı ile çalışıyor.
+olmayan kullanıcı ile çalışıyor. Bağımlılıklar `requirements/runtime.lock`
+dosyasındaki **sabit sürümlerden** kurulur, yani aynı commit bugün de bir ay
+sonra da aynı imajı üretir. CI ise bilerek `pyproject.toml` aralıklarından
+kurar: yeni bir bağımlılık sürümü bir şeyi bozarsa bunu teslimden önce CI
+görür.
 
 ---
 
@@ -320,17 +363,17 @@ Bağımlılık **içeri** akar. `domain` ve `core` hiçbir adaptör modülü imp
 bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan bir
 kural.
 
-Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve yedi mimari
-karar (ADR) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on iki
+mimari karar (ADR-1 … ADR-12) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Testler
 
 ```bash
-pytest                                      # 194 test
-pytest -m unit                              # 117
-pytest -m integration                       # 61
+pytest                                      # 245 test
+pytest -m unit                              # 167 (Hypothesis özellik testleri dahil)
+pytest -m integration                       # 62
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 9  (senaryo kütüphanesi + ölçekte kalite)
 python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
@@ -339,8 +382,22 @@ mypy && ruff check src tests scripts
 python scripts/risk_scale_check.py          # risk ölçeği doğrulaması
 ```
 
-Gerçek çıktılar, karşılanmayan maddeler ve geliştirme sırasında testlerin
-yakaladığı beş hata: [TEST_REPORT.md](TEST_REPORT.md).
+Üç test türü özellikle anlatılmaya değer:
+
+- **Özellik testleri** (`test_properties.py`, Hypothesis): örnek seçmek yerine
+  "her kayıt ya kabul ya ret edilir, ikisi birden asla", "olayların sırası
+  korelasyonu değiştirmez", "puan tekdüze ve sınırlı" gibi kuralları yüzlerce
+  rastgele girdide dener. Pencere testinin gücü, eski bir hatayı geri koyup
+  testin onu yakaladığı görülerek doğrulandı (AIL-020).
+- **Doküman = davranış testleri** (`test_docs_match_behaviour.py`): README'deki
+  katkı tablosu, örnek çıktı satırları, uç noktalar, kural listesi, `--set`
+  anahtarları ve ARCHITECTURE'daki konfig alıntısı gerçek kodla karşılaştırılır.
+  Bu dosyadaki bir sayı değişip kod değişmezse CI kırılır.
+- **Ölçekte kalite** (`test_scale_quality.py`): 30 bin olaylık gerçekçi trafikte
+  4 saldırının bulunduğunu ve yanlış alarm sayısını sabitler.
+
+Gerçek çıktılar, karşılanmayan maddeler, geliştirme sırasında testlerin ve
+benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 
 ---
 
@@ -349,10 +406,10 @@ yakaladığı beş hata: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-11 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-12 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | 17 kayıt: 2 kabul, **15 reddedilen ya da düzeltilen AI önerisi veya hatası** |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 21 kayıt, **18'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |
@@ -375,7 +432,11 @@ Teslim raporunda da açıkça yazılı:
 5. Ölçekte yanlış alarmların çoğu sözleşme kuralı P-1'den geliyor (5 dk'da 3
    kez şifre yanlış giren kullanıcılar); kural değiştirilmedi. Benchmark
    sonuçları üretecin varsayımları kadar gerçekçi (TEST_REPORT bölüm 9.3).
-6. Ham log adaptörü (EK-6) uygulanmadı; zorunlu işlevler önceliklendirildi.
+6. `auth.log` adaptörü yalnızca sshd ve sudo satırlarını okur. Kaynak IP okunur
+   ama sözleşmede onu koyacak alan yoktur; IP tabanlı analiz bir sözleşme
+   genişletmesi gerektirir, daha akıllı bir adaptör değil. Adaptör gerçek AIT
+   dosyalarıyla değil, onların biçimindeki sentetik satırlarla test edildi:
+   kurallar gerçek veri ve kişisel bilgi yüklemeyi yasaklıyor.
 
 ---
 

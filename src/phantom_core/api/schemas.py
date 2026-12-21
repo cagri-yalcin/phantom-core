@@ -8,7 +8,9 @@ from pydantic import BaseModel, Field
 
 
 class SourceSpec(BaseModel):
-    type: Literal["csv", "json"] = Field(description="Input format")
+    type: Literal["csv", "json", "sshd"] = Field(description="Input format")
+    year: int | None = Field(default=None, description="sshd: year for RFC 3164 timestamps")
+    tz: str | None = Field(default=None, description="sshd: time zone, e.g. +03:00 or UTC")
     path: str = Field(description="Path to the event file, relative to the server")
 
 

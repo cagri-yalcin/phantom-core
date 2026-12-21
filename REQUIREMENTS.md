@@ -133,6 +133,8 @@ farkın kaynağını (veri hash'i, konfig hash'i, kural seti sürümü) raporlar
 - FR-4.2 Puan, adlandırılmış katkıların birleşimidir; her katkı değer + gerekçe taşır.
 - FR-4.3 Katkı bileşenleri: temel şiddet, hacim (logaritmik), hız, varlık kritikliği,
   zincir derinliği, taban çizgisinden sapma, tazelik azalması.
+  *v0.6.0 ile eklendi:* örüntü önceliği (`rule_prior`). Benchmark, kurala kör
+  modelin gerçek saldırganı en sona koyduğunu gösterdi; bkz. ARCHITECTURE ADR-11.
 - FR-4.4 Sınırlama **doygunluk** ile yapılır, klipleme ile değil; sıralama korunur.
 - FR-4.5 Puanlama saf fonksiyondur: aynı (olaylar, konfig, referans zaman) girdisi
   aynı çıktıyı verir. Duvar saati, rastgelelik ve sözlük sırası puana giremez.

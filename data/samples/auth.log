@@ -1,0 +1,25 @@
+2026-03-02T09:00:12.204118+03:00 web-01 sshd[1201]: Accepted publickey for alice from 192.0.2.10 port 51122 ssh2: ED25519 SHA256:synthetic
+2026-03-02T09:00:12.310004+03:00 web-01 sshd[1201]: pam_unix(sshd:session): session opened for user alice(uid=1001) by (uid=0)
+2026-03-02T09:05:00.000001+03:00 web-01 CRON[1300]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-03-02T09:14:01.100000+03:00 db-01 sshd[2210]: Failed password for deploy from 203.0.113.7 port 40110 ssh2
+2026-03-02T09:14:01.100500+03:00 db-01 sshd[2210]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7  user=deploy
+2026-03-02T09:14:09.420000+03:00 db-01 sshd[2210]: Failed password for deploy from 203.0.113.7 port 40110 ssh2
+2026-03-02T09:14:18.007000+03:00 db-01 sshd[2213]: Failed password for deploy from 203.0.113.7 port 40114 ssh2
+2026-03-02T09:14:26.880000+03:00 db-01 sshd[2213]: Failed password for deploy from 203.0.113.7 port 40114 ssh2
+2026-03-02T09:14:35.301000+03:00 db-01 sshd[2216]: Failed password for deploy from 203.0.113.7 port 40118 ssh2
+2026-03-02T09:14:35.400000+03:00 db-01 sshd[2216]: Connection closed by authenticating user deploy 203.0.113.7 port 40118 [preauth]
+2026-03-02T09:15:02.915000+03:00 db-01 sshd[2219]: Accepted password for deploy from 203.0.113.7 port 40122 ssh2
+2026-03-02T09:15:40.000000+03:00 db-01 sudo:   deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/bin/bash
+2026-03-02T09:16:05.000000+03:00 db-01 sudo:   deploy : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/usr/sbin/useradd -m -s /bin/bash svc_sync
+2026-03-02T09:16:30.000000+03:00 db-01 sudo:   deploy : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/usr/bin/crontab -e
+2026-03-02T10:02:00.000000+03:00 web-01 sshd[3101]: Invalid user admin from 198.51.100.23 port 50001
+2026-03-02T10:02:00.120000+03:00 web-01 sshd[3101]: Failed password for invalid user admin from 198.51.100.23 port 50001 ssh2
+2026-03-02T10:02:21.000000+03:00 web-01 sshd[3104]: Failed password for invalid user test from 198.51.100.23 port 50004 ssh2
+2026-03-02T10:02:43.000000+03:00 web-01 sshd[3107]: Failed password for invalid user oracle from 198.51.100.23 port 50007 ssh2
+2026-03-02T10:03:05.000000+03:00 web-01 sshd[3110]: Failed password for invalid user guest from 198.51.100.23 port 50010 ssh2
+2026-03-02T10:03:27.000000+03:00 web-01 sshd[3113]: Failed password for invalid user ubuntu from 198.51.100.23 port 50013 ssh2
+2026-03-02T10:03:49.000000+03:00 web-01 sshd[3116]: Failed password for invalid user postgres from 198.51.100.23 port 50016 ssh2
+2026-03-02T10:03:49.300000+03:00 web-01 sshd[3116]: Received disconnect from 198.51.100.23 port 50016:11: Bye Bye [preauth]
+2026-03-02T11:30:00.000000+03:00 web-01 sshd[4001]: Failed password for bob from 192.0.2.44 port 55100 ssh2
+2026-03-02T11:30:07.000000+03:00 web-01 sshd[4001]: Accepted password for bob from 192.0.2.44 port 55100 ssh2
+2026-03-02T11:31:00.000000+03:00 web-01 sudo:     bob : TTY=pts/1 ; PWD=/home/bob ; USER=root ; COMMAND=/usr/bin/systemctl restart nginx

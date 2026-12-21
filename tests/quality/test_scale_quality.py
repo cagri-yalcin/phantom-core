@@ -22,7 +22,7 @@ from phantom_core.ingest.readers import source_for
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from benchmark import generate  # noqa: E402
+from generate_benchmark_data import generate  # noqa: E402
 
 pytestmark = pytest.mark.quality
 

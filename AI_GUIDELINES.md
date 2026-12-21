@@ -4,6 +4,10 @@ Bu dosya, projede yapay zekânın nasıl kullanılacağını ve **neyi kullanama
 tanımlar. Amaç hız değil, **doğrulanabilirlik**. Teknik sorumluluk AI'da değil,
 proje sahibindedir.
 
+> Bu projede kuralların **fiilen nasıl uygulandığı** bölüm 8'de. Kısaca: AI ajan
+> olarak çalıştı, insan incelemesinin yerini büyük ölçüde otomatik doğrulama
+> kapıları aldı. Bu fark bilerek yazılı tutuluyor.
+
 ---
 
 ## 1. Temel ilkeler
@@ -49,7 +53,7 @@ bundan fazlası token israfı ve dikkat dağıtıcıdır.
 
 ## 3. Aşama bazlı çalışma biçimi
 
-| Aşama | AI'dan istenen | İnsan kontrolü |
+| Aşama | AI'dan istenen | Kontrol (bu projedeki karşılığı: bölüm 8) |
 |---|---|---|
 | Gereksinim | Belirsizlikleri soru olarak listele | Kabul ölçütünü proje sahibi yazar |
 | Mimari | En az 2 alternatif + risk/maliyet | Kararı proje sahibi verir, gerekçeyi yazar |
@@ -104,3 +108,32 @@ durum yaşanmadıysa bu dürüstçe belirtilir.
 Bu projede AI kullanımı gizlenmiyor, **yönetiliyor**. Değerlendirmede sorulacak
 sorular mimari karar, risk algoritması, bir AI kararı ve bir test üzerinedir;
 bu dosyanın amacı o soruların cevabını kayıt altında tutmaktır.
+
+---
+
+## 8. Bu projede kurallar fiilen nasıl uygulandı
+
+Yukarıdaki kurallar, bir insanın AI'a küçük görevler verip her diff'i okuduğu
+bir çalışma biçimini varsayıyor. Bu proje öyle yürümedi. AI **ajan modunda**
+çalıştı: planladı, kodu yazdı, testleri yazdı, çalıştırdı ve düzeltti. Proje
+sahibi hedefi ve sınırları koydu, geri dönüşü olmayan adımları onayladı, dış
+geri bildirimi taşıdı.
+
+Bu durumda "insan kontrolü" sütunundaki her kontrolün yerine geçen bir şey
+olması gerekiyordu. Neyin neyin yerine geçtiği:
+
+| Kural | Varsayılan insan kontrolü | Bu projede yerine geçen | Kanıt |
+|---|---|---|---|
+| Kabul ölçütleri | Proje sahibi yazar | Rehberdeki 6 senaryo birebir e2e testi oldu | `tests/e2e/test_acceptance.py` |
+| Mimari karar | Proje sahibi verir | Her ADR'de reddedilen alternatif ve bedel yazıldı; ADR-1 testle zorlandı | `test_dependency_boundaries.py` |
+| Diff incelemesi | Satır satır okuma | `mypy --strict`, `ruff`, %85 kapsam eşiği, CI | `.github/workflows/tests.yml` |
+| Regresyon | Önce/sonra test | Her bulunan hata için kalıcı test | TEST_REPORT bölüm 7 |
+| Tespit kalitesi | — | Etiketli senaryolar (F1 eşiği) ve 100k olayda ölçek testi | `tests/quality/` |
+| Doküman = davranış | Komutu elle çalıştırma | Dokümandaki sayıları gerçek çıktıyla karşılaştıran test | `test_docs_match_behaviour.py` |
+| Geri dönüşü olmayan adım | — | Açık insan onayı (force-push için iki kez istendi) | AIL-018 |
+
+**Bu yaklaşımın açığı.** Otomatik kapılar yalnızca sorulan soruları yakalar.
+Commit yazarı hatasını (AIL-018) hiçbir kapı görmedi; proje sahibi GitHub'a
+bakarak gördü. İnsan incelemesinin tamamen yerini tutmuyor, bunu bu örnek
+gösteriyor.
+

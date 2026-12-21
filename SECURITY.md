@@ -41,6 +41,13 @@ hiçbir ağ kütüphanesi bulunmaz (`tests/unit/test_dependency_boundaries.py`).
 | Gizli anahtar bulunmaz | Repoda hiçbir kimlik bilgisi, token veya anahtar yoktur; API kimlik doğrulaması kapsam dışıdır |
 | AI servisine veri verilmez | `AI_GUIDELINES.md` bölüm 5; yalnızca sentetik örnekler paylaşıldı |
 
+### Örnek `auth.log` dosyaları
+
+`data/samples/auth.log` ve `auth_rfc3164.log` elle yazılmış **sentetik** satırlardır.
+IP adresleri belgelendirme için ayrılmış aralıklardandır (RFC 5737: `192.0.2.0/24`,
+`198.51.100.0/24`, `203.0.113.0/24`); kullanıcı adları kurgusaldır. Gerçek bir
+sunucudan alınmış satır yoktur.
+
 ### Harici veri seti (AIT Log Data Set v1.1)
 
 Organizatörün paylaştığı Zenodo veri seti **repoya dahil edilmemiştir**. Üç
@@ -72,6 +79,8 @@ yüzeyi budur.
 | Zaman dilimsiz damga | Reddedilir; **UTC varsayılmaz** (varsayım korelasyon penceresini saatlerce kaydırırdı) | `test_naive_timestamp_is_rejected_rather_than_assumed_utc` |
 | SQL enjeksiyonu | Tüm sorgular parametreli; hiçbir yerde string birleştirme ile SQL kurulmaz | kod incelemesi + `ruff` |
 | Eklenti çökmesi | `PluginManager` istisnayı yakalar, `plugin_runs` tablosuna `failed` yazar, analiz devam eder | `test_a_failing_plugin_does_not_hide_other_findings` |
+| Ham log satırında aşırı uzunluk | `auth.log` adaptörü 8.192 bayttan uzun satırı desene sokmadan, gerekçesiyle reddeder | `test_an_oversized_line_is_rejected_with_a_reason` |
+| Yılsız/dilimsiz syslog damgası | Tahmin edilmez; `year` ve `tz` verilmeden satır reddedilir (ADR-12) | `test_syslog_auth.py` |
 | Veritabanı erişilemez | `sqlite3` hataları `StorageError`'a çevrilir; çekirdeğe `sqlite3` tipi sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
 
 ### Bilinçli olarak **yapılmayanlar**

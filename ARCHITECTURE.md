@@ -142,6 +142,8 @@ dışarı çıkan hiçbir `import` yoktur; adaptörler içeriyi import eder, ter
 | Ports | `phantom_core.ports` | `Protocol` arayüzleri | yalnızca `domain` |
 | Core Engine | `phantom_core.core.engine` | Akışı yürütür, durum ve hata iletir | `domain`, `ports` |
 | Data Collector | `phantom_core.ingest.collector` | Şema/tip kontrolü, normalleştirme, tekilleştirme | `domain`, `ports` |
+| Readers (adaptör) | `phantom_core.ingest.readers` | CSV/JSON okuma, biçim kaydı (`source_for`) | `ports` |
+| sshd adaptörü | `phantom_core.ingest.syslog_auth` | Ham `auth.log` satırlarını sözleşme kaydına çevirir (ADR-12) | `ports`, stdlib |
 | Plugin Manager | `phantom_core.plugins.manager` | Eklenti keşfi ve konfigden seçim | `ports` |
 | Correlation | `phantom_core.correlate.graph` | Olay grafiği, bileşenler, zincir örüntüleri | `domain` |
 | Risk | `phantom_core.risk.model` | Katkı üretimi, doygunluk, gerekçe | `domain` |
@@ -769,39 +771,42 @@ sorusunun cevabı tahmin değil, kayıt olur.
 
 ## 12. Konfigürasyon
 
+Tek doğruluk kaynağı [`config/default.yaml`](config/default.yaml). Aşağıdaki alıntı o dosyadan alındı ve
+`tests/unit/test_docs_match_behaviour.py` her değerin dosyadakiyle aynı olduğunu kontrol ediyor;
+yani bu blok bayatlarsa CI kırılır.
+
 ```yaml
-# config/default.yaml
+# config/default.yaml (alıntı)
 correlation:
   window_seconds: 300
+  failed_login_threshold: 3
   spray_distinct_actors: 5
+  spray_fleet_distinct_actors: 8
+  spray_fleet_distinct_assets: 2
+  spray_benign_success_ratio: 0.6
+  lateral_distinct_assets: 3
+  lateral_window_seconds: 600
+  lateral_rare_max_accesses: 2
+  sustained_window_seconds: 7200
+  sustained_threshold: 15
   stages:
     recon_access: [login_failed]
-    access:       [login_success]
-    post_access:  [file_changed, error, privilege_change]
-
+    access: [login_success]
+    post_access: [file_changed, error, privilege_change]
 risk:
   tau: 45.0
   volume_reference: 10
   rate_reference_per_min: 10.0
   recency_half_life_hours: 72
-  weights:
-    severity_base:      25.0
-    volume:             20.0
-    velocity:           15.0
-    asset_criticality:  10.0
-    chain_depth:        20.0
-    baseline_deviation: 10.0
-    recency_decay:      10.0
-  levels: { low: 20, medium: 40, high: 60, critical: 80 }
-
-assets:
-  criticality:
-    LAB-01: 0.8
-    LAB-02: 0.5
-  default: 0.5
-
+  max_stages: 3
+  rule_priors: {P-1: 0, P-2: 20, P-3: 10, P-4: 25, P-5: 5, P-6: 10, P-7: 15}
+  weights: {severity_base: 25.0, rule_prior: 25.0, volume: 20.0, velocity: 15.0, asset_criticality: 10.0,
+    chain_depth: 20.0, baseline_deviation: 10.0, recency_decay: 10.0}
+  levels: {low: 20, medium: 40, high: 60, critical: 80}
 plugins:
-  enabled: [failed_login_threshold, post_access_activity]
+  enabled: [failed_login_threshold, post_access_activity, sustained_pressure]
+api:
+  allowed_source_dirs: [data]
 ```
 
 Hiçbir eşik kodda sabit değildir (FR-3.5). Konfigürasyon `config_hash` üzerinden
@@ -862,6 +867,54 @@ Dışarıdaki yol `SOURCE_FORBIDDEN` (403), izinli dizindeki olmayan dosya
 
 **Bedel.** Analiz edilecek dosyanın önce izinli bir dizine konması gerekiyor.
 
+## 13.2 Ham log adaptörü (v0.7.0)
+
+Rehberin paylaştığı tek veri bağlantısı AIT Log Data Set; oradaki sunucular düz
+syslog `auth.log` yazıyor. Bu biçim yedi alanlı sözleşmede değil. İki yol vardı:
+çekirdeğe yeni bir biçim öğretmek ya da biçimi kenarda sözleşmeye çevirmek.
+Birincisi ADR-1'i bozar. Adaptör ikincisini yapar ve ürettiği kayıtlar CSV/JSON
+ile **aynı** `DataCollector` doğrulamasından geçer; yani adaptör hatalı bir kayıt
+üretse bile çekirdeğe giremez, gerekçesiyle reddedilir.
+
+```mermaid
+flowchart LR
+    L[auth.log] --> A[SshdAuthLogSource] -->|RawRecord| C[DataCollector] --> E[AnalysisEngine]
+    F[CSV / JSON] --> R[readers] -->|RawRecord| C
+```
+
+| Satır | `event_type` | `severity` |
+|---|---|---|
+| `Failed password for <user>` | `login_failed` | 2 |
+| `Failed password for invalid user <user>` | `login_failed` | 3 |
+| `Accepted ... for <user>` | `login_success` | 1 |
+| `sudo: <user> : ... COMMAND=` | `privilege_change` | 3 |
+
+`Invalid user`, `pam_unix`, `Connection closed` gibi satırlar bilerek atlanır:
+her biri yukarıdakilerden birinin tekrarıdır ve sayılsa her başarısızlık iki kez
+sayılırdı. `event_id`, satırın SHA-256 özetinden türer; aynı dosya iki kez
+okunursa aynı kimlikler çıkar ve parmak izi değişmez (NFR-2).
+
+**Sözleşme sınırı.** Kaynak IP okunur ama konacak alan yoktur. `actor` sözleşmede
+hesap adıdır; IP tabanlı analiz bir sözleşme genişletmesi gerektirir.
+
+### ADR-12 — Yılı ve saat dilimi olmayan damga tahmin edilmez
+
+**Bağlam.** RFC 3164 damgası (`Dec 31 23:58:10`) ne yıl ne saat dilimi taşır.
+
+**Seçenekler.** (a) İçinde bulunulan yılı ve makinenin yerel dilimini varsaymak;
+(b) dosyanın değiştirilme zamanından çıkarmak; (c) ikisini de açıkça istemek.
+
+**Karar.** (c). Verilmezse her satır `__parse_error__` ile ve nasıl düzeltileceğini
+söyleyen bir mesajla reddedilir. Aralık → ocak geçişi dosya içinde yılı ilerletir.
+
+**Gerekçe.** (a) ve (b), sonucu analizin çalıştırıldığı makineye ve güne bağlar:
+aynı dosya iki makinede iki farklı parmak izi verir (ADR-6 ile çelişir). Yanlış
+dilim her korelasyon penceresini saatlerce kaydırır. Bu, toplayıcının zaman
+dilimsiz ISO damgalarını reddetme gerekçesiyle aynıdır; adaptör aynı kuralı
+uygular.
+
+---
+
 ## 14. Karar özeti
 
 | ADR | Karar | Reddedilen | Ana gerekçe |
@@ -877,3 +930,4 @@ Dışarıdaki yol `SOURCE_FORBIDDEN` (403), izinli dizindeki olmayan dosya
 | ADR-9 | Varlık kenarları yalnızca başarısız girişler arasında | Varlığı paylaşan her olayı bağlamak | 100k olayda tek bir 91.415 olaylık incident |
 | ADR-10 | Yatay hareket = kısa sürede nadir varlıklara erişim | Tüm veride ya da pencerede farklı varlık saymak | 598, sonra 1.461 yanlış alarm |
 | ADR-11 | Kural başına örüntü önceliği | Kurala kör model | Gerçek saldırgan en sona düşüyordu |
+| ADR-12 | Yılsız/dilimsiz syslog damgası tahmin edilmez; `year` ve `tz` zorunlu | İçinde bulunulan yılı ve yerel dilimi varsaymak | Tahmin her pencereyi saatlerce kaydırır ve sonucu çalıştırılan makineye bağlar |

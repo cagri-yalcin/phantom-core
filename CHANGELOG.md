@@ -35,6 +35,27 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
   iddiası düzeltildi: float64'te S ≈ 1685'ten itibaren puan tam olarak 100.0
   oluyor. Pratik sınır ve yeniden ayarlama koşulu dokümana yazıldı (AIL-005)
 
+## [0.7.0] — 2026-12-21
+
+### Added
+- **`auth.log` adaptörü (EK-6):** sshd ve sudo satırlarını sözleşmeye çevirip
+  aynı doğrulayıcıdan geçirir. ISO 8601 ve RFC 3164 damgaları; `--format sshd`,
+  `--year`, `--tz`; API'de `type: "sshd"`. Sentetik örnekler `data/samples/auth*.log`
+- ADR-12: yılsız/dilimsiz syslog damgası tahmin edilmez
+- Hypothesis özellik testleri (`tests/unit/test_properties.py`)
+- Doküman = davranış testleri: README ve ARCHITECTURE'daki sayılar, uç noktalar,
+  kurallar ve konfig alıntısı kodla karşılaştırılır
+- `scripts/generate_benchmark_data.py`: başka projelere kopyalanabilen, yalnızca
+  stdlib kullanan, etiketli benchmark üreteci; `benchmark.py` artık bunu kullanıyor
+- `requirements/runtime.lock`: Docker imajı sabit sürümlerden kurulur
+
+### Changed
+- `AI_USAGE_LOG.md` ve `AI_GUIDELINES.md`: AI'ın bu projede fiilen nasıl
+  kullanıldığı düzeltildi (AIL-019)
+- ARCHITECTURE §12 konfig alıntısı gerçek konfigden üretildi
+- Paket lisans metadatası SPDX ifadesine geçti (`setuptools>=77`); Windows'ta
+  IANA saat dilimleri için `tzdata`
+
 ## [0.6.0] — 2026-12-21
 
 ### Added
