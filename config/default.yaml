@@ -101,6 +101,35 @@ api:
     - 127.0.0.1
     - localhost
     - "::1"
+  # Settings an API caller may change for one analysis (config_overrides),
+  # each with the [min, max] it must stay in; "*" is one path segment. Anything
+  # else is refused with 400 OVERRIDE_NOT_ALLOWED before the job is queued.
+  # Left out entirely, the API accepts no overrides. The CLI's --set is local
+  # and not limited.
+  allowed_overrides:
+    correlation.window_seconds: [10, 86400]
+    correlation.failed_login_threshold: [2, 1000]
+    correlation.spray_distinct_actors: [2, 1000]
+    correlation.spray_fleet_distinct_actors: [2, 1000]
+    correlation.spray_fleet_distinct_assets: [2, 1000]
+    correlation.spray_benign_success_ratio: [0, 1]
+    correlation.lateral_distinct_assets: [2, 1000]
+    correlation.lateral_window_seconds: [10, 86400]
+    correlation.lateral_rare_max_accesses: [1, 1000]
+    correlation.sustained_window_seconds: [60, 604800]
+    correlation.sustained_threshold: [2, 100000]
+    correlation.post_access_threshold: [1, 1000]
+    correlation.post_access_min_severity: [0, 4]
+    risk.tau: [1, 1000]
+    risk.volume_reference: [1, 100000]
+    risk.rate_reference_per_min: [0.1, 10000]
+    risk.recency_half_life_hours: [1, 8760]
+    risk.max_stages: [2, 10]
+    risk.rule_priors.*: [0, 25]
+    risk.weights.*: [0, 100]
+    risk.levels.*: [0, 100]
+    assets.default_criticality: [0, 1]
+    assets.criticality.*: [0, 1]
 
 logging:
   level: "INFO"

@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 287 geçiyor · satır kapsamı %91 |
+| **Test** | 311 geçiyor · satır kapsamı %91 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 11 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -252,8 +252,19 @@ Etkileşimli dokümantasyon: `http://127.0.0.1:8000/docs`.
 { "error_code": "SOURCE_UNREADABLE", "message": "...", "details": null }
 ```
 
-`VALIDATION_ERROR` 400 · `SOURCE_FORBIDDEN` 403 · `RUN_NOT_FOUND` 404 · `UNSUPPORTED_FORMAT` 415 ·
-`SOURCE_UNREADABLE` / `CONFIGURATION_ERROR` 422 · `STORAGE_ERROR` 503.
+`VALIDATION_ERROR` / `HOST_NOT_ALLOWED` / `OVERRIDE_NOT_ALLOWED` 400 · `SOURCE_FORBIDDEN` 403 ·
+`RUN_NOT_FOUND` 404 · `UNSUPPORTED_FORMAT` 415 · `SOURCE_UNREADABLE` / `CONFIGURATION_ERROR` 422 ·
+`STORAGE_ERROR` 503.
+
+### Ayar değişikliği (`config_overrides`)
+
+İstek, tek bir analiz için ayar değiştirebilir; değişiklik parmak izine girer.
+Yalnızca `api.allowed_overrides` listesindeki ayarlar, listedeki aralıkta ve
+sayı olarak kabul edilir. Örnek: `correlation.window_seconds` 10-86400 sn,
+`risk.rule_priors.*` 0-25. Eklentileri kapatmak, kural seti sürümünü ya da
+okunabilir dizinleri değiştirmek API'den yapılamaz; istek kuyruğa girmeden
+`400 OVERRIDE_NOT_ALLOWED` alır. Komut satırındaki `--set` yerel kullanıcının
+tercihi olduğu için sınırlanmaz.
 
 **Eklenti hatası HTTP hatası değildir.** Analiz tamamlanır, hatalı eklenti
 `plugin_runs` altında `failed` görünür. Tek bir kuralın çökmesi, diğer kuralların
@@ -380,7 +391,7 @@ mimari karar (ADR-1 … ADR-12) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 287 test
+pytest                                      # 311 test
 pytest -m unit                              # 168 (Hypothesis özellik testleri dahil)
 pytest -m integration                       # 62
 pytest -m e2e                               # 7  (AC-1 … AC-6)

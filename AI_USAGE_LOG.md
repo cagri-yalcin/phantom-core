@@ -69,8 +69,9 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-020 | Pencere kümeleri için ilk özellik testi | **Düzeltme (testin kendisi)** | AIL-009 hatası geri kondu, test yine geçti |
 | AIL-021 | Yılsız syslog damgası için yıl ve saat dilimi seçimi | **Kabul, bir koşulla** | Seçenekler ADR-6 ve NFR-2'ye karşı tartıldı (ADR-12) |
 | AIL-022 | Jüri gözüyle dış inceleme: DNS rebinding, CSV formül enjeksiyonu, compose portu | Kabul | Çalıştırılarak denendi: curl ile Host başlığı, düzeltme geri alınınca kırmızı olan test |
+| AIL-023 | README'nin F1 başlığı ve sınırsız `config_overrides` | **Düzeltme** | Benchmark tablosuyla karşılaştırma; `window_seconds = 10^15` isteğinin 202 alması |
 
-**22 kayıt: 4 kabul, 18 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**23 kayıt: 4 kabul, 19 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
 18 düzeltmenin 11'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
@@ -840,3 +841,33 @@ DejaVu fontları yok), `mypy --strict` ve `ruff` temiz. GitHub Actions'ta henüz
 gerekçelendirebilmeli (her satırın gerekçesi `report/attack.py` içinde).
 
 **Commit.** bu kaydı içeren commit ve önceki üç commit
+
+---
+
+## AIL-023 · 2026-12-21 · Faz 06 · Başlıktaki F1 ve sınırsız ayar değişikliği
+
+**Görev.** AIL-022 incelemesinde açık kalan iki maddeyi kapat. Proje sahibi
+ikisinin de yapılmasını istedi.
+
+**Sorun 1.** README'nin üst tablosu tespit kalitesi olarak yalnızca "F1 1.000
+(11 etiketli senaryo)" diyordu. Bu kütüphanenin tavanı; 100 bin olaylık
+benchmark'ta precision ortalama 0,79 (0,60-1,00).
+
+**Karar.** Başlık önce ölçekteki ölçümü, sonra tavan olduğu söylenerek F1'i
+veriyor. Bir test, başlıktaki ortalama, en düşük ve en yüksek değeri
+TEST_REPORT 9.1 tablosundan yeniden hesaplıyor.
+
+**Sorun 2.** API'nin `config_overrides` alanı her ayarı, her değerle kabul
+ediyordu: eklentiler kapatılabiliyor, `correlation.window_seconds = 10^15`
+`202` alıyordu.
+
+**Karar.** `api.allowed_overrides`: ayar → `[min, max]`, `*` tek bir yol
+parçası. Yalnızca sonlu sayılar; varsayılanı tam sayı olan ayara tam sayı.
+Kontrol kuyruğa girmeden yapılır. Liste yoksa hiçbir değişiklik kabul edilmez.
+CLI `--set` sınırlanmadı: yerel kullanıcının kendi makinesindeki tercihi.
+
+**Doğrulama.** README'deki sayı bilerek bozuldu, test kırmızı oldu. 23 yeni
+ayar testi; varsayılan her değerin kendi aralığında olduğu da test ediliyor.
+`pytest` 311 test (1 atlama: yerelde font yok), `mypy --strict`, `ruff` temiz.
+
+**Commit.** bu kaydı içeren commit ve bir önceki

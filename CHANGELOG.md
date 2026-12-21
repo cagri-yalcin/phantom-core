@@ -12,6 +12,12 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
   --allow-host NAME` eklendi
 - `docker-compose.yml` portu yalnızca `127.0.0.1` üzerinde yayınlar
 - CSV raporunda formül enjeksiyonu engellendi (OWASP "CSV Injection")
+- API `config_overrides` yalnızca `api.allowed_overrides` listesindeki ayarları
+  aralığı içinde kabul eder; diğerleri `400 OVERRIDE_NOT_ALLOWED`
+
+### Changed
+- README'nin tespit kalitesi satırı önce ölçekteki ölçümü (precision ort. 0,79)
+  söyler; 11 senaryodaki F1 1.000 kütüphanenin tavanı olarak etiketli
 
 ### Added
 - Bulgulara MITRE ATT&CK etiketi: JSON raporu ve API'de `attack`, CSV'de

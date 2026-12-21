@@ -714,6 +714,8 @@ POST /api/v1/analyses
 | `error_code` | HTTP | Anlam |
 |---|---|---|
 | `VALIDATION_ERROR` | 400 | İstek gövdesi sözleşmeye uymuyor |
+| `HOST_NOT_ALLOWED` | 400 | Host başlığı `api.allowed_hosts` içinde değil (DNS rebinding) |
+| `OVERRIDE_NOT_ALLOWED` | 400 | `config_overrides` izinli listede olmayan bir ayarı ya da aralık dışı bir değeri istiyor |
 | `RUN_NOT_FOUND` | 404 | `run_id` yok |
 | `UNSUPPORTED_FORMAT` | 415 | `source.type` desteklenmiyor |
 | `SOURCE_UNREADABLE` | 422 | Dosya okunamadı veya ayrıştırılamadı |

@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 from phantom_core import CODE_VERSION
 from phantom_core.api.jobs import AsyncioJobQueue
+from phantom_core.api.overrides import OverridePolicy
 from phantom_core.api.schemas import AnalysisAccepted, AnalysisRequest
 from phantom_core.api.sources import SourcePolicy
 from phantom_core.config import apply_overrides
@@ -46,6 +47,7 @@ _STATUS_FOR_ERROR = {
     "UNSUPPORTED_FORMAT": 415,
     "SOURCE_UNREADABLE": 422,
     "SOURCE_FORBIDDEN": 403,
+    "OVERRIDE_NOT_ALLOWED": 400,
     "CONFIGURATION_ERROR": 422,
     "STORAGE_ERROR": 503,
     "PLUGIN_ERROR": 500,
@@ -119,6 +121,10 @@ def create_app(
         for h in (allowed_hosts if allowed_hosts is not None else configured_hosts)
     )
     any_host = "*" in hosts
+    overrides_policy = OverridePolicy(
+        api_settings.get("allowed_overrides") if isinstance(api_settings, Mapping) else None,
+        settings,
+    )
 
     def handle(run_id: str, payload: Mapping[str, Any]) -> None:
         effective = apply_overrides(settings, payload.get("config_overrides") or {})
@@ -229,6 +235,7 @@ def create_app(
 
     @app.post("/api/v1/analyses", status_code=202, response_model=AnalysisAccepted)
     async def start_analysis(request: AnalysisRequest) -> AnalysisAccepted:
+        overrides_policy.check(request.config_overrides)
         path = policy.resolve(request.source.path)
 
         run_id = f"job-{uuid.uuid4().hex[:12]}"
