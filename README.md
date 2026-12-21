@@ -138,6 +138,11 @@ gerekçesiyle reddedilir** (ADR-12): yanlış tahmin edilen saat dilimi her
 korelasyon penceresini saatlerce kaydırır. Örnek dosyalar sentetiktir, IP'ler
 belgelendirme aralığındandır (RFC 5737).
 
+Gerçek AIT verisi için `python scripts/fetch_ait.py` arşivi (3,4 GB) indirir,
+yayımlanan MD5 ile doğrular ve yalnızca `auth.log` dosyalarını etiketleriyle
+`data/external/ait/` altına çıkarır. Elle indirdiyseniz `--zip DOSYA` verin.
+Veri CC BY-NC-SA 4.0; repoya girmez, paylaşılmaz.
+
 ---
 
 ## Web paneli

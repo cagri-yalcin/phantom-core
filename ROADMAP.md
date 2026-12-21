@@ -153,7 +153,7 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | Risk | Etki | Azaltma |
 |---|---|---|
 | Ortak değerlendirme paketi henüz gelmedi | Kabul testleri kesinleşmedi | Sözleşmeye göre yazıldı; paket gelince sürüm sabitlenir |
-| AIT veri seti 3.4 GB ve CC BY-NC-SA | Repoya konamaz, CI'da indirilemez | Veri repo dışı; indirme betiği + atıf; CI küçük sentetik örnekle çalışır |
+| AIT veri seti 3.4 GB ve CC BY-NC-SA | Repoya konamaz, CI'da indirilemez | Veri repo dışı; `scripts/fetch_ait.py` indirir, Zenodo'nun yayımladığı MD5 ile doğrular ve yalnızca `auth.log` dosyalarını etiketleriyle `data/external/ait/` altına çıkarır; atıf betikte. CI küçük sentetik örnekle çalışır |
 | 14 günün 4'ü yılbaşına denk geliyor | Faz 05 sıkışabilir | Faz 05 işlerinin bir kısmı Faz 03-04 içinde öne çekildi |
 | Kapsam şişmesi (bonus özellikler) | Zorunlu işlevler zayıf kalabilir | Bonuslar yalnızca ilgili faz çıkış ölçütü karşılandıktan sonra |
 

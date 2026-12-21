@@ -60,7 +60,11 @@ sebep:
    log formatına bağlanır (bkz. `AI_USAGE_LOG.md` AIL-002).
 
 Kullanılması gerektiğinde yol, veriyi sözleşmeye çeviren bir **adaptör**dür;
-veri kullanıcının kendi makinesinde kalır, indirme talimatı ve atıf verilir.
+veri kullanıcının kendi makinesinde kalır. `scripts/fetch_ait.py` arşivi indirir,
+Zenodo'nun yayımladığı MD5 ile doğrular, yalnızca `auth.log` dosyalarını ve
+etiketlerini `.gitignore` kapsamındaki `data/external/ait/` altına çıkarır ve
+atıfı yazar. Arşivdeki tek bir güvensiz yol (`..`, mutlak yol, sürücü harfi,
+sembolik bağ) çıkarmayı tamamen durdurur (`tests/unit/test_fetch_ait.py`).
 
 ---
 
