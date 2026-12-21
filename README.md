@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 426 geçiyor · satır kapsamı %92 |
+| **Test** | 433 geçiyor · satır kapsamı %92 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 11 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -240,6 +240,9 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 | `GET` | `/api/v1/analyses/{run_id}` | Durum, sayımlar, parmak izi |
 | `GET` | `/api/v1/analyses/{run_id}/findings` | Bulgular (`min_score`, `level` filtreleri) |
 | `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/explanation` | Bulgunun sade dille açıklaması (ADR-14) |
+| `POST` | `/api/v1/analyses/{run_id}/findings/{finding_id}/decisions` | Analist kararı kaydeder: `open`, `confirmed`, `false_positive` + gerekçe (ADR-15) |
+| `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/decisions` | Kararın geçmişi: kim, ne zaman, neden |
+| `GET` | `/api/v1/triage/summary` | Kural başına, karar verilmiş bulgulardaki isabet |
 | `GET` | `/api/v1/analyses/{run_id}/incidents` | Olay zincirleri |
 | `GET` | `/api/v1/analyses/{run_id}/report` | `?format=json\|csv\|attack-layer\|pdf` |
 | `GET` | `/api/v1/runs` | Çalıştırma geçmişi |
@@ -252,6 +255,25 @@ Analiz işi isteği bloklamaz. İş, kimliği verildiği anda veritabanına yaz�
 kuyruktayken de sorgulanabilir, veri okunmadan başarısız olursa nedenini söyler,
 sunucu yeniden başlarsa yarım kalan iş sessizce kaybolmaz, "başarısız" olarak
 işaretlenir (AIL-028).
+
+### Analist kararı (ADR-15)
+
+Bir bulguya bakan kişi "gerçek tehdit" ya da "yanlış alarm" diyebilir: panelde
+**Analist kararı** bölümü, API'de `…/decisions`, komut satırında:
+
+```bash
+phantom-core triage list RUN_ID
+phantom-core triage set RUN_ID FINDING_ID false_positive --note "yedekleme hesabı"
+phantom-core triage history RUN_ID FINDING_ID
+phantom-core triage summary          # kural başına isabet
+```
+
+- Karar puanı, parmak izini ve raporları değiştirmez; bulguyu gizlemez.
+- Yeniden çalıştırmada ve ayar değişikliğinde korunur. Olay kimlikleri aynı ama
+  içeriği farklı başka bir veriye **taşınmaz**.
+- Geçmiş yalnızca eklenir. Kararı verenin adı API anahtarından gelir, istekten değil.
+- `summary` yalnızca karar verilmiş bulguları sayar; bakılmamış bulgular hakkında
+  bir şey söylemez.
 
 ### AI destekli açıklama (ADR-14)
 
@@ -288,7 +310,7 @@ istek bir anahtar ister ve anahtarın rolü neye izin verildiğini belirler.
 | Rol | Ne yapabilir |
 |---|---|
 | `viewer` | Sonuçları okur: çalıştırmalar, bulgular, olay zincirleri, raporlar, farklar |
-| `analyst` | + Ayarlanmış konfigürasyonla analiz başlatır |
+| `analyst` | + Ayarlanmış konfigürasyonla analiz başlatır, bulgulara karar verir |
 | `admin` | + Tek bir analiz için puanlama ayarlarını değiştirir (`config_overrides`, yine izinli liste ve aralık içinde) |
 
 ```bash
@@ -470,15 +492,15 @@ Bağımlılık **içeri** akar. `domain` ve `core` hiçbir adaptör modülü imp
 bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan bir
 kural.
 
-Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on dört
-mimari karar (ADR-1 … ADR-14) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on beş
+mimari karar (ADR-1 … ADR-15) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Testler
 
 ```bash
-pytest                                      # 426 test
+pytest                                      # 433 test
 pytest -m unit                              # 253 (Hypothesis özellik testleri dahil)
 pytest -m integration                       # 157
 pytest -m e2e                               # 7  (AC-1 … AC-6)
@@ -513,10 +535,10 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-14 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-15 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 29 kayıt, **24'ü ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 30 kayıt, **25'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |

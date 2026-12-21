@@ -224,8 +224,8 @@ def is_public(path: str) -> bool:
     )
 
 
-def required_role(method: str, path: str) -> Role:
+def required_role(method: str) -> Role:
     """The least role for a request; the override check happens in the endpoint."""
-    if method == "POST" and path.rstrip("/") == "/api/v1/analyses":
-        return Role.ANALYST
-    return Role.VIEWER
+    # By method, not by a list of paths: a write endpoint added later is then
+    # closed to viewers by default instead of open until someone remembers it.
+    return Role.VIEWER if method in ("GET", "HEAD", "OPTIONS") else Role.ANALYST

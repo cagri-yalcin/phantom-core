@@ -105,6 +105,17 @@
                   <p class="muted explain-meta" id="explain-meta"></p>
                 </div>
               </div>
+              <div class="triage">
+                <h3>Analist kararı</h3>
+                <p id="triage-current" class="muted"></p>
+                <label for="triage-note" class="muted">Gerekçe (isteğe bağlı)</label>
+                <input id="triage-note" type="text" maxlength="1000" autocomplete="off">
+                <div class="triage-buttons">
+                  <button type="button" class="secondary" data-verdict="confirmed">Gerçek tehdit</button>
+                  <button type="button" class="secondary" data-verdict="false_positive">Yanlış alarm</button>
+                  <button type="button" class="secondary" data-verdict="open">Yeniden aç</button>
+                </div>
+              </div>
               <h3>Kanıt olayları</h3>
               <div class="chips" id="evidence"></div>
             </div>

@@ -89,6 +89,8 @@ yüzeyi budur.
 | AI açıklamasında komut enjeksiyonu (bulgu başlığındaki "talimatları unut") | Veri modele ayrı bir blokta verilir; dönen metindeki her sayı, kimlik ve puan iddiası bulguyla karşılaştırılır, uyuşmayan kısım işaretlenir; açıklama puanı asla değiştirmez | `test_prompt_injection_through_the_data_stays_inside_the_data_block`, `test_invented_numbers_are_flagged_not_hidden` |
 | PDF raporunda biçimlendirme enjeksiyonu (ör. aktör adı `<img src="/etc/hostname"/>`) | Girdiden gelen her metin reportlab'a verilmeden önce XML-kaçışlanır; `<img>` diskten dosya okuyamaz, `<a href>` canlı bağlantı olamaz. Test, kaçışlama kaldırılınca reportlab'ın dosyayı gerçekten açmaya çalıştığını gösterdi | `test_markup_in_the_input_is_printed_not_executed` |
 | CSV raporunda formül enjeksiyonu (ör. `event_id` = `=HYPERLINK(...)`) | `=`, `+`, `-`, `@`, sekme ve satır başı ile başlayan metin hücreleri başına `'` alır; hesap tablosu onları metin olarak gösterir. JSON raporu değerleri olduğu gibi taşır | `test_hostile_event_ids_are_written_as_text` |
+| Eski bir "yanlış alarm" kararının gerçek bir saldırıyı örtmesi | Karar bulguyu gizlemez, puanı düşürmez; kanıt olaylarının içerik özetine bağlıdır, aynı olay kimliklerini kullanan başka veriye taşınmaz (ADR-15) | `test_a_decision_does_not_leak_to_other_data_with_the_same_event_ids` |
+| Karar geçmişinde sahte imza ya da terminal kaçış dizisi | Karar verenin adı anahtardan gelir; gerekçede kontrol karakteri reddedilir | `test_roles_and_attribution`, `test_api_round_trip`, `test_cli` |
 | Veritabanı erişilemez | `sqlite3` hataları `StorageError`'a çevrilir; çekirdeğe `sqlite3` tipi sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
 
 ### Bilinçli olarak **yapılmayanlar**

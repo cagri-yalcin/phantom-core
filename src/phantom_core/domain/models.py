@@ -213,6 +213,47 @@ class Finding:
         )
 
 
+class Verdict(str, Enum):
+    """What an analyst concluded about a finding."""
+
+    OPEN = "open"
+    CONFIRMED = "confirmed"
+    FALSE_POSITIVE = "false_positive"
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    """One analyst decision about one finding (ADR-15).
+
+    ``evidence_digest`` covers the content of the evidence events. The finding
+    id alone covers only their ids, and two unrelated files may both number
+    their events E-1, E-2, ...: a "false positive" must not carry over to them.
+    """
+
+    finding_id: str
+    evidence_digest: str
+    rule_id: str
+    run_id: str
+    verdict: Verdict
+    note: str
+    decided_by: str
+    decided_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class RuleTriage:
+    """How analysts judged the findings of one rule."""
+
+    rule_id: str
+    confirmed: int
+    false_positive: int
+
+    @property
+    def precision(self) -> float | None:
+        decided = self.confirmed + self.false_positive
+        return self.confirmed / decided if decided else None
+
+
 @dataclass(frozen=True, slots=True)
 class PluginRun:
     """Per-plugin outcome, so a crashed rule is visible instead of silent."""

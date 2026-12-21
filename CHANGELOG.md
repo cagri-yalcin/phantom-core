@@ -6,6 +6,20 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-22
+
+### Added
+- **Analist kararı (ADR-15, EK-17):** bulguya "gerçek tehdit" / "yanlış alarm" ve
+  gerekçe; `…/findings/{id}/decisions`, `/api/v1/triage/summary`, `phantom-core
+  triage set|list|history|summary`, panelde karar bölümü. Puanı, parmak izini ve
+  raporları değiştirmez; yeniden çalıştırmada korunur; aynı olay kimliklerini
+  kullanan başka veriye taşınmaz (AIL-030)
+
+### Security
+- Yazma isteği yapan her uç artık varsayılan olarak `analyst` rolü ister. Önceki
+  kural yalnızca `POST /api/v1/analyses` yolunu tanıyordu; eklenen her yeni yazma
+  ucu viewer'a açık kalırdı
+
 ## [0.10.0] — 2026-12-21
 
 ### Added

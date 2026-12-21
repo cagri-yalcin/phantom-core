@@ -14,13 +14,16 @@ from typing import Protocol, runtime_checkable
 
 from phantom_core.domain.models import (
     AnalysisResult,
+    Decision,
     Event,
     Finding,
     Incident,
     IngestResult,
     PluginRun,
+    RuleTriage,
     RunMeta,
     RunStatus,
+    Verdict,
 )
 
 RawRecord = Mapping[str, str]
@@ -152,6 +155,27 @@ class AnalysisRepository(Protocol):
     def get_ingest_summary(self, run_id: str) -> IngestResult | None: ...
 
     def get_plugin_runs(self, run_id: str) -> tuple[PluginRun, ...]: ...
+
+    def add_decision(
+        self,
+        run_id: str,
+        finding_id: str,
+        verdict: Verdict,
+        *,
+        note: str,
+        decided_by: str,
+        decided_at: datetime,
+    ) -> Decision:
+        """Append a decision. Earlier ones are kept, never edited (ADR-15)."""
+        ...
+
+    def current_decisions(self, run_id: str) -> Mapping[str, Decision]:
+        """Latest decision per finding of a run, where the evidence still matches."""
+        ...
+
+    def decision_history(self, run_id: str, finding_id: str) -> tuple[Decision, ...]: ...
+
+    def triage_summary(self) -> tuple[RuleTriage, ...]: ...
 
     def baseline_for(self, scope: str, key: str, rule_id: str) -> tuple[int, float, float]:
         """Return ``(n, mean, variance)`` seen so far. ``(0, 0.0, 0.0)`` when unseen."""

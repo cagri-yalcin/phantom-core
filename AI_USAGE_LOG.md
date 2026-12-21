@@ -74,12 +74,13 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-027 | Parmak izinin `config_hash`'i tüm konfigürasyonu kapsıyordu (API, log, açıklama ayarları dahil) | **Düzeltme** | ADR-14 tasarlanırken "açıklama parmak izini değiştirmez" iddiası koda karşı okundu |
 | AIL-028 | Kuyruktaki iş görünmüyordu (404), veri okunmadan başarısız olan iş sonsuza dek 404 kalıyordu | **Düzeltme** | Panel headless Chromium'da kullanılırken konsolda tek bir 404 görüldü |
 | AIL-029 | Açıklama doğrulaması "puan 3" gibi bir iddiayı geçiriyordu | **Düzeltme** | Komut enjeksiyonu testi yazılıp çalıştırıldı; uydurma puan doğrulamadan geçti |
+| AIL-030 | Analist kararının yalnızca `finding_id`'ye bağlanması | **Düzeltme** | Kimliğin neyi kapsadığı okundu (yalnızca olay kimlikleri); çakışma testle üretildi |
 | AIL-026 | PDF raporunda girdi metninin kaçışlanması | Kabul, bozma denemesiyle | Kaçışlama kaldırıldı: reportlab saldırgan `<img>` etiketindeki yerel dosyayı gerçekten açmaya çalıştı |
 | AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**29 kayıt: 5 kabul, 24 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**30 kayıt: 5 kabul, 25 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-24 düzeltmenin 15'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+25 düzeltmenin 15'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
 gözüyle bulundu.
 
@@ -1030,3 +1031,24 @@ sınananlar onlar; bir modelin cümle kalitesi sınanmadı.
 
 **Commit.** bu kaydı içeren commit
 
+---
+## AIL-030 · 2026-12-22 · Faz 06 · Analist kararı neye bağlanmalı
+
+**Görev.** Ölçekte kalan yanlış alarmlar için analistin karar yazabilmesi (ADR-15).
+
+**AI çıktısı.** İlk tasarım kararı `finding_id`'ye bağlıyordu: kimlik içerikten
+türüyor, yeniden çalıştırmada aynı kalıyor, uygun görünüyordu.
+
+**Doğrulama.** `Finding.make_id` okundu: kapsadığı "içerik" yalnızca kural ve olay
+**kimlikleri**. Olaylarını `E-1, E-2, …` diye numaralayan iki ilgisiz dosya aynı
+bulgu kimliğini üretir; birindeki "yanlış alarm" ötekindeki saldırıya yapışırdı.
+Test, aktör adı değiştirilmiş ikinci bir dosyayla bu çakışmayı gerçekten kuruyor.
+
+**Karar.** Karar ayrıca kanıt olaylarının bütün alanlarının özetine bağlı.
+Özet karşılaştırması kaldırılınca test kırılıyor.
+
+**Aynı işte bulunan ikinci sorun.** `required_role` yalnızca analiz başlatma
+yolunu tanıyordu; yeni `POST …/decisions` ucu viewer'a açık olacaktı. Kural artık
+yönteme bakıyor: okuma dışındaki her istek en az `analyst` ister.
+
+**Commit.** bu kaydı içeren commit

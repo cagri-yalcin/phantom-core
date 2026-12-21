@@ -32,7 +32,7 @@ from phantom_core.api.auth import (
 )
 from phantom_core.api.jobs import AsyncioJobQueue
 from phantom_core.api.overrides import OverridePolicy
-from phantom_core.api.schemas import AnalysisAccepted, AnalysisRequest
+from phantom_core.api.schemas import AnalysisAccepted, AnalysisRequest, DecisionRequest
 from phantom_core.api.sources import SourcePolicy
 from phantom_core.config import apply_overrides
 from phantom_core.core.engine import AnalysisEngine
@@ -41,7 +41,8 @@ from phantom_core.domain.errors import (
     RoleForbiddenError,
     RunNotFoundError,
 )
-from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus
+from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus, Verdict
+from phantom_core.domain.triage import decision_dict
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import get_logger
 from phantom_core.persist.sqlite import SCHEMA_VERSION, SqliteAnalysisRepository
@@ -238,7 +239,7 @@ def create_app(
                 "send a valid API key as 'Authorization: Bearer <key>' or 'X-API-Key'",
                 **{"WWW-Authenticate": 'Bearer realm="phantom-core"'},
             )
-        needed = required_role(request.method, path)
+        needed = required_role(request.method)
         if not principal.role.allows(needed):
             _logger.warning(
                 "request refused: role too low",
@@ -403,12 +404,19 @@ def create_app(
             and f.risk.score >= min_score
             and (level is None or f.risk.level.value == level)
         ]
+        decisions = repository.current_decisions(run_id)
         return {
             "run_id": run_id,
             "count": len(selected),
             "findings": [
                 {
                     "finding_id": f.finding_id,
+                    # Beside the score, never inside it (ADR-15).
+                    "decision": (
+                        decision_dict(decisions[f.finding_id])
+                        if f.finding_id in decisions
+                        else None
+                    ),
                     "rule_id": f.rule_id,
                     "plugin": f.plugin,
                     "title": f.title,
@@ -449,6 +457,45 @@ def create_app(
         # A local model can take seconds; keep the event loop free meanwhile.
         explanation = await run_in_threadpool(explain, finding, settings)
         return {"run_id": resolved, "finding_id": finding_id, **explanation.as_dict()}
+
+    @app.post("/api/v1/analyses/{run_id}/findings/{finding_id}/decisions", status_code=201)
+    async def add_decision(
+        run_id: str, finding_id: str, request: DecisionRequest, http: Request
+    ) -> dict[str, Any]:
+        """Record an analyst decision (ADR-15). Never changes the score."""
+        _require_run(repository, run_id)
+        principal = getattr(http.state, "principal", None)
+        decision = repository.add_decision(
+            repository.resolve_run_id(run_id),
+            finding_id,
+            Verdict(request.verdict),
+            note=request.note,
+            # From the key, never from the request: the history must not lie.
+            decided_by=f"{principal.name} ({principal.key_id})" if principal else "local",
+            decided_at=datetime.now(timezone.utc),
+        )
+        return {"finding_id": finding_id, **decision_dict(decision)}
+
+    @app.get("/api/v1/analyses/{run_id}/findings/{finding_id}/decisions")
+    async def decision_history(run_id: str, finding_id: str) -> dict[str, Any]:
+        _require_run(repository, run_id)
+        history = repository.decision_history(repository.resolve_run_id(run_id), finding_id)
+        return {"finding_id": finding_id, "decisions": [decision_dict(d) for d in history]}
+
+    @app.get("/api/v1/triage/summary")
+    async def triage_summary() -> dict[str, Any]:
+        """Analyst-observed precision per rule, over decided findings only."""
+        return {
+            "rules": [
+                {
+                    "rule_id": r.rule_id,
+                    "confirmed": r.confirmed,
+                    "false_positive": r.false_positive,
+                    "precision": r.precision,
+                }
+                for r in repository.triage_summary()
+            ]
+        }
 
     @app.get("/api/v1/analyses/{run_id}/incidents")
     async def get_incidents(run_id: str) -> dict[str, Any]:

@@ -244,7 +244,7 @@ def build() -> Path:
             [
                 ["Ölçüt", "Sonuç", "Kanıt"],
                 ["Kabul senaryoları AC-1 … AC-6", "6/6 geçiyor", "tests/e2e, CI'da CLI üzerinden ayrıca"],
-                ["Testler", "426 geçiyor, satır kapsamı %92", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
+                ["Testler", "433 geçiyor, satır kapsamı %92", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
                 ["100.000 olay (NFR-3, sınır 60 sn)", "ort. 5,4 sn, en kötü 5,8 sn", "scripts/benchmark.py, 5 tohum"],
                 ["Ölçekte tespit", "4/4 saldırı her tohumda; 0-4 yanlış alarm", "TEST_REPORT §9"],
                 ["Statik denetim", "mypy --strict ve ruff temiz", "CI 'types and lint' işi"],
@@ -407,7 +407,7 @@ def build() -> Path:
         ),
         Spacer(1, 3),
         para(
-            "Günlükte 29 kayıt var: 5 kabul, 24 ret veya düzeltme. Düzeltmelerin 15'i yalnızca "
+            "Günlükte 30 kayıt var: 5 kabul, 25 ret veya düzeltme. Düzeltmelerin 15'i yalnızca "
             "bir şey çalıştırılarak bulundu, biri (AIL-018) yalnızca insan gözüyle. Bu ikincisi "
             "yöntemin sınırını gösteriyor: otomatik kapılar yalnızca sorulan soruları yakalar. "
             "Gerçek kayıt, kişisel bilgi veya gizli anahtar hiçbir AI servisine verilmedi; "
@@ -426,7 +426,7 @@ def build() -> Path:
                 ["AI destekli açıklama", "Var (ADR-14), varsayılan kapalı: yalnızca yerel model, çıktıdaki sayılar ve kimlikler bulguyla doğrulanıyor, puanı değiştirmiyor. Gerçek bir modelle değil, sahte bir yerel sunucuyla test edildi."],
                 ["PDF raporlama", "Var (EK-15): çalıştırma başına deterministik PDF. Girdiden gelen metin kaçışlanıyor, çünkü reportlab'ın &lt;img&gt; etiketi diskten dosya okur."],
                 ["F1 = 1.000", "Kendi 11 senaryoluk kütüphanemizin tavanı, gerçekliğin değil; senaryoyu da kuralı da aynı taraf yazdı."],
-                ["Ölçekte yanlış alarm", "Çoğu sözleşme kuralı P-1'den; kural değiştirilmedi. Tohum 2'de bir yanlış P-3 iki saldırının üstünde; ölçen üretece göre ince ayar yapılmadı (AIL-017)."],
+                ["Ölçekte yanlış alarm", "Çoğu sözleşme kuralı P-1'den; kural değiştirilmedi. Tohum 2'de bir yanlış P-3 iki saldırının üstünde; ölçen üretece göre ince ayar yapılmadı (AIL-017). Analist bulguyu yanlış alarm olarak işaretleyebilir; karar puanı değiştirmez (ADR-15)."],
                 ["auth.log adaptörü", "Yalnızca sshd ve sudo. Kaynak IP okunur ama sözleşmede alanı yok. Gerçek AIT dosyalarıyla değil, o biçimdeki sentetik satırlarla test edildi."],
                 ["Ölçek", "Tek süreç, SQLite. PostgreSQL repository portu arkasında açık (ADR-4)."],
             ],

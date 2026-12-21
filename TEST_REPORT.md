@@ -1,6 +1,6 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.10.0
+**Sürüm:** 0.11.0
 **Tarih:** 2026-12-21
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
@@ -42,22 +42,22 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-426 passed in 17.32s
+433 passed in 24.67s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
 | `unit` | 253 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)** |
-| `integration` | 157 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu** |
+| `integration` | 164 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu**, **analist kararları (7)** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
 | `quality` | 9 | Tespit kalitesi: senaryo kütüphanesi (4) ve **ölçekte kalite** (5) |
-| **Toplam** | **426** | |
+| **Toplam** | **433** | |
 
 ### Statik denetim
 
 ```
 $ mypy
-Success: no issues found in 36 source files
+Success: no issues found in 42 source files
 
 $ ruff check src tests scripts
 All checks passed!

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from phantom_core.domain.triage import MAX_NOTE_CHARS, clean_note
 
 
 class SourceSpec(BaseModel):
@@ -29,6 +31,16 @@ class AnalysisRequest(BaseModel):
 class AnalysisAccepted(BaseModel):
     run_id: str
     status: str
+
+
+class DecisionRequest(BaseModel):
+    verdict: Literal["open", "confirmed", "false_positive"]
+    note: str = Field(default="", max_length=MAX_NOTE_CHARS, description="Why; plain text")
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, value: str) -> str:
+        return clean_note(value)
 
 
 class ErrorResponse(BaseModel):

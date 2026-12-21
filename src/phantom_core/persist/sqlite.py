@@ -17,13 +17,14 @@ import json
 import sqlite3
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
-from phantom_core.domain.errors import StorageError
+from phantom_core.domain.errors import RunNotFoundError, StorageError
 from phantom_core.domain.models import (
     AnalysisResult,
     Contribution,
+    Decision,
     DuplicateRecord,
     Event,
     Finding,
@@ -35,9 +36,11 @@ from phantom_core.domain.models import (
     RejectedRecord,
     RiskLevel,
     RiskScore,
+    RuleTriage,
     RunMeta,
     RunStatus,
     Stage,
+    Verdict,
 )
 
 SCHEMA_VERSION = 1
@@ -170,6 +173,22 @@ CREATE TABLE IF NOT EXISTS run_aliases (
     alias_id TEXT PRIMARY KEY,
     run_id   TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE
 );
+
+-- Analyst decisions (ADR-15). Append-only: a change of mind is a new row, so
+-- the history shows who decided what and when. Deliberately no foreign key to
+-- runs: findings are deleted and rewritten on every re-run, decisions are not.
+CREATE TABLE IF NOT EXISTS decisions (
+    seq             INTEGER PRIMARY KEY AUTOINCREMENT,
+    finding_id      TEXT NOT NULL,
+    evidence_digest TEXT NOT NULL,
+    rule_id         TEXT NOT NULL,
+    run_id          TEXT NOT NULL,
+    verdict         TEXT NOT NULL CHECK (verdict IN ('open', 'confirmed', 'false_positive')),
+    note            TEXT NOT NULL,
+    decided_by      TEXT NOT NULL,
+    decided_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_decisions_finding ON decisions(finding_id, evidence_digest, seq);
 
 CREATE TABLE IF NOT EXISTS baselines (
     scope   TEXT NOT NULL,
@@ -661,6 +680,94 @@ class SqliteAnalysisRepository:
             for r in rows
         )
 
+    # ------------------------------------------------------------ decisions
+
+    def add_decision(
+        self,
+        run_id: str,
+        finding_id: str,
+        verdict: Verdict,
+        *,
+        note: str,
+        decided_by: str,
+        decided_at: datetime,
+    ) -> Decision:
+        with self._transaction() as connection:
+            row = connection.execute(
+                "SELECT rule_id FROM findings WHERE run_id = ? AND finding_id = ?",
+                (run_id, finding_id),
+            ).fetchone()
+            if row is None:
+                raise RunNotFoundError(f"no finding {finding_id} in run {run_id}")
+            decision = Decision(
+                finding_id=finding_id,
+                evidence_digest=_evidence_digests(connection, run_id, finding_id)[finding_id],
+                rule_id=row["rule_id"],
+                run_id=run_id,
+                verdict=verdict,
+                note=note,
+                decided_by=decided_by,
+                decided_at=decided_at.astimezone(timezone.utc),
+            )
+            connection.execute(
+                "INSERT INTO decisions (finding_id, evidence_digest, rule_id, run_id, verdict, "
+                "note, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+                (
+                    decision.finding_id, decision.evidence_digest, decision.rule_id,
+                    decision.run_id, decision.verdict.value, decision.note,
+                    decision.decided_by, decision.decided_at.isoformat(),
+                ),
+            )
+        return decision
+
+    def current_decisions(self, run_id: str) -> dict[str, Decision]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT d.* FROM decisions d JOIN findings f "
+                "ON f.finding_id = d.finding_id AND f.run_id = ? ORDER BY d.seq",
+                (run_id,),
+            ).fetchall()
+            if not rows:
+                return {}
+            digests = _evidence_digests(connection, run_id)
+        # Rows are oldest first, so the last matching one wins.
+        return {
+            r["finding_id"]: _decision_from_row(r)
+            for r in rows
+            if digests.get(r["finding_id"]) == r["evidence_digest"]
+        }
+
+    def decision_history(self, run_id: str, finding_id: str) -> tuple[Decision, ...]:
+        with self._connect() as connection:
+            digest = _evidence_digests(connection, run_id, finding_id).get(finding_id)
+            if digest is None:
+                raise RunNotFoundError(f"no finding {finding_id} in run {run_id}")
+            rows = connection.execute(
+                "SELECT * FROM decisions WHERE finding_id = ? AND evidence_digest = ? "
+                "ORDER BY seq",
+                (finding_id, digest),
+            ).fetchall()
+        return tuple(_decision_from_row(r) for r in rows)
+
+    def triage_summary(self) -> tuple[RuleTriage, ...]:
+        """Per rule, count each finding once, by its latest decision."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT rule_id,
+                       SUM(verdict = 'confirmed')      AS confirmed,
+                       SUM(verdict = 'false_positive') AS false_positive
+                FROM decisions
+                WHERE seq IN (
+                    SELECT MAX(seq) FROM decisions GROUP BY finding_id, evidence_digest
+                ) AND verdict != 'open'
+                GROUP BY rule_id ORDER BY rule_id
+                """
+            ).fetchall()
+        return tuple(
+            RuleTriage(r["rule_id"], int(r["confirmed"]), int(r["false_positive"])) for r in rows
+        )
+
     # ------------------------------------------------------------ baselines
 
     def baseline_for(self, scope: str, key: str, rule_id: str) -> tuple[int, float, float]:
@@ -727,6 +834,41 @@ class SqliteAnalysisRepository:
                 "WHERE scope = ? AND key = ? AND rule_id = ?",
                 (count, mean, m2, scope, key, rule_id),
             )
+
+
+def _evidence_digests(
+    connection: sqlite3.Connection, run_id: str, finding_id: str | None = None
+) -> dict[str, str]:
+    """Digest of the content of each finding's evidence events (all fields)."""
+    query = (
+        "SELECT fe.finding_id AS finding_id, e.event_id, e.timestamp, e.source, e.asset_id, "
+        "e.event_type, e.severity, e.actor "
+        "FROM finding_evidence fe JOIN events e "
+        "ON e.run_id = fe.run_id AND e.event_id = fe.event_id WHERE fe.run_id = ?"
+    )
+    params: tuple[str, ...] = (run_id,)
+    if finding_id is not None:
+        query += " AND fe.finding_id = ?"
+        params = (run_id, finding_id)
+    hashes: dict[str, hashlib._Hash] = {}
+    for row in connection.execute(query + " ORDER BY fe.finding_id, fe.event_id", params):
+        digest = hashes.setdefault(row["finding_id"], hashlib.sha256())
+        # JSON quotes each field, so ("a", "bc") and ("ab", "c") cannot collide.
+        digest.update(json.dumps(list(row)[1:]).encode("utf-8"))
+    return {key: value.hexdigest()[:32] for key, value in hashes.items()}
+
+
+def _decision_from_row(row: sqlite3.Row) -> Decision:
+    return Decision(
+        finding_id=row["finding_id"],
+        evidence_digest=row["evidence_digest"],
+        rule_id=row["rule_id"],
+        run_id=row["run_id"],
+        verdict=Verdict(row["verdict"]),
+        note=row["note"],
+        decided_by=row["decided_by"],
+        decided_at=datetime.fromisoformat(row["decided_at"]),
+    )
 
 
 def _as_count(value: object) -> int:

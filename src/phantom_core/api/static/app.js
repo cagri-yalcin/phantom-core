@@ -31,6 +31,12 @@ const LEVEL_LABELS = {
   critical: "kritik",
 };
 
+const VERDICT_LABELS = {
+  open: "açık",
+  confirmed: "gerçek tehdit",
+  false_positive: "yanlış alarm",
+};
+
 const STAGE_LABELS = {
   recon_access: "deneme",
   access: "erişim",
@@ -38,7 +44,7 @@ const STAGE_LABELS = {
   other: "diğer",
 };
 
-const state = { runs: [], current: null, findings: [], selected: null, key: "" };
+const state = { runs: [], current: null, findings: [], selected: null, key: "", readOnly: false };
 
 // ------------------------------------------------------------------ helpers
 
@@ -325,7 +331,12 @@ function renderFindings() {
       el("td", { cls: "score-cell" }, [el("span", { cls: "score-number", text: finding.score.toFixed(2) }), bar]),
       el("td", {}, [el("span", { cls: "level " + finding.level, text: LEVEL_LABELS[finding.level] || finding.level })]),
       el("td", { cls: "mono", text: finding.rule_id }),
-      el("td", { text: finding.title }),
+      el("td", {}, [
+        el("span", { text: finding.title }),
+        verdictOf(finding) === "open"
+          ? null
+          : el("span", { cls: "verdict " + verdictOf(finding), text: VERDICT_LABELS[verdictOf(finding)] }),
+      ]),
     ]);
     row.tabIndex = 0;
     row.addEventListener("click", () => selectFinding(finding.finding_id));
@@ -340,6 +351,47 @@ function selectFinding(findingId) {
   state.selected = findingId;
   renderFindings();
   renderDetail(state.findings.find((f) => f.finding_id === findingId) || null);
+}
+
+function verdictOf(finding) {
+  return finding.decision ? finding.decision.verdict : "open";
+}
+
+function triageButtons() {
+  return document.querySelectorAll(".triage-buttons button");
+}
+
+function renderDecision(finding) {
+  const decision = finding.decision;
+  $("triage-current").textContent = decision
+    ? `${VERDICT_LABELS[decision.verdict]} · ${decision.decided_by} · ${formatTime(decision.decided_at)}` +
+      (decision.note ? ` · ${decision.note}` : "")
+    : "Henüz karar verilmedi. Karar puanı değiştirmez.";
+  for (const button of triageButtons()) {
+    button.disabled = state.readOnly || button.dataset.verdict === verdictOf(finding);
+  }
+  $("triage-note").disabled = state.readOnly;
+}
+
+async function decide(verdict) {
+  const finding = state.findings.find((f) => f.finding_id === state.selected);
+  if (!finding || !state.current) return;
+  for (const button of triageButtons()) button.disabled = true;
+  try {
+    const path = "/analyses/" + encodeURIComponent(state.current) + "/findings/" +
+      encodeURIComponent(finding.finding_id) + "/decisions";
+    finding.decision = await api(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ verdict, note: $("triage-note").value }),
+    });
+    if (state.selected === finding.finding_id) $("triage-note").value = "";
+    renderFindings();
+  } catch (error) {
+    if (!(error instanceof AuthError)) setStatus(error.message, "error");
+  } finally {
+    if (state.selected === finding.finding_id) renderDecision(finding);
+  }
 }
 
 async function explainSelected() {
@@ -375,6 +427,8 @@ function renderDetail(finding) {
   $("explain-box").hidden = true;
   if (!finding) return;
 
+  $("triage-note").value = "";
+  renderDecision(finding);
   $("detail-title").textContent = finding.title;
   const techniques = finding.attack || [];
   $("detail-attack").textContent = techniques.length
@@ -529,6 +583,7 @@ async function loadIdentity() {
   $("key-form").hidden = true;
   $("whoami").textContent = me.auth === "api_key" ? `${me.name} · ${me.role}` : "";
   // The server enforces roles; this only avoids offering a button that would fail.
+  state.readOnly = me.role === "viewer";
   $("run-button").disabled = me.role === "viewer";
   $("run-button").title = me.role === "viewer" ? "viewer rolü analiz başlatamaz" : "";
 }
@@ -571,6 +626,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     try { await loadEverything(); } catch (error) { if (!(error instanceof AuthError)) setStatus(error.message, "error"); }
   });
   $("explain-button").addEventListener("click", explainSelected);
+  for (const button of triageButtons()) {
+    button.addEventListener("click", () => decide(button.dataset.verdict));
+  }
   for (const id of ["download-json", "download-csv", "download-pdf"]) {
     $(id).addEventListener("click", download);
   }

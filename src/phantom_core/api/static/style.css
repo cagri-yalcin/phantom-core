@@ -169,6 +169,14 @@ table.findings { width: 100%; border-collapse: collapse; }
 .contrib-fill.negative { background: var(--negative); border-radius: 4px 0 0 4px; }
 .contrib-reason { margin: 0; font-size: 12px; color: var(--muted); }
 
+.triage { margin: 16px 0; }
+.triage input { width: 100%; box-sizing: border-box; background: var(--panel-2); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; }
+.triage-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.triage-buttons button { width: auto; }
+.verdict { margin-left: 8px; font-size: 11px; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+.verdict.confirmed { background: rgba(224,116,92,.16); color: var(--high); }
+.verdict.false_positive { background: rgba(107,114,128,.25); color: #b5bac4; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 12px; }
 .chip.stage.recon_access { color: var(--medium); }

@@ -934,7 +934,7 @@ saklanan, iptal edilebilir API anahtarları.
 | Rol | İzin |
 |---|---|
 | viewer | Okuma uçları |
-| analyst | + `POST /api/v1/analyses` |
+| analyst | + `POST /api/v1/analyses`, `POST …/decisions`; yeni yazma uçları da varsayılan olarak bu rolü ister |
 | admin | + `config_overrides` |
 
 ```mermaid
@@ -1012,6 +1012,40 @@ bulguda olmayan bir sayı ya da kimlik içermediğini garanti eder.
 
 ---
 
+## 13.5 Analist kararı (v0.11.0)
+
+### ADR-15 — Karar puanın yanında durur, kanıtın içeriğine bağlanır
+
+**Bağlam.** Ölçekli testte 8 bulgunun 2'si yanlış alarmdı. Bunu gören analistin
+yazacağı bir yer yoktu; her yeniden çalıştırmada aynı bulguya yeniden bakılıyordu.
+
+**Seçenekler.** (a) Yanlış alarm denen bulgunun puanını düşürmek ya da onu
+gizlemek; (b) kararı çalıştırmaya bağlamak; (c) kararı yalnızca `finding_id`'ye
+bağlamak; (d) `finding_id` + kanıt olaylarının içerik özeti, puandan ayrı tablo.
+
+**Karar.** (d).
+
+**Gerekçe.**
+- (a) puanı girdinin saf fonksiyonu olmaktan çıkarır ve bir kişinin yanılgısını
+  herkes için görünmez yapar. Karar puanın yanında gösterilir, içine girmez.
+- (b) ayar değişikliğinde ve veri büyüdüğünde kararı kaybeder.
+- (c) tehlikeli: `finding_id` kural ve **olay kimliklerinden** türer. Olaylarını
+  `E-1, E-2, …` diye numaralayan iki ilgisiz dosyada aynı kimlik çıkabilir ve bir
+  "yanlış alarm" gerçek bir saldırıya yapışır. Test bu çakışmayı gerçekten üretir.
+- Özet, kanıt olaylarının bütün alanlarını kapsar. Kanıtı aynı kalan bulgu
+  kararını korur; kanıta tek olay eklenirse karar düşer ve yeniden bakılması gerekir.
+
+**Kayıt.** `decisions` tablosu yalnızca eklenir; fikir değiştirmek yeni satırdır.
+`runs`'a yabancı anahtarı bilerek yok: bulgular her çalıştırmada silinip yazılır,
+kararlar silinmez. Karar verenin adı anahtardan alınır.
+
+**Bilinen sınır.** `triage summary` analistin gördüğü isabettir, gerçek etiket
+değil: yalnızca bakılan bulguları sayar ve kaçırılan saldırıları göremez.
+Raporlar (JSON, CSV, PDF) kararı taşımaz; aynı çalıştırmanın aynı baytları
+üretmesi korunur.
+
+---
+
 ## 14. Karar özeti
 
 | ADR | Karar | Reddedilen | Ana gerekçe |
@@ -1030,3 +1064,4 @@ bulguda olmayan bir sayı ya da kimlik içermediğini garanti eder.
 | ADR-12 | Yılsız/dilimsiz syslog damgası tahmin edilmez; `year` ve `tz` zorunlu | İçinde bulunulan yılı ve yerel dilimi varsaymak | Tahmin her pencereyi saatlerce kaydırır ve sonucu çalıştırılan makineye bağlar |
 | ADR-13 | API anahtarı + üç rol; ayar değişikliği yalnızca admin; anahtar yönetimi yalnızca CLI; varsayılan kapalı ama kapalıyken ağa açılma reddedilir | Kullanıcı/parola hesapları; JWT; her zaman açık kimlik doğrulama | Hesap yönetimi kapsam dışı; JWT iptal edilemez; her zaman açık olsa yerel tek kişilik kullanım ve rehberin kabul akışı zorlaşırdı |
 | ADR-14 | AI açıklaması yalnızca yerel modelden, doğrulanmış ve puandan bağımsız; model yoksa kural tabanlı metin | Bulut LLM API'si; açıklamayı puana katmak; doğrulamasız gösterim | Veri dışarı çıkmamalı (rehber kuralı); puan deterministik kalmalı; model uydurabilir
+| ADR-15 | Analist kararı ayrı ve yalnızca eklenen bir tabloda; bulgu kimliği + kanıt içeriği özetine bağlı | Puanı düşürmek/gizlemek; çalıştırmaya ya da yalnızca bulgu kimliğine bağlamak | Puan saf fonksiyon kalmalı; aynı olay kimlikli başka veriye karar sızmamalı |

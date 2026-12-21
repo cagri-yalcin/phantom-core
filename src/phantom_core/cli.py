@@ -6,6 +6,7 @@ Subcommands:
 ``runs``      list stored runs
 ``diff``      compare two runs and attribute the difference
 ``plugins``   list discovered plugins
+``triage``    record and review analyst decisions
 ``serve``     start the REST API
 """
 
@@ -21,7 +22,14 @@ from pathlib import Path
 from phantom_core import CODE_VERSION
 from phantom_core.config import apply_overrides, load_config
 from phantom_core.core.engine import AnalysisEngine
-from phantom_core.domain.errors import ConfigurationError, PhantomCoreError
+from phantom_core.domain.errors import (
+    ConfigurationError,
+    PhantomCoreError,
+    RunNotFoundError,
+    ValidationError,
+)
+from phantom_core.domain.models import Verdict
+from phantom_core.domain.triage import clean_note
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import configure_logging
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
@@ -100,6 +108,20 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     explain_cmd.add_argument("run_id")
     explain_cmd.add_argument("finding_id", nargs="?", help="default: the highest-scoring finding")
+
+    triage = sub.add_parser("triage", help="record and review analyst decisions (ADR-15)")
+    triage_sub = triage.add_subparsers(dest="triage_command", required=True)
+    decide = triage_sub.add_parser("set", help="record a decision about one finding")
+    decide.add_argument("run_id")
+    decide.add_argument("finding_id")
+    decide.add_argument("verdict", choices=[v.value for v in Verdict])
+    decide.add_argument("--note", default="", help="why; kept in the history")
+    listing = triage_sub.add_parser("list", help="findings of a run with their decisions")
+    listing.add_argument("run_id")
+    history = triage_sub.add_parser("history", help="every decision about one finding")
+    history.add_argument("run_id")
+    history.add_argument("finding_id")
+    triage_sub.add_parser("summary", help="analyst-observed precision per rule")
 
     serve = sub.add_parser("serve", help="start the REST API")
     serve.add_argument("--host", default=None)
@@ -273,7 +295,6 @@ def check_exposure(host: str, auth_enabled: bool, allow_unauthenticated: bool) -
 
 
 def _cmd_explain(args: argparse.Namespace, settings: dict[str, object]) -> int:
-    from phantom_core.domain.errors import RunNotFoundError
     from phantom_core.explain import explain
 
     repository = SqliteAnalysisRepository(args.db)
@@ -299,6 +320,47 @@ def _cmd_explain(args: argparse.Namespace, settings: dict[str, object]) -> int:
         print(f"bulguda olmayan: {', '.join(result.unverified)}")
     for note in result.notes:
         print(f"not: {note}")
+    return EXIT_OK
+
+
+def _cmd_triage(args: argparse.Namespace) -> int:
+    repository = SqliteAnalysisRepository(args.db)
+    repository.initialise()
+    if args.triage_command == "summary":
+        rules = repository.triage_summary()
+        if not rules:
+            print("no decisions recorded")
+            return EXIT_OK
+        print(f"{'rule':6} {'confirmed':>9} {'false_pos':>9} {'precision':>9}")
+        for r in rules:
+            print(f"{r.rule_id:6} {r.confirmed:9} {r.false_positive:9} {r.precision or 0.0:9.2f}")
+        print("decided findings only; findings nobody reviewed are not counted")
+        return EXIT_OK
+
+    if repository.get_run(args.run_id) is None:
+        raise RunNotFoundError(f"no run with id '{args.run_id}'")
+    run_id = repository.resolve_run_id(args.run_id)
+    if args.triage_command == "set":
+        try:
+            note = clean_note(args.note)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from None
+        repository.add_decision(
+            run_id, args.finding_id, Verdict(args.verdict),
+            note=note, decided_by="cli", decided_at=datetime.now(timezone.utc),
+        )
+        print(f"{args.finding_id}: {args.verdict}")
+        return EXIT_OK
+    if args.triage_command == "history":
+        for d in repository.decision_history(run_id, args.finding_id):
+            when = d.decided_at.isoformat(timespec="seconds")
+            print(f"{when}  {d.verdict.value:14} {d.decided_by}  {d.note}")
+        return EXIT_OK
+    decisions = repository.current_decisions(run_id)
+    for f in repository.get_findings(run_id):
+        verdict = decisions[f.finding_id].verdict if f.finding_id in decisions else Verdict.OPEN
+        score = f.risk.score if f.risk else 0.0
+        print(f"{f.finding_id}  {score:6.2f}  {f.rule_id:4} {verdict.value:14} {f.title}")
     return EXIT_OK
 
 
@@ -367,6 +429,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_serve(args, settings)
         if args.command == "keys":
             return _cmd_keys(args)
+        if args.command == "triage":
+            return _cmd_triage(args)
         if args.command == "explain":
             return _cmd_explain(args, settings)
     except PhantomCoreError as exc:
