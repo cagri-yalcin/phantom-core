@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 332 geçiyor · satır kapsamı %91 |
+| **Test** | 376 geçiyor · satır kapsamı %91 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 11 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -224,7 +224,8 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 
 | Yöntem | Uç | Açıklama |
 |---|---|---|
-| `GET` | `/api/v1/health` | Sağlık, şema ve kod sürümü |
+| `GET` | `/api/v1/health` | Sağlık, şema ve kod sürümü, anahtar gerekip gerekmediği |
+| `GET` | `/api/v1/whoami` | Gönderilen anahtarın adı ve rolü |
 | `POST` | `/api/v1/analyses` | Analiz başlatır → `202` + `run_id` |
 | `GET` | `/api/v1/analyses/{run_id}` | Durum, sayımlar, parmak izi |
 | `GET` | `/api/v1/analyses/{run_id}/findings` | Bulgular (`min_score`, `level` filtreleri) |
@@ -238,6 +239,37 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 
 Analiz işi isteği bloklamaz; durum veritabanında tutulur, süreç yeniden başlasa
 da kaybolmaz.
+
+### API anahtarları ve roller (ADR-13)
+
+Varsayılan kapalı: tek kişilik yerel kurulum aynen çalışır. Açıldığında her
+istek bir anahtar ister ve anahtarın rolü neye izin verildiğini belirler.
+
+| Rol | Ne yapabilir |
+|---|---|
+| `viewer` | Sonuçları okur: çalıştırmalar, bulgular, olay zincirleri, raporlar, farklar |
+| `analyst` | + Ayarlanmış konfigürasyonla analiz başlatır |
+| `admin` | + Tek bir analiz için puanlama ayarlarını değiştirir (`config_overrides`, yine izinli liste ve aralık içinde) |
+
+```bash
+phantom-core --db phantom.db keys create --name "SOC ekibi" --role analyst   # anahtar bir kez gösterilir
+phantom-core --db phantom.db keys list                                       # id, ad, rol; sır asla
+phantom-core --db phantom.db keys revoke 7c1cf552d8a4                        # anında geçersiz
+phantom-core --db phantom.db serve --auth
+curl -H "Authorization: Bearer pck_…" 127.0.0.1:8000/api/v1/runs
+```
+
+- Ayar değişikliği neden `admin`: eşiği düşürebilen bir analist, bir bulguyu
+  başkasının kuyruğundan kaybettirebilir. Ayar puanın anlamını değiştirir.
+- Anahtar yönetimi bilerek API'de **yok**, yalnızca veritabanının bulunduğu
+  makinedeki CLI'da: çalınan bir anahtar yeni anahtar üretemez.
+- Veritabanında yalnızca sırrın SHA-256 özeti durur; anahtar loglanmaz, panel onu
+  URL'ye ya da sayfaya yazmaz (oturum deposunda tutar).
+- Bir adres bir dakika içinde 10 hatalı deneme yaparsa 60 saniyeye kadar `429` alır.
+- `serve`, anahtarlar kapalıyken `127.0.0.1` dışına dinlemeyi **reddeder**;
+  güvenilir bir ağ için `--allow-unauthenticated` açık bir tercih olarak verilir.
+- Hatalar: anahtar yok ya da geçersiz → `401 AUTH_REQUIRED`, rol yetmiyor →
+  `403 ROLE_FORBIDDEN`.
 
 API yalnızca `api.allowed_source_dirs` altındaki dosyaları okur (varsayılan
 `data/`). Yol önce çözümlenir, sonra kontrol edilir; `../` ve dışarı işaret eden
@@ -287,8 +319,8 @@ docker compose up --build
 curl localhost:8000/api/v1/health
 ```
 
-Port yalnızca makinenin kendi adresinde (`127.0.0.1:8000`) yayınlanır. API'de
-kimlik doğrulama yok; ağdaki başka makinelere açmak bilinçli bir tercih olmalı.
+Port yalnızca makinenin kendi adresinde (`127.0.0.1:8000`) yayınlanır, çünkü
+imaj API anahtarı olmadan başlar. Ağa açmak için anahtarları açın (aşağıda).
 
 İmaj çok aşamalı; çalışma zamanında derleme aracı yok ve `phantom` adlı root
 olmayan kullanıcı ile çalışıyor. Bağımlılıklar `requirements/runtime.lock`
@@ -398,17 +430,17 @@ Bağımlılık **içeri** akar. `domain` ve `core` hiçbir adaptör modülü imp
 bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan bir
 kural.
 
-Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on iki
-mimari karar (ADR-1 … ADR-12) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on üç
+mimari karar (ADR-1 … ADR-13) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Testler
 
 ```bash
-pytest                                      # 332 test
-pytest -m unit                              # 168 (Hypothesis özellik testleri dahil)
-pytest -m integration                       # 62
+pytest                                      # 376 test
+pytest -m unit                              # 212 (Hypothesis özellik testleri dahil)
+pytest -m integration                       # 148
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 9  (senaryo kütüphanesi + ölçekte kalite)
 python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
@@ -441,10 +473,10 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-12 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-13 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 21 kayıt, **18'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 25 kayıt, **21'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |
@@ -456,7 +488,10 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 
 Teslim raporunda da açıkça yazılı:
 
-1. Kimlik doğrulama ve yetkilendirme yok — API yalnızca yerel ağda çalıştırılmalı.
+1. API anahtarları ve roller var (ADR-13) ama kullanıcı hesabı, parola ya da tek
+   oturum açma (SSO) yok; anahtarlar CLI ile dağıtılır. TLS yok: ağa açarken
+   önüne TLS sonlandıran bir ters vekil (reverse proxy) konmalı, yoksa anahtar
+   ağda açık metin gider.
 2. Taban çizgisi öğrenmesi varsayılan kapalı; açıkken tekrarlanabilirlik parmak
    izi üzerinden korunuyor ama öğrenme sonrası çalıştırma yeni bir çalıştırma
    sayılıyor (ADR-7).

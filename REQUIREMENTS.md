@@ -221,8 +221,9 @@ Bunlar bilinçli olarak kapsam dışıdır; teslim raporunda da böyle belirtile
 - Gerçek hedef taraması, parola denemesi, saldırı otomasyonu, canlı istismar.
 - Gerçek olay kayıtları, kişisel veri veya gizli anahtar işlenmesi/yüklenmesi.
 - Dağıtık çalışma, çok düğümlü kuyruk, yatay ölçekleme.
-- Çok kullanıcılı kimlik doğrulama ve rol tabanlı yetkilendirme (arayüz hazır,
-  uygulama kapsam dışı).
+- Kullanıcı hesapları, parola ve tek oturum açma (SSO). *Not (v0.8.0):* API
+  anahtarı ve üç rollü yetkilendirme rehberin önerdiği ek olarak sonradan
+  eklendi (ADR-13); kapsam dışı kalan, hesap yönetimidir.
 - Gerçek zamanlı akış (streaming) alımı; platform toplu (batch) çalışır.
 - Makine öğrenmesi ile tespit. Taban çizgisi istatistikseldir ve açıklanabilirdir;
   kara kutu model kullanılmaz.

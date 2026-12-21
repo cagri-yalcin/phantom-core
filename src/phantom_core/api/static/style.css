@@ -41,6 +41,13 @@ h3 { font-size: 13px; margin: 18px 0 8px; font-weight: 600; color: var(--muted);
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
 .mark { width: 14px; height: 14px; border-radius: 4px; background: linear-gradient(135deg, var(--accent), #b38cff); }
 .topbar-meta { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+.topbar-right { display: flex; align-items: center; gap: 14px; }
+.key-form { display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; }
+/* display:flex above would otherwise beat the hidden attribute */
+.key-form[hidden] { display: none; }
+.key-form button { width: auto; padding: 6px 14px; }
+.key-form input { width: 260px; font-family: var(--mono); font-size: 12px; }
+.key-form.error input { border-color: var(--critical, #ff6b6b); }
 
 .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 49px); }
 

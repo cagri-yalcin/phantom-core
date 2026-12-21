@@ -1,6 +1,6 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.7.0
+**Sürüm:** 0.8.0
 **Tarih:** 2026-12-21
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
@@ -42,16 +42,16 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-332 passed in 14.70s
+376 passed in 15.37s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
 | `unit` | 212 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği** |
-| `integration` | 104 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi** |
+| `integration` | 148 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
 | `quality` | 9 | Tespit kalitesi: senaryo kütüphanesi (4) ve **ölçekte kalite** (5) |
-| **Toplam** | **332** | |
+| **Toplam** | **376** | |
 
 ### Statik denetim
 
@@ -264,7 +264,7 @@ kod incelemesi hiçbirini göstermemişti.
 |---|---|---|
 | NFR-3 (100k olay < 60 sn) | **Karşılandı** | Ortalama 5,4 sn, en kötü 5,8 sn; bölüm 9 |
 | NFR-7 (F1 ≥ 0.85) | Karşılandı ama kütüphane küçük | Bölüm 5.1 |
-| Kimlik doğrulama | Kapsam dışı | REQUIREMENTS bölüm 6 |
+| Kimlik doğrulama / roller | **Karşılandı** (EK-14) | `test_auth.py`: rol başına izin, geçersiz/iptal edilmiş anahtar, `429`, anahtarın loglanmadığı ve düz saklanmadığı, `serve` koruması; panel gerçek tarayıcıda (headless Chromium) anahtarla denendi |
 | PostgreSQL | Uygulanmadı | Repository portu arkasında açık (ADR-4) |
 | Ham log adaptörü (EK-6) | **Karşılandı**, kısmen | sshd + sudo; IP sözleşmede yok; gerçek AIT dosyalarıyla değil, biçimindeki sentetik satırlarla test edildi |
 

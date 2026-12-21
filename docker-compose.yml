@@ -3,8 +3,9 @@ services:
     build: .
     image: phantom-core:local
     ports:
-      # Published on the host's loopback only. The API has no authentication;
-      # "8000:8000" would open it to every machine on the network.
+      # Published on the host's loopback only, because the image starts without
+      # API keys; "8000:8000" would open it to every machine on the network.
+      # To publish it, turn on keys (see the Dockerfile CMD and ADR-13).
       - "127.0.0.1:8000:8000"
     volumes:
       # Analysis history survives a container restart.

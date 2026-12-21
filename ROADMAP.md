@@ -143,6 +143,7 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | EK-10 | Testlerin testi: Hypothesis özellik testleri, doküman = davranış testleri, bozma denemeleri | "Testler geçiyor" yerine "testler hatayı yakalıyor" kanıtı | 06 ✅ |
 | EK-11 | Paylaşılabilir benchmark üreteci (tek dosya, yalnızca stdlib, etiketli) | Diğer katılımcılar aynı ölçütle kendini ölçebilir | 06 ✅ |
 | EK-12 | Güvenlik sertleştirmesi: DNS rebinding'e karşı Host izin listesi, CSV formül enjeksiyonu, compose portunun loopback'e çekilmesi, API ayar değişikliklerine izinli liste | Kimlik doğrulaması olmayan yerel bir API'nin gerçekçi saldırı yüzeyi | 06 ✅ |
+| EK-14 | API anahtarı ve rol tabanlı yetkilendirme (viewer / analyst / admin), anahtar CLI'ı, panelde anahtar girişi, kapalıyken ağa açılmayı reddeden `serve` (ADR-13) | Rehberin önerdiği "RBAC"; ağa açılabilen bir API'nin ön şartı | 06 ✅ |
 | EK-13 | Bulgulara MITRE ATT&CK etiketi (rapor, API, panel) ve ATT&CK Navigator katmanı dışa aktarımı | Bulgular SOC'un ortak diliyle aranıp dosyalanabilir | 06 ✅ |
 | EK-8 | Web paneli: puan gerekçesinin görselleştirilmesi, çalıştırma karşılaştırma, kaynak izin listesi | Açıklanabilirliği görünür kılar; panel okuma yüzeyini genişlettiği için ADR-8 ile birlikte | 06 ✅ |
 

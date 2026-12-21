@@ -106,7 +106,7 @@ yüzeyi budur.
 |---|---|
 | Kullanıcı | Docker imajı `phantom` adlı root olmayan kullanıcı ile çalışır |
 | Ağ bağlama | API varsayılan `127.0.0.1`; dışa açılması açık bir tercih gerektirir. `docker-compose.yml` portu yalnızca `127.0.0.1:8000` üzerinde yayınlar (v0.7.0'a kadar `8000:8000` ile ağın tamamına açıktı) |
-| Kimlik doğrulama | **Yok** — kapsam dışı (REQUIREMENTS bölüm 6). API'nin güvenilmeyen bir ağa açılması önerilmez |
+| Kimlik doğrulama | API anahtarı + üç rol (viewer / analyst / admin), varsayılan kapalı (ADR-13). Açıkken: sırrın yalnızca SHA-256 özeti saklanır, karşılaştırma sabit sürede yapılır, anahtar loglanmaz, dakikada 10 hatadan sonra `429`. Kapalıyken `serve` loopback dışına dinlemeyi reddeder |
 | Dosya yazma | Yalnızca veritabanı yolu ve `--out` ile verilen rapor yolu |
 | Girdi hacmi | Docker'da örnek veri `:ro` bağlanır; platform girdisine yazmaz |
 | Log içeriği | Yapılandırılmış log `run_id`, sayımlar ve eklenti adları taşır; olay içeriği loglanmaz |
@@ -130,10 +130,12 @@ Panel eklenmesi saldırı yüzeyini değiştirdi; aşağıdakiler bu yüzden ekl
 yükler, bu yüzden sıkı CSP'den muaf tutuldu. Kapatmak isteyen için doğru yol
 `/docs`'u üretimde devre dışı bırakmaktır.
 
-**Hâlâ kapsam dışı:** kimlik doğrulama. Allow-list neyin okunabileceğini
-sınırlar, **kimin** analiz başlatabileceğini sınırlamaz. Host kontrolü yalnızca
-tarayıcı üzerinden gelen DNS rebinding'i keser; ağdaki bir makine Host başlığını
-istediği gibi yazabilir. Panel yerel ağ dışına açılmamalıdır.
+**Kimin ne yapabileceği** artık anahtar rolleriyle sınırlanabilir (ADR-13).
+Allow-list neyin okunabileceğini, roller kimin okuyup kimin analiz
+başlatabileceğini sınırlar. Host kontrolü yalnızca tarayıcı üzerinden gelen DNS
+rebinding'i keser; ağdaki bir makine Host başlığını istediği gibi yazabilir, bu
+yüzden ağa açarken anahtarlar açık olmalı. **Hâlâ yok:** TLS. Anahtar ağda
+açık metin gider; ağa açarken önüne TLS sonlandıran bir ters vekil konmalı.
 
 ---
 
@@ -158,7 +160,9 @@ neden farklıydı?" sorularının cevabı tahmin değil, kayıttır.
 
 Teslim raporunda da açıkça belirtilenler:
 
-1. **Kimlik doğrulama ve yetkilendirme yok.** API'yi yalnızca yerel ağda çalıştırın.
+1. **Kullanıcı hesabı ve TLS yok.** API anahtarları ve roller var (ADR-13) ama
+   anahtarlar CLI ile dağıtılır, süresi dolmaz (elle iptal edilir) ve TLS
+   olmadan ağda açık metin gider.
 2. **Taban çizgisi öğrenmesi varsayılan kapalı.** Açıldığında tekrarlanabilirlik
    parmak izi üzerinden korunur ama öğrenme sonrası çalıştırma yeni bir çalıştırma
    sayılır (ADR-7).

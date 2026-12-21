@@ -42,4 +42,9 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).status == 200 else 1)"
 
 ENTRYPOINT ["phantom-core"]
-CMD ["--db", "/data/phantom_core.db", "serve", "--host", "0.0.0.0"]
+# Inside the container the API must listen on 0.0.0.0 to be reachable at all,
+# which `serve` refuses without keys (ADR-13). docker-compose.yml publishes the
+# port on the host's loopback only, so this is still a local service. Publishing
+# it wider: replace --allow-unauthenticated with --auth and create keys with
+# `docker compose exec api phantom-core --db /data/phantom_core.db keys create`.
+CMD ["--db", "/data/phantom_core.db", "serve", "--host", "0.0.0.0", "--allow-unauthenticated"]

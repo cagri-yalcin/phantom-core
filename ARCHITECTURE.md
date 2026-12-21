@@ -917,6 +917,57 @@ uygular.
 
 ---
 
+## 13.3 API anahtarları ve roller (v0.8.0)
+
+### ADR-13 — Anahtar, rol ve varsayılan
+
+**Bağlam.** Rehber RBAC'ı isteğe bağlı ek olarak öneriyor. Daha önemlisi:
+kimlik doğrulaması olmayan bir API ağa açıldığında, ona ulaşan herkes analiz
+başlatır ve her sonucu okur. Host izin listesi bunu engellemez; yalnızca
+tarayıcı üzerinden gelen DNS rebinding'i keser.
+
+**Seçenekler.** (a) Kullanıcı hesapları ve parola; (b) imzalı JWT; (c) sunucuda
+saklanan, iptal edilebilir API anahtarları.
+
+**Karar.** (c), üç rolle. Roller birbirinin üst kümesi:
+
+| Rol | İzin |
+|---|---|
+| viewer | Okuma uçları |
+| analyst | + `POST /api/v1/analyses` |
+| admin | + `config_overrides` |
+
+```mermaid
+flowchart LR
+    R[istek] --> H{Host izinli mi?} -->|hayır| E1[400 HOST_NOT_ALLOWED]
+    H -->|evet| P{açık yol mu?} -->|evet| OK[uç]
+    P -->|hayır| L{bu adres kilitli mi?} -->|evet| E2[429]
+    L -->|hayır| K{anahtar geçerli mi?} -->|hayır| E3[401 AUTH_REQUIRED]
+    K -->|evet| G{rol yetiyor mu?} -->|hayır| E4[403 ROLE_FORBIDDEN]
+    G -->|evet| OK
+```
+
+**Gerekçe.**
+- (a) hesap, parola sıfırlama ve oturum yönetimi demek; kapsam dışı ve bu
+  proje için saldırı yüzeyini büyütür. (b) bir kez verilen JWT süresi dolana
+  kadar iptal edilemez; anahtar ise `keys revoke` ile bir sonraki istekte ölür.
+- `config_overrides` admin'de, çünkü puanın anlamını değiştirir.
+- Anahtar yönetimi API'de yok: çalınan bir anahtar yeni anahtar üretemez.
+- Anahtar biçimi `pck_<id>_<sır>`. Kimlik herkese açık (log ve liste onu
+  gösterir), sırrın yalnızca SHA-256'sı saklanır. Tuzlu yavaş özet gerekmez:
+  sır 256 bit rastgele, insanın seçtiği bir parola değil. Bilinmeyen kimlik ve
+  yanlış sır aynı sürede reddedilir.
+- Varsayılan kapalı, çünkü rehberin kabul akışı ve tek kişilik yerel kullanım
+  anahtarsız çalışmalı. Bu varsayılanın riski `serve` korumasıyla kapatıldı:
+  anahtarlar kapalıyken loopback dışına dinlemek reddedilir;
+  `--allow-unauthenticated` bunu açık bir tercih yapar. Docker imajı bu bayrakla
+  başlar ve portu yalnızca ana makinenin loopback'inde yayınlar.
+
+**Bilinen sınır.** TLS yok; anahtarlar süresiz. Ağa açılırken önüne TLS
+sonlandıran bir ters vekil konmalı.
+
+---
+
 ## 14. Karar özeti
 
 | ADR | Karar | Reddedilen | Ana gerekçe |
@@ -933,3 +984,4 @@ uygular.
 | ADR-10 | Yatay hareket = kısa sürede nadir varlıklara erişim | Tüm veride ya da pencerede farklı varlık saymak | 598, sonra 1.461 yanlış alarm |
 | ADR-11 | Kural başına örüntü önceliği | Kurala kör model | Gerçek saldırgan en sona düşüyordu |
 | ADR-12 | Yılsız/dilimsiz syslog damgası tahmin edilmez; `year` ve `tz` zorunlu | İçinde bulunulan yılı ve yerel dilimi varsaymak | Tahmin her pencereyi saatlerce kaydırır ve sonucu çalıştırılan makineye bağlar |
+| ADR-13 | API anahtarı + üç rol; ayar değişikliği yalnızca admin; anahtar yönetimi yalnızca CLI; varsayılan kapalı ama kapalıyken ağa açılma reddedilir | Kullanıcı/parola hesapları; JWT; her zaman açık kimlik doğrulama | Hesap yönetimi kapsam dışı; JWT iptal edilemez; her zaman açık olsa yerel tek kişilik kullanım ve rehberin kabul akışı zorlaşırdı |

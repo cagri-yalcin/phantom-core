@@ -182,3 +182,13 @@ def test_hostile_event_fields_come_back_as_inert_json(
     assert response.headers["content-type"].startswith("application/json")
     assert response.headers["x-content-type-options"] == "nosniff"
     assert payload in response.json()["findings"][0]["title"]
+
+
+def test_hidden_key_form_really_disappears() -> None:
+    """AIL-025: `display: flex` on .key-form beat the hidden attribute, so the
+    key prompt stayed on screen after a successful login."""
+    from phantom_core.api.app import STATIC_DIR
+
+    css = (STATIC_DIR / "style.css").read_text(encoding="utf-8")
+    assert ".key-form[hidden] { display: none; }" in css
+

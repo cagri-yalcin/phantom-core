@@ -60,3 +60,9 @@ class ConfigurationError(PhantomCoreError):
     """Effective configuration is missing a key or holds an invalid value."""
 
     error_code = "CONFIGURATION_ERROR"
+
+
+class RoleForbiddenError(PhantomCoreError):
+    """The API key is valid but its role does not allow this request."""
+
+    error_code = "ROLE_FORBIDDEN"

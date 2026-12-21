@@ -71,11 +71,12 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-022 | Jüri gözüyle dış inceleme: DNS rebinding, CSV formül enjeksiyonu, compose portu | Kabul | Çalıştırılarak denendi: curl ile Host başlığı, düzeltme geri alınınca kırmızı olan test |
 | AIL-023 | README'nin F1 başlığı ve sınırsız `config_overrides` | **Düzeltme** | Benchmark tablosuyla karşılaştırma; `window_seconds = 10^15` isteğinin 202 alması |
 | AIL-024 | ROADMAP'te var denen ama olmayan indirme betiği; ATT&CK Navigator katmanı | **Düzeltme** | `scripts/` listesi ile ROADMAP risk tablosunun karşılaştırılması |
+| AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**24 kayıt: 4 kabul, 20 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**25 kayıt: 4 kabul, 21 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-18 düzeltmenin 11'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
-izleme, benchmark ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
+21 düzeltmenin 13'ü yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
 gözüyle bulundu.
 
 ---
@@ -902,3 +903,36 @@ Katman Navigator'a yüklenerek denenmedi; alanlar biçim 4.5 belgesine göre
 kontrol edildi.
 
 **Commit.** bu kaydı içeren commit ve bir önceki
+
+---
+## AIL-025 · 2026-12-21 · Faz 06 · RBAC: önce ret, sonra doğru tasarım
+
+**İlk karar (AI).** v0.7.0 teknik raporunda RBAC şöyle reddedilmişti: "kimlik
+doğrulamasız rol kontrolü kozmetik olurdu." Cümle doğruydu ama sonucu yanlıştı:
+itiraz rolün kendisine değil, kimlik doğrulamasının olmamasınaydı. Rehber RBAC'ı
+açıkça öneriyor ve proje sahibi önerilerin bitirilmesini istedi.
+
+**Yeniden tasarım (ADR-13).** Rol ancak kimin istekte bulunduğu biliniyorsa
+anlamlıdır, bu yüzden ikisi birlikte geldi: sunucuda saklanan, iptal edilebilir
+API anahtarları ve üç rol. Reddedilen seçenekler ve gerekçeleri ADR-13'te.
+Varsayılanın kapalı olmasının riski ayrı bir korumayla kapatıldı: anahtarlar
+kapalıyken `serve` loopback dışına dinlemez.
+
+**Doğrulama.** `test_auth.py` rol sınırlarını, geçersiz ve iptal edilmiş
+anahtarı, `429`'u, sırrın veritabanında düz durmadığını ve loglanmadığını
+sınar. Panel ise headless Chromium'da iki gerçek anahtarla (analyst ve viewer)
+kullanıldı: yanlış anahtar reddedildi, viewer'ın "Analizi başlat" düğmesi pasif
+kaldı, CSV indirme başlıkla çalıştı, anahtar ne sayfada ne URL'de göründü.
+
+**Bulunan hata.** Doğru anahtardan sonra anahtar formu **ekranda kalıyordu**.
+JavaScript formu `hidden` yapıyordu ama CSS'teki `display: flex`, `hidden`
+özniteliğini eziyordu. Birim ve entegrasyon testleri bunu göremezdi: sunucu
+doğru cevap veriyordu, sorun yalnızca çizilen sayfadaydı. Düzeltme
+`.key-form[hidden] { display: none; }`; aynı hatanın geri gelmesine karşı bir
+panel testi eklendi.
+
+**Gerekçe.** Bir önceki ret kaydı (teknik rapor) yanlış bir genellemeydi; bu
+kayıt onu düzeltir.
+
+**Commit.** bu kaydı içeren commit
+

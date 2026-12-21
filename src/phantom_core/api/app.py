@@ -22,6 +22,14 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 
 from phantom_core import CODE_VERSION
+from phantom_core.api.auth import (
+    FailureLimiter,
+    KeyStore,
+    Role,
+    is_public,
+    presented_key,
+    required_role,
+)
 from phantom_core.api.jobs import AsyncioJobQueue
 from phantom_core.api.overrides import OverridePolicy
 from phantom_core.api.schemas import AnalysisAccepted, AnalysisRequest
@@ -30,6 +38,7 @@ from phantom_core.config import apply_overrides
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.domain.errors import (
     PhantomCoreError,
+    RoleForbiddenError,
     RunNotFoundError,
 )
 from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus
@@ -48,6 +57,7 @@ _STATUS_FOR_ERROR = {
     "SOURCE_UNREADABLE": 422,
     "SOURCE_FORBIDDEN": 403,
     "OVERRIDE_NOT_ALLOWED": 400,
+    "ROLE_FORBIDDEN": 403,
     "CONFIGURATION_ERROR": 422,
     "STORAGE_ERROR": 503,
     "PLUGIN_ERROR": 500,
@@ -97,6 +107,7 @@ def create_app(
     *,
     allowed_source_dirs: Iterable[Path | str] | None = None,
     allowed_hosts: Iterable[str] | None = None,
+    auth_enabled: bool | None = None,
 ) -> FastAPI:
     repository = SqliteAnalysisRepository(database)
     repository.initialise()
@@ -121,6 +132,14 @@ def create_app(
         for h in (allowed_hosts if allowed_hosts is not None else configured_hosts)
     )
     any_host = "*" in hosts
+    auth_cfg = api_settings.get("auth", {}) if isinstance(api_settings, Mapping) else {}
+    if not isinstance(auth_cfg, Mapping):
+        auth_cfg = {}
+    use_auth = bool(auth_cfg.get("enabled", False)) if auth_enabled is None else auth_enabled
+    key_store = KeyStore(database) if use_auth else None
+    limiter = FailureLimiter(
+        int(auth_cfg.get("max_failures_per_minute", 10)), window_seconds=60.0
+    )
     overrides_policy = OverridePolicy(
         api_settings.get("allowed_overrides") if isinstance(api_settings, Mapping) else None,
         settings,
@@ -169,6 +188,61 @@ def create_app(
     app.state.queue = queue
     app.state.settings = settings
     app.state.source_policy = policy
+    app.state.auth_enabled = use_auth
+
+    def _error(status: int, code: str, message: str, **headers: str) -> JSONResponse:
+        return JSONResponse(
+            status_code=status,
+            content={"error_code": code, "message": message, "details": None},
+            headers=headers or None,
+        )
+
+    # Registered before the Host check, so it runs after it: a rebound foreign
+    # name is refused before any key is even looked at.
+    @app.middleware("http")
+    async def _authenticate(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        request.state.principal = None
+        path = request.url.path
+        if key_store is None or is_public(path):
+            return await call_next(request)
+        client = request.client.host if request.client else "unknown"
+        if limiter.blocked(client):
+            return _error(
+                429, "TOO_MANY_AUTH_FAILURES",
+                "too many failed key attempts from this address; wait a minute",
+                **{"Retry-After": "60"},
+            )
+        key = presented_key(
+            request.headers.get("authorization"), request.headers.get("x-api-key")
+        )
+        principal = key_store.authenticate(key) if key else None
+        if principal is None:
+            limiter.record_failure(client)
+            # The key itself is never logged; its public id is, when it parses.
+            key_id = key.split("_")[1] if key and key.count("_") >= 2 else None
+            _logger.warning(
+                "request refused: no valid API key",
+                extra={"client": client, "path": path, "key_id": key_id},
+            )
+            return _error(
+                401, "AUTH_REQUIRED",
+                "send a valid API key as 'Authorization: Bearer <key>' or 'X-API-Key'",
+                **{"WWW-Authenticate": 'Bearer realm="phantom-core"'},
+            )
+        needed = required_role(request.method, path)
+        if not principal.role.allows(needed):
+            _logger.warning(
+                "request refused: role too low",
+                extra={"key_id": principal.key_id, "role": principal.role.value, "path": path},
+            )
+            return _error(
+                403, "ROLE_FORBIDDEN",
+                f"this needs the '{needed.value}' role; the key has '{principal.role.value}'",
+            )
+        request.state.principal = principal
+        return await call_next(request)
 
     @app.middleware("http")
     async def _host_allow_list(
@@ -231,10 +305,35 @@ def create_app(
             "status": "ok",
             "schema_version": SCHEMA_VERSION,
             "code_version": CODE_VERSION,
+            # Tells the panel whether to ask for a key. Says nothing about keys.
+            "auth": "api_key" if use_auth else "none",
+        }
+
+    @app.get("/api/v1/whoami")
+    async def whoami(http: Request) -> dict[str, Any]:
+        principal = getattr(http.state, "principal", None)
+        if principal is None:
+            return {"auth": "none", "role": Role.ADMIN.value}
+        return {
+            "auth": "api_key",
+            "key_id": principal.key_id,
+            "name": principal.name,
+            "role": principal.role.value,
         }
 
     @app.post("/api/v1/analyses", status_code=202, response_model=AnalysisAccepted)
-    async def start_analysis(request: AnalysisRequest) -> AnalysisAccepted:
+    async def start_analysis(request: AnalysisRequest, http: Request) -> AnalysisAccepted:
+        principal = getattr(http.state, "principal", None)
+        if (
+            request.config_overrides
+            and principal is not None
+            and not principal.role.allows(Role.ADMIN)
+        ):
+            # Overrides change what a score means; see api/auth.py.
+            raise RoleForbiddenError(
+                "config_overrides needs the 'admin' role; "
+                f"the key has '{principal.role.value}'"
+            )
         overrides_policy.check(request.config_overrides)
         path = policy.resolve(request.source.path)
 
@@ -250,7 +349,14 @@ def create_app(
                 "reference_time": request.reference_time,
             },
         )
-        _logger.info("analysis queued", extra={"run_id": run_id, "path": str(path)})
+        _logger.info(
+            "analysis queued",
+            extra={
+                "run_id": run_id,
+                "path": str(path),
+                "requested_by": principal.key_id if principal else None,
+            },
+        )
         return AnalysisAccepted(run_id=run_id, status=RunStatus.QUEUED.value)
 
     @app.get("/api/v1/analyses/{run_id}")

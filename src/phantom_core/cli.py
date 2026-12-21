@@ -21,7 +21,7 @@ from pathlib import Path
 from phantom_core import CODE_VERSION
 from phantom_core.config import apply_overrides, load_config
 from phantom_core.core.engine import AnalysisEngine
-from phantom_core.domain.errors import PhantomCoreError
+from phantom_core.domain.errors import ConfigurationError, PhantomCoreError
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import configure_logging
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
@@ -103,6 +103,25 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help="extra Host name the API answers to (repeatable); see api.allowed_hosts",
     )
+    serve.add_argument(
+        "--auth",
+        action="store_true",
+        help="require API keys for this run even if api.auth.enabled is false",
+    )
+    serve.add_argument(
+        "--allow-unauthenticated",
+        action="store_true",
+        help="listen beyond loopback without API keys (anyone who can reach it can use it)",
+    )
+
+    keys = sub.add_parser("keys", help="manage API keys (see api.auth in the config)")
+    keys_sub = keys.add_subparsers(dest="keys_command", required=True)
+    create = keys_sub.add_parser("create", help="create a key; it is printed once")
+    create.add_argument("--name", required=True, help="who or what uses the key")
+    create.add_argument("--role", required=True, choices=["viewer", "analyst", "admin"])
+    keys_sub.add_parser("list", help="list keys (ids, names, roles; never secrets)")
+    revoke = keys_sub.add_parser("revoke", help="revoke a key by its id")
+    revoke.add_argument("key_id")
 
     return parser
 
@@ -221,6 +240,43 @@ def _cmd_plugins() -> int:
     return EXIT_OK
 
 
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+
+
+def check_exposure(host: str, auth_enabled: bool, allow_unauthenticated: bool) -> None:
+    """Refuse to put an API without keys on the network by accident (ADR-13)."""
+    if host in LOOPBACK or auth_enabled or allow_unauthenticated:
+        return
+    raise ConfigurationError(
+        f"refusing to listen on {host} without API keys: anyone who can reach it could "
+        "start analyses and read every result. Turn on api.auth.enabled (or pass --auth) "
+        "and create keys with `phantom-core keys create`, or pass --allow-unauthenticated "
+        "if the network itself is trusted"
+    )
+
+
+def _cmd_keys(args: argparse.Namespace) -> int:
+    from phantom_core.api.auth import KeyStore, Role
+
+    store = KeyStore(args.db)
+    if args.keys_command == "create":
+        record, key = store.create(args.name, Role(args.role))
+        print(f"key_id: {record.key_id}  name: {record.name}  role: {record.role.value}")
+        print(f"key:    {key}")
+        print("Store it now; it is not saved anywhere and cannot be shown again.")
+        return EXIT_OK
+    if args.keys_command == "list":
+        for r in store.list():
+            state = f"revoked {r.revoked_at}" if r.revoked_at else "active"
+            print(f"{r.key_id}  {r.role.value:8} {r.name:24} created {r.created_at}  {state}")
+        return EXIT_OK
+    if store.revoke(args.key_id):
+        print(f"revoked {args.key_id}")
+        return EXIT_OK
+    print(f"no active key with id {args.key_id}", file=sys.stderr)
+    return EXIT_ERROR
+
+
 def _cmd_serve(args: argparse.Namespace, settings: dict[str, object]) -> int:
     import uvicorn
 
@@ -229,14 +285,19 @@ def _cmd_serve(args: argparse.Namespace, settings: dict[str, object]) -> int:
     api_cfg = settings.get("api", {})
     if not isinstance(api_cfg, dict):
         api_cfg = {}
+    auth_cfg = api_cfg.get("auth", {})
+    auth_enabled = bool(args.auth) or (
+        isinstance(auth_cfg, dict) and bool(auth_cfg.get("enabled", False))
+    )
     host = args.host or api_cfg.get("host", "127.0.0.1")
+    check_exposure(str(host), auth_enabled, bool(args.allow_unauthenticated))
     port = args.port or api_cfg.get("port", 8000)
     allowed = [str(h) for h in api_cfg.get("allowed_hosts", DEFAULT_ALLOWED_HOSTS)]
     allowed += list(args.allow_host)
     # Binding to one specific address is an explicit choice to be reached there.
     if str(host) not in ("0.0.0.0", "::"):
         allowed.append(str(host))
-    app = create_app(settings, args.db, allowed_hosts=allowed)
+    app = create_app(settings, args.db, allowed_hosts=allowed, auth_enabled=auth_enabled)
     uvicorn.run(app, host=str(host), port=int(port))
     return EXIT_OK
 
@@ -257,6 +318,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_plugins()
         if args.command == "serve":
             return _cmd_serve(args, settings)
+        if args.command == "keys":
+            return _cmd_keys(args)
     except PhantomCoreError as exc:
         print(f"{exc.error_code}: {exc}", file=sys.stderr)
         return EXIT_ERROR

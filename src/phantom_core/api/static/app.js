@@ -38,7 +38,7 @@ const STAGE_LABELS = {
   other: "diğer",
 };
 
-const state = { runs: [], current: null, findings: [], selected: null };
+const state = { runs: [], current: null, findings: [], selected: null, key: "" };
 
 // ------------------------------------------------------------------ helpers
 
@@ -61,8 +61,41 @@ function $(id) {
   return document.getElementById(id);
 }
 
+// ---------------------------------------------------------------- API keys
+// Only when the server has api.auth.enabled. The key lives in sessionStorage:
+// gone when the tab closes, never in a URL, never written into the page.
+
+const KEY_STORAGE = "phantom-core-api-key";
+
+function storedKey() {
+  try { return sessionStorage.getItem(KEY_STORAGE) || ""; } catch (e) { return ""; }
+}
+
+function storeKey(key) {
+  try {
+    if (key) sessionStorage.setItem(KEY_STORAGE, key);
+    else sessionStorage.removeItem(KEY_STORAGE);
+  } catch (e) { /* storage unavailable: the key lasts until reload */ }
+  state.key = key;
+}
+
+function withKey(init) {
+  const options = Object.assign({}, init || {});
+  if (state.key) {
+    options.headers = Object.assign({}, options.headers || {}, { Authorization: "Bearer " + state.key });
+  }
+  return options;
+}
+
+class AuthError extends Error {}
+
 async function api(path, init) {
-  const response = await fetch(API + path, init);
+  const response = await fetch(API + path, withKey(init));
+  if (response.status === 401) {
+    storeKey("");
+    showKeyForm(true);
+    throw new AuthError("AUTH_REQUIRED: API anahtarı gerekli ya da geçersiz");
+  }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const code = body && body.error_code ? body.error_code : "HTTP_" + response.status;
@@ -231,6 +264,8 @@ function renderRun(run, report) {
   const base = API + "/analyses/" + encodeURIComponent(run.run_id) + "/report";
   $("download-json").href = base + "?format=json";
   $("download-csv").href = base + "?format=csv";
+  $("download-json").dataset.filename = run.run_id + ".json";
+  $("download-csv").dataset.filename = run.run_id + ".csv";
 
   const summary = report.summary || {};
   const stats = $("stats");
@@ -444,18 +479,78 @@ async function loadHealth() {
   try {
     const health = await api("/health");
     $("health").textContent = `v${health.code_version} · şema ${health.schema_version}`;
+    return health;
   } catch (error) {
     $("health").textContent = "API'ye ulaşılamıyor";
+    return null;
   }
 }
 
+function showKeyForm(failed) {
+  $("key-form").hidden = false;
+  $("key-form").classList.toggle("error", Boolean(failed));
+  $("whoami").textContent = "";
+  $("key-input").focus();
+}
+
+async function loadIdentity() {
+  const me = await api("/whoami");
+  $("key-form").hidden = true;
+  $("whoami").textContent = me.auth === "api_key" ? `${me.name} · ${me.role}` : "";
+  // The server enforces roles; this only avoids offering a button that would fail.
+  $("run-button").disabled = me.role === "viewer";
+  $("run-button").title = me.role === "viewer" ? "viewer rolü analiz başlatamaz" : "";
+}
+
+// With a key, a plain link cannot carry the Authorization header, so reports
+// are fetched and saved from memory instead.
+async function download(event) {
+  if (!state.key) return;
+  event.preventDefault();
+  const link = event.currentTarget;
+  try {
+    const response = await fetch(link.getAttribute("href"), withKey());
+    if (!response.ok) throw new Error("HTTP_" + response.status);
+    const url = URL.createObjectURL(await response.blob());
+    const temp = document.createElement("a");
+    temp.href = url;
+    temp.download = link.dataset.filename || "report";
+    document.body.appendChild(temp);
+    temp.click();
+    temp.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
+}
+
+async function loadEverything() {
+  await loadIdentity();
+  await loadSources();
+  await loadRuns();
+  if (state.runs.length) await selectRun(state.runs[0].run_id);
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
+  state.key = storedKey();
+  $("key-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    storeKey($("key-input").value.trim());
+    $("key-input").value = "";
+    try { await loadEverything(); } catch (error) { if (!(error instanceof AuthError)) setStatus(error.message, "error"); }
+  });
+  for (const id of ["download-json", "download-csv"]) {
+    $(id).addEventListener("click", download);
+  }
   $("run-button").addEventListener("click", startAnalysis);
   $("diff-button").addEventListener("click", () => showDiff().catch((e) => setStatus(e.message, "error")));
   for (const id of ["diff-a", "diff-b"]) {
     $(id).addEventListener("change", () => { $("diff-a").dataset.touched = "1"; });
   }
-  await Promise.all([loadHealth(), loadSources()]);
-  await loadRuns();
-  if (state.runs.length) await selectRun(state.runs[0].run_id);
+  const health = await loadHealth();
+  if (health && health.auth === "api_key" && !state.key) {
+    showKeyForm(false);
+    return;
+  }
+  try { await loadEverything(); } catch (error) { if (!(error instanceof AuthError)) setStatus(error.message, "error"); }
 });

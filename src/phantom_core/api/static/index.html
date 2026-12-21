@@ -14,7 +14,15 @@
       <span class="mark" aria-hidden="true"></span>
       <span>Phantom Core</span>
     </div>
-    <div class="topbar-meta" id="health">bağlanıyor…</div>
+    <div class="topbar-right">
+      <form id="key-form" class="key-form" hidden>
+        <label for="key-input" class="muted">API anahtarı</label>
+        <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="pck_…">
+        <button type="submit">Bağlan</button>
+      </form>
+      <span class="topbar-meta" id="whoami"></span>
+      <div class="topbar-meta" id="health">bağlanıyor…</div>
+    </div>
   </header>
 
   <div class="layout">

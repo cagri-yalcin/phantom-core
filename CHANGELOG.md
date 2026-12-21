@@ -6,7 +6,18 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-21
+
 ### Security
+- **API anahtarları ve roller (ADR-13, EK-14):** `viewer` okur, `analyst` analiz
+  başlatır, `admin` `config_overrides` gönderir. Varsayılan kapalı
+  (`api.auth.enabled`, `serve --auth`). Sırrın yalnızca SHA-256'sı saklanır,
+  karşılaştırma sabit sürede yapılır, anahtar loglanmaz, dakikada 10 hatadan
+  sonra `429`. `phantom-core keys create|list|revoke`; `GET /api/v1/whoami`;
+  panelde anahtar girişi ve role göre pasif düğme
+- `serve`, anahtarlar kapalıyken loopback dışına dinlemeyi reddeder;
+  `--allow-unauthenticated` açık tercih. Docker imajı bu bayrakla başlar ve portu
+  yalnızca ana makinenin loopback'inde yayınlar
 - DNS rebinding: API yalnızca `api.allowed_hosts` içindeki Host adlarına cevap
   verir (varsayılan loopback); diğerleri `400 HOST_NOT_ALLOWED`. `serve
   --allow-host NAME` eklendi
@@ -28,34 +39,6 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
   yalnızca `auth.log` dosyalarını etiketleriyle `data/external/ait/` altına çıkarır
 - `docs/TEKNIK_RAPOR.pdf` ve onu üreten `scripts/build_report.py`: sürüm, commit
   ve rehber örneğinin puan tablosu koddan alınır, elle yazılmaz
-- Faz 01 çıktıları: `REQUIREMENTS.md`, `ROADMAP.md`, `AI_GUIDELINES.md`,
-  `AI_USAGE_LOG.md`
-- Repo iskeleti, MIT lisansı, paket yapılandırması (`pyproject.toml`)
-- Veri sözleşmesine uygun kabul örneği: `data/samples/acceptance.csv` ve
-  `acceptance.json` (rehberdeki 7 satırlık senaryo)
-
-### Decided
-- Harici veri seti (AIT Log Data Set v1.1) birincil girdi **değil**; adaptör
-  üzerinden bağlanacak, repoya konmayacak (bkz. AI_USAGE_LOG AIL-002)
-- Risk puanında klipleme yerine doygunluk sınırlaması (bkz. AIL-003)
-
-### Added — Faz 02
-- `ARCHITECTURE.md`: bileşen ve dizi diyagramları (mermaid), modül sorumluluk
-  tablosu, domain tipleri, SQLite şeması (DDL), veri akışı, korelasyon ve risk
-  algoritması, eklenti sözleşmesi, REST API taslağı ve hata sözleşmesi
-- `config/default.yaml`: tüm eşikler yapılandırmadan; kodda sabit eşik yok
-- `scripts/risk_scale_check.py`: risk ölçeğinin monotonluk, sınır ve
-  doygunluk davranışını çalıştırılabilir biçimde doğrular
-
-### Changed
-- `risk.tau` 60.0 → 45.0. Gerekçe: τ=60 ile ulaşılabilir en yüksek puan 81.1
-  çıkıyor ve `critical` eşiği (80) pratikte erişilemez kalıyordu (AIL-005)
-
-### Fixed
-- ARCHITECTURE 7.2'deki "doygunluk fonksiyonu hiçbir zaman 100'e ulaşmaz"
-  iddiası düzeltildi: float64'te S ≈ 1685'ten itibaren puan tam olarak 100.0
-  oluyor. Pratik sınır ve yeniden ayarlama koşulu dokümana yazıldı (AIL-005)
-
 ## [0.7.0] — 2026-12-21
 
 ### Added
@@ -181,3 +164,37 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 - Satır kapsamı %90 (eşik %85)
 - Tespit kalitesi: precision 1.000, recall 1.000, F1 1.000 — ilk ölçüm 0.824 idi;
   üç boşluk kapatıldı (TEST_REPORT bölüm 5.2)
+
+## [0.1.0 – 0.3.0] — 2026-12-21 · Faz 01–02 (planlama ve tasarım)
+
+Bu maddeler sürüm etiketi almadan önce "Unreleased" altında birikmişti; v0.8.0'da
+kendi bölümlerine taşındı.
+
+### Added
+- Faz 01 çıktıları: `REQUIREMENTS.md`, `ROADMAP.md`, `AI_GUIDELINES.md`,
+  `AI_USAGE_LOG.md`
+- Repo iskeleti, MIT lisansı, paket yapılandırması (`pyproject.toml`)
+- Veri sözleşmesine uygun kabul örneği: `data/samples/acceptance.csv` ve
+  `acceptance.json` (rehberdeki 7 satırlık senaryo)
+
+### Decided
+- Harici veri seti (AIT Log Data Set v1.1) birincil girdi **değil**; adaptör
+  üzerinden bağlanacak, repoya konmayacak (bkz. AI_USAGE_LOG AIL-002)
+- Risk puanında klipleme yerine doygunluk sınırlaması (bkz. AIL-003)
+
+### Added (Faz 02)
+- `ARCHITECTURE.md`: bileşen ve dizi diyagramları (mermaid), modül sorumluluk
+  tablosu, domain tipleri, SQLite şeması (DDL), veri akışı, korelasyon ve risk
+  algoritması, eklenti sözleşmesi, REST API taslağı ve hata sözleşmesi
+- `config/default.yaml`: tüm eşikler yapılandırmadan; kodda sabit eşik yok
+- `scripts/risk_scale_check.py`: risk ölçeğinin monotonluk, sınır ve
+  doygunluk davranışını çalıştırılabilir biçimde doğrular
+
+### Changed
+- `risk.tau` 60.0 → 45.0. Gerekçe: τ=60 ile ulaşılabilir en yüksek puan 81.1
+  çıkıyor ve `critical` eşiği (80) pratikte erişilemez kalıyordu (AIL-005)
+
+### Fixed
+- ARCHITECTURE 7.2'deki "doygunluk fonksiyonu hiçbir zaman 100'e ulaşmaz"
+  iddiası düzeltildi: float64'te S ≈ 1685'ten itibaren puan tam olarak 100.0
+  oluyor. Pratik sınır ve yeniden ayarlama koşulu dokümana yazıldı (AIL-005)
