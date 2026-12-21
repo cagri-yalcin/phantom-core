@@ -17,6 +17,21 @@ from typing import Any
 from phantom_core.domain.errors import UnsupportedFormatError
 from phantom_core.domain.models import AnalysisResult
 
+#: A spreadsheet treats a cell that starts with one of these as a formula.
+#: Event fields come from the untrusted input file, so an ``event_id`` such as
+#: ``=HYPERLINK(...)`` would run when an analyst opens the CSV report.
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _text_cell(value: str) -> str:
+    """Neutralise spreadsheet formula injection (OWASP "CSV Injection").
+
+    A leading apostrophe makes Excel, LibreOffice and Google Sheets show the
+    text as text. Only free-text columns pass through here; numeric columns
+    are written by the report itself and keep their sign.
+    """
+    return f"'{value}" if value.startswith(_FORMULA_PREFIXES) else value
+
 
 def _summary(result: AnalysisResult) -> dict[str, Any]:
     return {
@@ -137,17 +152,17 @@ class CsvReportWriter:
             )
             writer.writerow(
                 [
-                    result.run.run_id,
-                    finding.finding_id,
-                    finding.rule_id,
-                    finding.plugin,
-                    finding.incident_id or "",
+                    _text_cell(result.run.run_id),
+                    _text_cell(finding.finding_id),
+                    _text_cell(finding.rule_id),
+                    _text_cell(finding.plugin),
+                    _text_cell(finding.incident_id or ""),
                     f"{risk.score:.2f}" if risk else "",
                     risk.level.value if risk else "",
                     f"{risk.raw:.6f}" if risk else "",
-                    ";".join(finding.evidence),
-                    finding.title,
-                    justification,
+                    _text_cell(";".join(finding.evidence)),
+                    _text_cell(finding.title),
+                    _text_cell(justification),
                 ]
             )
         writer.writerow([])
