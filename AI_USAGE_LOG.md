@@ -127,3 +127,75 @@ dosyaları değişmiyor" iddiası git diff ile gösterilecek.
 
 > Sonraki kayıtlar fazlar ilerledikçe eklenecektir. Testi çalıştırılmamış hiçbir
 > sonuç bu dosyaya yazılmaz.
+
+---
+
+## AIL-005 · 2026-12-21 · Faz 02 · Doygunluk fonksiyonu hakkındaki yanlış iddia
+
+**Görev.** ARCHITECTURE bölüm 7.2'deki sınırlama iddialarını doğrula.
+
+**Prompt özeti.** "Doygunluk fonksiyonunun özelliklerini yaz: monotonluk, aralık,
+ve iki farklı girdinin aynı puana oturup oturmayacağı."
+
+**Öneri.** AI şu üç özelliği yazdı: (1) monoton artan, (2) `0 ≤ puan < 100`,
+(3) *"asimptotik olduğu için hiçbir zaman 100'e ulaşmaz, dolayısıyla farklı iki
+`S` asla aynı puana oturmaz."*
+
+**Karar.** Birinci ve ikinci kabul; **üçüncü reddedildi.**
+
+**Gerekçe.** İddia matematikte doğru ama uygulamada yanlış. `scripts/risk_scale_check.py`
+betiği yazılıp çalıştırıldığında, `τ = 45` için puanın `S ≈ 1685` değerinden
+itibaren float64'te **tam olarak** `100.0` olduğu görüldü — `e^(−1685/45)` çift
+duyarlıklı kayan noktada 0'a yuvarlanıyor. Yani "asla aynı puana oturmaz"
+cümlesi, yeterince büyük `S` için yanlış. Doküman "matematikte doğru, kayan
+noktada değil" ayrımını yapacak şekilde düzeltildi ve pratik sınır
+(`S_max = 100`, güncel kural setinin pozitif katkı bütçesi) yazıldı.
+
+**Yan bulgu.** Aynı betik `τ = 60` ile `S_max` puanının `81.1` çıktığını
+gösterdi; bu, `critical` eşiğini (80) pratikte erişilemez yapıyordu. `τ` 45'e
+çekildi, `S_max` puanı `89.16` oldu.
+
+**Test komutu ve gerçek sonuç.**
+```
+$ python scripts/risk_scale_check.py
+0 <= S <= 2000 araliginda monoton artan ve sinirli: True
+puan float64'te ilk kez 100.0'a esitleniyor: S = 1685
+mevcut kural setinin pozitif katki butcesi: S_max = 100
+S_max puani = 89.16  -> tavan bastirilmiyor
+```
+
+**Ders.** "Fonksiyon asimptotiktir" gibi matematiksel doğru ifadeler, kayan
+nokta aritmetiğinde doğrulanmadan dokümana yazılmamalı. AI çıktısındaki hata
+mantık hatası değil, **uygulama bağlamının atlanmasıydı**; bu tür hatalar
+yalnızca çalıştırarak yakalanır.
+
+**Commit.** `faz02: mimari, veri modeli ve ADR kararlari`
+
+---
+
+## AIL-006 · 2026-12-21 · Faz 02 · Asenkron çalışma için broker önerisi
+
+**Görev.** FR-8 (asenkron çalışma) için teknoloji seç.
+
+**Prompt özeti.** "Analiz işi API isteğini bloklamamalı, durum takibi ve hata
+durumu olmalı. Seçenekleri karşılaştır."
+
+**Öneri.** AI, Celery + Redis kombinasyonunu birincil öneri olarak sundu
+(olgun, yaygın, yeniden deneme desteği var).
+
+**Karar.** **Reddedildi.**
+
+**Gerekçe.** İki gereksinim ihlali: NFR-4 "sıfırdan kurulum 3 komutla çalışır"
+şartı harici bir broker servisiyle bozulur; ayrıca gereksinimler bölüm 6'da
+dağıtık çalışma açıkça **kapsam dışı**. Gereksinim "bloklamamak", "ölçeklenmek"
+değil. Süreç içi `asyncio` kuyruğu + veritabanında tutulan iş durumu bu
+gereksinimi karşılıyor ve ek bağımlılık getirmiyor.
+
+**Düzeltilmiş karar.** `JobQueue` portu tanımlandı; süreç içi asyncio adaptörü
+varsayılan. Ölçekleme gerekirse Celery, çekirdek değişmeden ikinci adaptör
+olarak eklenebilir. Karar ADR-3 olarak yazıldı.
+
+**Doğrulama.** Faz 04'te `docker compose up` sonrası kurulum adımı sayılacak;
+3 komut şartı ölçülecek.
+
+**Commit.** `faz02: mimari, veri modeli ve ADR kararlari`

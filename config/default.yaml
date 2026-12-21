@@ -1,0 +1,63 @@
+# Phantom Core — varsayılan yapılandırma
+# Hiçbir eşik kodda sabit değildir (REQUIREMENTS FR-3.5).
+# Bu dosyanın kanonik hash'i çalıştırma parmak izine girer (ARCHITECTURE §11).
+
+ruleset_version: "1.0.0"
+
+ingest:
+  # Sözleşme dışı event_type reddedilmez; 'unknown' olarak işlenir (Q-3).
+  reject_unknown_event_type: false
+  timestamp_formats: ["%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ"]
+
+correlation:
+  window_seconds: 300
+  failed_login_threshold: 3
+  spray_distinct_actors: 5
+  lateral_distinct_assets: 2
+  stages:
+    recon_access: [login_failed]
+    access: [login_success]
+    post_access: [file_changed, error, privilege_change]
+
+risk:
+  tau: 45.0
+  volume_reference: 10
+  rate_reference_per_min: 10.0
+  recency_half_life_hours: 72
+  max_stages: 3
+  weights:
+    severity_base: 25.0
+    volume: 20.0
+    velocity: 15.0
+    asset_criticality: 10.0
+    chain_depth: 20.0
+    baseline_deviation: 10.0
+    recency_decay: 10.0
+  levels:
+    low: 20
+    medium: 40
+    high: 60
+    critical: 80
+
+assets:
+  default_criticality: 0.5
+  criticality:
+    LAB-01: 0.8
+    LAB-02: 0.5
+
+plugins:
+  enabled:
+    - failed_login_threshold
+    - post_access_activity
+
+storage:
+  database_url: "sqlite:///phantom_core.db"
+
+api:
+  host: "127.0.0.1"
+  port: 8000
+  max_workers: 2
+
+logging:
+  level: "INFO"
+  format: "json"

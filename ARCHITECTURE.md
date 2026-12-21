@@ -1,0 +1,717 @@
+# ARCHITECTURE — Phantom Core
+
+**Sürüm:** 0.2.0-draft · Faz 02 çıktısı
+**Tarih:** 2026-12-21
+**Önkoşul:** [REQUIREMENTS.md](REQUIREMENTS.md)
+
+---
+
+## 1. Mimari hedef
+
+Gereksinim dokümanındaki iki madde mimariyi belirliyor:
+
+- **US-06 / FR-2.1:** Yeni analiz eklentisi, çekirdek kodu değiştirilmeden eklenebilmeli.
+- **FR-5.2:** Veritabanı değişimi çekirdeği etkilememeli.
+
+Bu iki madde "iyi olsa güzel olur" cinsinden değil; **kabul ölçütü git diff ile
+kanıtlanacak** maddeler. Dolayısıyla mimari, bu ayrışmayı bir kural (convention)
+olarak değil, **yapısal garanti** olarak vermek zorunda.
+
+---
+
+## 2. İki mimari alternatif ve karar
+
+### Alternatif A — Klasik katmanlı mimari
+
+```
+api/  →  services/  →  repositories/  →  sqlite
+```
+
+Her katman bir alttakini doğrudan import eder.
+
+| | |
+|---|---|
+| **Avantaj** | Az dosya, düşük soyutlama, hızlı başlangıç; küçük ekipte okunması kolay |
+| **Risk** | `services` doğrudan `repositories.sqlite` import eder; PostgreSQL'e geçiş servis katmanına dokunur (FR-5.2 ihlali). Eklentiler çekirdek tarafından concrete modül olarak import edilir; yeni eklenti `engine.py` değişikliği gerektirir (US-06 ihlali) |
+| **Maliyet** | Başlangıç maliyeti en düşük; değişiklik maliyeti her yeni eklenti/veritabanıyla artar |
+| **Test** | Servis testleri gerçek veritabanı ister; birim testi yavaşlar |
+
+### Alternatif B — Hexagonal (ports & adapters)
+
+```
+            ┌──────────── adapters (dışarı) ────────────┐
+   CSV/JSON │                                            │ FastAPI
+   SQLite   │   ports (Protocol)  ←  core  →  domain      │ JSON/CSV rapor
+            └────────────────────────────────────────────┘
+```
+
+`domain` ve `core` yalnızca `ports` altındaki `Protocol` tiplerini tanır.
+Tüm somut gerçekleştirimler (dosya okuyucu, SQLite, HTTP, rapor yazıcı)
+adaptördür ve bağımlılık **içeri doğru** akar.
+
+| | |
+|---|---|
+| **Avantaj** | Eklenti eklemek çekirdeği değiştirmez — bu bir yapısal sonuç, disiplin meselesi değil. İki içe aktarım biçimi ve iki veritabanı seçeneği yalnızca adaptör. Birim testleri bellek içi sahte (fake) adaptörlerle veritabanısız koşar |
+| **Risk** | Daha fazla dosya ve bir kademe dolaylılık; bağımlılık bağlama (composition root) gerekir; küçük projede fazla mühendislik görünebilir |
+| **Maliyet** | Başlangıçta ~1 gün ek iş (port tanımları + bağlama); sonrasında her yeni adaptör sabit maliyet |
+| **Test** | Çekirdek testleri altyapısız; entegrasyon testleri yalnızca adaptörler için |
+
+### Alternatif C — Olay güdümlü boru hattı (mesaj kuyruğu) — *reddedildi*
+
+Her aşama (ingest / analyze / correlate / risk) ayrı tüketici, aralarında broker.
+
+**Red gerekçesi:** Gereksinimlerde dağıtık çalışma **kapsam dışı** (bölüm 6).
+Broker bağımlılığı (Redis/RabbitMQ) kurulumu "3 komutla çalışır" (NFR-4)
+şartını bozar ve CI'ya servis bağımlılığı ekler. Asenkronluk gereksinimi
+"API isteğini bloklamamak" (FR-8.1) ile sınırlı; bunun için broker gerekmez.
+
+### ADR-1 — Karar: **Alternatif B (hexagonal)**
+
+**Gerekçe.** Projenin iki kabul ölçütü doğrudan bağımlılık yönüyle ilgili
+(US-06, FR-5.2). Katmanlı mimaride bu ölçütler ancak geliştiricinin dikkatiyle
+korunur ve bir import satırıyla sessizce bozulabilir. Hexagonal mimaride
+çekirdeğin adaptörleri import etmemesi testle zorlanabilir hale gelir
+(`tests/unit/test_dependency_boundaries.py`: `phantom_core.domain` ve
+`phantom_core.core` modüllerinin import grafiğinde hiçbir adaptör modülü
+bulunmamalı).
+
+**Kabul edilen bedel.** Dosya sayısı ve bir kademe dolaylılık. Bu bedel,
+gereksinimlerdeki genişletme maddeleri (EK-5, EK-6) iki ayrı adaptör daha
+eklediği için zaten amorti ediliyor.
+
+---
+
+## 3. Bileşen görünümü
+
+```mermaid
+flowchart LR
+    subgraph adapters_in["Girdi adaptörleri"]
+        CSV[CsvEventSource]
+        JSON[JsonEventSource]
+        AIT[RawLogAdapter · EK-6]
+    end
+
+    subgraph core["Çekirdek · altyapı tanımaz"]
+        ENG[AnalysisEngine]
+        COL[DataCollector<br/>doğrulama · normalleştirme · tekilleştirme]
+        PM[PluginManager]
+        COR[CorrelationEngine<br/>olay grafiği]
+        RSK[RiskEngine<br/>katkı bazlı puanlama]
+        FP[RunFingerprint · EK-3]
+    end
+
+    subgraph domain["Domain · saf tipler"]
+        MODELS[Event · Finding · Incident<br/>Contribution · RiskScore · RunMeta]
+    end
+
+    subgraph plugins["Analiz eklentileri"]
+        P1[failed_login_threshold]
+        P2[post_access_activity]
+        PN[… yeni eklenti]
+    end
+
+    subgraph adapters_out["Çıktı adaptörleri"]
+        DB[(SqliteRepository)]
+        REP[Json/CsvReportWriter]
+        API[FastAPI · /api/v1]
+        JOB[AsyncioJobQueue]
+    end
+
+    CSV --> COL
+    JSON --> COL
+    AIT --> COL
+    COL --> ENG
+    ENG --> PM --> plugins
+    plugins --> ENG
+    ENG --> COR --> RSK --> ENG
+    ENG --> FP
+    ENG --> DB
+    ENG --> REP
+    API --> JOB --> ENG
+    core -.kullanır.-> domain
+```
+
+**Okuma kuralı:** Ok yönü bağımlılık yönüdür. `core` ve `domain` kutularından
+dışarı çıkan hiçbir `import` yoktur; adaptörler içeriyi import eder, tersi değil.
+
+### 3.1 Modül sorumlulukları
+
+| Modül | Paket | Sorumluluk | Bağımlılık |
+|---|---|---|---|
+| Domain | `phantom_core.domain` | Değişmez veri tipleri ve alan hataları | yalnızca stdlib |
+| Ports | `phantom_core.ports` | `Protocol` arayüzleri | yalnızca `domain` |
+| Core Engine | `phantom_core.core.engine` | Akışı yürütür, durum ve hata iletir | `domain`, `ports` |
+| Data Collector | `phantom_core.ingest.collector` | Şema/tip kontrolü, normalleştirme, tekilleştirme | `domain`, `ports` |
+| Plugin Manager | `phantom_core.plugins.manager` | Eklenti keşfi ve konfigden seçim | `ports` |
+| Correlation | `phantom_core.correlate.graph` | Olay grafiği, bileşenler, zincir örüntüleri | `domain` |
+| Risk | `phantom_core.risk.model` | Katkı üretimi, doygunluk, gerekçe | `domain` |
+| Persist | `phantom_core.persist.sqlite` | Repository gerçekleştirimi, şema göçü | `ports`, `sqlite3` |
+| Report | `phantom_core.report` | JSON/CSV serileştirme | `domain`, `ports` |
+| API | `phantom_core.api` | HTTP uçları, iş başlatma, hata eşleme | `ports`, FastAPI |
+| Observability | `phantom_core.observability` | Yapılandırılmış log, `run_id` bağlamı | stdlib |
+
+---
+
+## 4. Veri modeli
+
+### 4.1 Domain tipleri
+
+```python
+@dataclass(frozen=True, slots=True)
+class Event:
+    event_id: str
+    timestamp: datetime      # tz-aware, UTC
+    source: str
+    asset_id: str
+    event_type: str
+    severity: int            # 0-4
+    actor: str
+
+@dataclass(frozen=True, slots=True)
+class RejectedRecord:
+    line_no: int
+    raw: Mapping[str, str]
+    reasons: tuple[str, ...]      # birden fazla ihlal aynı anda raporlanır
+
+@dataclass(frozen=True, slots=True)
+class Contribution:
+    name: str                # "severity_base", "volume", ...
+    value: float             # imzalı; negatif olabilir
+    weight: float
+    inputs: Mapping[str, float | str]
+    reason: str              # şablondan deterministik üretilir
+
+@dataclass(frozen=True, slots=True)
+class RiskScore:
+    raw: float               # katkıların toplamı (doygunluk öncesi)
+    score: float             # 0-100
+    level: str               # info | low | medium | high | critical
+    contributions: tuple[Contribution, ...]
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    finding_id: str          # içerik türevli, run'dan bağımsız
+    rule_id: str
+    plugin: str
+    title: str
+    evidence: tuple[str, ...]        # event_id listesi, sıralı
+    incident_id: str | None
+    risk: RiskScore
+
+@dataclass(frozen=True, slots=True)
+class Incident:
+    incident_id: str
+    actors: frozenset[str]
+    assets: frozenset[str]
+    started_at: datetime
+    ended_at: datetime
+    stages: tuple[str, ...]          # recon_access | access | post_access
+    event_ids: tuple[str, ...]
+```
+
+**`finding_id` neden run'dan bağımsız:** `sha256(rule_id | "\x00".join(sorted(evidence)))[:16]`.
+Aynı veri aynı bulgu kimliğini üretir; bu hem tekrar çalıştırmada kayıt
+katlanmasını engeller (AC-6) hem de iki çalıştırmanın karşılaştırılmasını
+mümkün kılar (US-08).
+
+### 4.2 Veritabanı şeması
+
+```sql
+CREATE TABLE runs (
+    run_id          TEXT PRIMARY KEY,
+    fingerprint     TEXT NOT NULL UNIQUE,
+    created_at      TEXT NOT NULL,
+    status          TEXT NOT NULL CHECK (status IN
+                      ('queued','running','completed','failed')),
+    data_hash       TEXT NOT NULL,
+    config_hash     TEXT NOT NULL,
+    ruleset_version TEXT NOT NULL,
+    code_version    TEXT NOT NULL,
+    reference_time  TEXT,
+    valid_count     INTEGER NOT NULL DEFAULT 0,
+    duplicate_count INTEGER NOT NULL DEFAULT 0,
+    invalid_count   INTEGER NOT NULL DEFAULT 0,
+    error_code      TEXT,
+    error_message   TEXT
+);
+
+CREATE TABLE events (
+    run_id     TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    event_id   TEXT NOT NULL,
+    timestamp  TEXT NOT NULL,
+    source     TEXT NOT NULL,
+    asset_id   TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    severity   INTEGER NOT NULL CHECK (severity BETWEEN 0 AND 4),
+    actor      TEXT NOT NULL,
+    PRIMARY KEY (run_id, event_id)
+);
+CREATE INDEX idx_events_actor_time ON events(run_id, actor, timestamp);
+CREATE INDEX idx_events_asset_time ON events(run_id, asset_id, timestamp);
+
+CREATE TABLE rejected_records (
+    run_id   TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    line_no  INTEGER NOT NULL,
+    raw      TEXT NOT NULL,
+    reasons  TEXT NOT NULL,
+    PRIMARY KEY (run_id, line_no)
+);
+
+CREATE TABLE incidents (
+    run_id      TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    incident_id TEXT NOT NULL,
+    actors      TEXT NOT NULL,
+    assets      TEXT NOT NULL,
+    started_at  TEXT NOT NULL,
+    ended_at    TEXT NOT NULL,
+    stages      TEXT NOT NULL,
+    PRIMARY KEY (run_id, incident_id)
+);
+
+CREATE TABLE findings (
+    run_id         TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    finding_id     TEXT NOT NULL,
+    incident_id    TEXT,
+    rule_id        TEXT NOT NULL,
+    plugin         TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    level          TEXT NOT NULL,
+    score          REAL NOT NULL CHECK (score BETWEEN 0 AND 100),
+    raw_score      REAL NOT NULL,
+    PRIMARY KEY (run_id, finding_id)
+);
+
+CREATE TABLE finding_evidence (
+    run_id     TEXT NOT NULL,
+    finding_id TEXT NOT NULL,
+    event_id   TEXT NOT NULL,
+    position   INTEGER NOT NULL,
+    PRIMARY KEY (run_id, finding_id, event_id),
+    FOREIGN KEY (run_id, finding_id) REFERENCES findings(run_id, finding_id)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE contributions (
+    run_id     TEXT NOT NULL,
+    finding_id TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    value      REAL NOT NULL,
+    weight     REAL NOT NULL,
+    inputs     TEXT NOT NULL,
+    reason     TEXT NOT NULL,
+    PRIMARY KEY (run_id, finding_id, name),
+    FOREIGN KEY (run_id, finding_id) REFERENCES findings(run_id, finding_id)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE plugin_runs (
+    run_id      TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    plugin      TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('ok','failed','skipped')),
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    findings    INTEGER NOT NULL DEFAULT 0,
+    error       TEXT,
+    PRIMARY KEY (run_id, plugin)
+);
+
+-- Taban çizgisi: Welford birikimli istatistik (EK-2 için)
+CREATE TABLE baselines (
+    scope TEXT NOT NULL,          -- 'actor_asset' | 'asset' | 'actor'
+    key   TEXT NOT NULL,
+    rule_id TEXT NOT NULL,
+    n     INTEGER NOT NULL,
+    mean  REAL NOT NULL,
+    m2    REAL NOT NULL,
+    PRIMARY KEY (scope, key, rule_id)
+);
+
+CREATE TABLE schema_version (version INTEGER NOT NULL);
+```
+
+**Tekrar kontrolü (FR-5.3).** `runs.fingerprint` üzerinde `UNIQUE` kısıtı var.
+Aynı parmak izli ikinci çalıştırma yeni satır açmaz; var olan `run_id` döner ve
+bulgular `INSERT OR REPLACE` ile aynı anahtarlara yazılır. Sonuç: tekrar
+çalıştırmada kayıt sayısı sabit kalır.
+
+---
+
+## 5. Veri akışı
+
+```mermaid
+sequenceDiagram
+    participant C as İstemci
+    participant A as API
+    participant Q as JobQueue
+    participant E as AnalysisEngine
+    participant D as DataCollector
+    participant P as Plugins
+    participant R as Correlation+Risk
+    participant S as SqliteRepository
+
+    C->>A: POST /api/v1/analyses
+    A->>S: run kaydı (status=queued)
+    A->>Q: işi kuyruğa al
+    A-->>C: 202 {run_id, status:queued}
+    Q->>E: çalıştır(run_id)
+    E->>S: status=running
+    E->>D: oku + doğrula + normalleştir + tekilleştir
+    D-->>E: geçerli olaylar, tekrarlar, reddedilenler
+    E->>S: olayları ve reddedilenleri yaz
+    E->>P: her eklentiyi izole çalıştır
+    P-->>E: bulgular (+ hatalı eklenti işaretlenir)
+    E->>R: olay grafiği → incident → katkı bazlı puan
+    R-->>E: puanlanmış bulgular
+    E->>S: incident, finding, evidence, contribution yaz
+    E->>S: status=completed + sayımlar + parmak izi
+    C->>A: GET /api/v1/analyses/{run_id}/findings
+    A->>S: sorgula
+    A-->>C: 200 bulgular + gerekçeler
+```
+
+**Hata yolu.** Eklenti hatası akışı durdurmaz (`plugin_runs.status='failed'`).
+Geçersiz veri akışı durdurmaz (`rejected_records`). Yalnızca kaynak okunamazsa
+veya depolama hata verirse çalıştırma `failed` olur ve `error_code` yazılır.
+
+---
+
+## 6. Korelasyon algoritması (EK-1)
+
+### 6.1 Neden grafik, neden tek boyutlu gruplama değil
+
+`groupby(actor, asset)` tek bir ilişki boyutu görür. Oysa:
+
+- **Yatay hareket:** aynı `actor`, **farklı** `asset_id` → aktöre göre gruplayınca
+  tek bulgu gibi görünür, varlığa göre gruplayınca iki ayrı bulguya bölünür.
+  İkisi de yanlış.
+- **Parola püskürtme:** aynı `asset_id`, **farklı** `actor` → aktöre göre
+  gruplayınca her aktör eşiğin altında kalır ve hiçbir şey görünmez.
+
+Grafik her iki kenar tipini aynı anda taşıdığı için bu iki örüntü de tek yapıda
+çıkar.
+
+### 6.2 Kuruluş
+
+- **Düğüm:** doğrulanmış olay.
+- **Kenar:** `|t_i − t_j| ≤ W` **ve** (`actor_i = actor_j` **veya** `asset_i = asset_j`).
+- **Bileşen:** birleştirme-bulma (union-find) ile bağlı bileşenler → `Incident`.
+
+**Karmaşıklık.** Saf kurulum O(n²). Uygulama, olayları `actor` ve `asset_id`
+kovalarına ayırıp her kovayı zamana göre sıralar ve kayan pencere içinde
+komşuları bağlar: **O(n log n)**. Tam grafik maddileştirilmez; yalnızca
+union-find yapısı tutulur.
+
+**Determinizm.** Olaylar `(timestamp, event_id)` ikilisine göre sıralı işlenir ve
+bileşen temsilcisi bileşendeki en küçük `event_id` seçilir. Böylece `incident_id`
+çalıştırmadan çalıştırmaya değişmez — küme/sözlük yineleme sırası sonuca giremez.
+
+### 6.3 Aşama sınıflandırması
+
+| Aşama | Olay tipleri (konfigden) |
+|---|---|
+| `recon_access` | `login_failed` |
+| `access` | `login_success` |
+| `post_access` | `file_changed`, `error`, `privilege_change` |
+
+### 6.4 Örüntüler
+
+| Kod | Örüntü | Koşul | Kaynak |
+|---|---|---|---|
+| P-1 | Başarısız giriş yığılması | aynı actor+asset, ≤5 dk içinde ≥3 `login_failed` | **rehberin asgari kuralı** |
+| P-2 | Yatay hareket | aynı actor, ≥2 farklı asset, en az bir `access` aşaması | EK-1 |
+| P-3 | Parola püskürtme | aynı asset, ≥N farklı actor `login_failed` | EK-1 |
+| P-4 | Başarılı ele geçirme zinciri | aynı actor: `recon_access`+ → `access` → `post_access`, zaman sıralı | EK-1 |
+
+P-1 asgari işlev olduğu için bağımsız bir eklenti olarak da çalışır; P-2…P-4
+grafik üzerinden üretilir.
+
+---
+
+## 7. Risk algoritması (EK-2)
+
+### 7.1 Katkılar
+
+Bulgu `F`, kanıt olayları `E` (|E| = n), kural eşiği `thr`, referans zaman `T₀`.
+
+| # | Katkı | Formül | İşaret | Neden |
+|---|---|---|---|---|
+| 1 | `severity_base` | `w₁ · max(sev)/4` | + | En kötü olay tabanı belirler |
+| 2 | `volume` | `w₂ · min(1, ln(1+n/thr) / ln(1+V))` | + | 3→6 artışı 300→600'den anlamlı; logaritmik |
+| 3 | `velocity` | `w₃ · min(1, rate/R)`, `rate = n/max(span_dk,1)` | + | 10 saniyede 3 deneme ≠ 5 dakikada 3 deneme (otomasyon) |
+| 4 | `asset_criticality` | `w₄ · (crit(asset) − 0.5) · 2` | ± | Tanımsız varlık nötr (Q-4) |
+| 5 | `chain_depth` | `w₅ · (stage_sayısı − 1)/(S_max − 1)` | + | Çok aşamalı olay gerçek ihlal işareti |
+| 6 | `baseline_deviation` | `w₆ · tanh(z/3)`, `z = (n − μ)/max(σ,1)` | ± | Hiç başarısız giriş görmeyen sunucudaki 5 deneme, kiosk'taki 5 denemeden ağır |
+| 7 | `recency_decay` | `−w₇ · (1 − e^(−Δt/H))` | − | Eski bulgu önceliği düşer; `Δt = T₀ − ended_at` |
+
+Taban çizgisi yoksa 6. katkı 0'dır ve gerekçesi *"taban çizgisi yok"* yazar —
+sessizce sıfır değil, **açıkça** sıfır.
+
+### 7.2 Sınırlama: doygunluk
+
+```
+S = max(0, Σ cᵢ)
+score = 100 · (1 − e^(−S/τ))
+```
+
+| Özellik | Sonuç | Doğrulama |
+|---|---|---|
+| `S` içinde monoton artan | Sıralama her zaman korunur | `scripts/risk_scale_check.py` |
+| `0 ≤ score ≤ 100` | Aralık şartı sağlanır | aynı betik |
+| Pratik tavan bastırılmıyor | Mevcut kural setinin pozitif katkı bütçesi `S_max = 100`; bu da `89.16` puana karşılık gelir | aynı betik |
+
+**Düzeltme (2026-12-21).** Bu bölümün ilk taslağında "fonksiyon asimptotiktir,
+hiçbir zaman 100'e ulaşmaz, dolayısıyla farklı iki `S` asla aynı puana oturmaz"
+yazıyordu. Betik çalıştırılınca bu iddianın **float64'te yanlış** olduğu görüldü:
+`τ = 45` için puan `S ≈ 1685` değerinden itibaren tam olarak `100.0` oluyor.
+İddia matematikte doğru, kayan noktada değil. Doğru ifade şudur:
+
+> Sıralama, `S < 1685` aralığında korunur. Mevcut kural setinin pozitif katkı
+> bütçesi `S_max = 100` olduğu için bu sınır gerçekçi hiçbir bulgu tarafından
+> zorlanmaz; ileride eklenecek katkılar bütçeyi 1685'in üzerine çıkarırsa `τ`
+> yeniden ayarlanmalıdır.
+
+Kayıt: `AI_USAGE_LOG.md` AIL-005.
+
+**`τ = 45` seçimi.** `S_max = 100` → `89.16` puan. Üstteki ~11 puanlık boşluk
+bilinçli bırakıldı: yeni bir katkı eklendiğinde tüm ölçeğin yeniden
+ayarlanması gerekmesin diye. Alternatif `τ = 60` denendi; `S_max` puanı `81.1`
+çıktığı için `critical` eşiği (80) neredeyse erişilemez hale geliyordu.
+
+**ADR-2 — Karar: klipleme yerine doygunluk.**
+`min(S, 100)` ile 10 başarısız giriş de 500 başarısız giriş de 100 puan alır ve
+analistin öncelik sırası yok olur. Bu, projenin tasarım tezine doğrudan aykırı.
+Doygunluk aynı aralığı sıralamayı kaybetmeden verir.
+*Bedel:* yüksek uçta çözünürlük azalır (90 ile 95 arasındaki fark küçük `S`
+farkına karşılık gelmez). Bu bilinçli: üst uçta ayrım zaten operasyonel olarak
+anlamsız, önemli olan 40 ile 70 arasının ayrışması.
+
+### 7.3 Determinizm (NFR-2)
+
+- Referans zaman `T₀` veriden türetilir (en geç olay zamanı) veya `--now` ile verilir.
+  **Duvar saati puanlamaya girmez.**
+- Katkı üretimi saf fonksiyondur: `score(events, config, T₀)`.
+- Kayan nokta toplama sırası sabittir (katkılar sabit sırada toplanır).
+- Raporda 2 ondalığa yuvarlanır; sıralama için tam hassasiyet veritabanında tutulur.
+
+### 7.4 Çalışılmış örnek — rehberin E01-E03 senaryosu
+
+Girdi: 3 × `login_failed`, `severity = 2`, `actor = u1`, `asset = LAB-01`
+(kritiklik 0.8), zaman aralığı 10:00-10:02 (span 2 dk), eşik 3.
+Incident E04 (`login_success`) ile birleştiği için aşama sayısı 2.
+Taban çizgisi yok. Referans zaman = 11:00 (en geç olay), yaş ≈ 1 saat.
+
+| Katkı | Değer | Gerekçe |
+|---|---:|---|
+| `severity_base` | +12.50 | En yüksek şiddet 2/4 |
+| `volume` | +5.78 | 3 olay, eşik 3 — eşiğin tam üstünde |
+| `velocity` | +2.25 | 1.5 olay/dk — otomasyon eşiğinin (10/dk) altında |
+| `asset_criticality` | +6.00 | LAB-01 kritikliği 0.8 (nötrün üstünde) |
+| `chain_depth` | +10.00 | 2 aşama: başarısız girişler + başarılı giriş |
+| `baseline_deviation` | +0.00 | Bu actor+asset için taban çizgisi yok |
+| `recency_decay` | −0.14 | Bulgu ≈1 saat eski (yarı ömür 72 saat) |
+| **S (toplam)** | **+36.39** | |
+| **Puan** | **55.46** | `100 · (1 − e^(−36.39/45))` → seviye `medium` |
+
+Bu sayılar `python scripts/risk_scale_check.py` ile yeniden üretilebilir.
+Faz 03'te aynı senaryo `tests/e2e/test_acceptance.py::test_acceptance_risk`
+içinde sabitlenecek.
+
+**Neden `medium` doğru sonuç:** Üç başarısız giriş ve ardından başarılı giriş,
+parolasını hatırlamakta zorlanan bir kullanıcıyla da açıklanabilir. `high`
+vermek yanlış pozitif maliyetini yükseltirdi. Aynı aktör ikinci bir varlıkta
+görünürse P-2 (yatay hareket) ayrı ve daha yüksek puanlı bir bulgu üretir.
+
+### 7.5 Seviye eşikleri (konfigden)
+
+| Puan | Seviye |
+|---|---|
+| < 20 | `info` |
+| 20-39 | `low` |
+| 40-59 | `medium` |
+| 60-79 | `high` |
+| ≥ 80 | `critical` |
+
+---
+
+## 8. Eklenti arayüzü
+
+```python
+class AnalysisPlugin(Protocol):
+    plugin_id: str
+    rule_ids: tuple[str, ...]
+    version: str
+
+    def configure(self, settings: Mapping[str, object]) -> None: ...
+
+    def analyze(self, events: Sequence[Event], ctx: AnalysisContext) -> Sequence[Finding]: ...
+```
+
+**Sözleşme (uyum testleriyle zorlanır, EK-5):**
+
+1. **Determinizm** — aynı girdi, aynı çıktı (sıra dahil).
+2. **Saflık** — girdi dizisini veya `Event` nesnelerini değiştirmez (tipler `frozen`).
+3. **Kanıt** — her `Finding`, yalnızca girdideki `event_id`'leri taşır.
+4. **Boş girdi** — boş dizi için boş sonuç, istisna değil.
+5. **İzolasyon** — eklenti istisnası çağıranı çökertmez; `PluginManager` yakalar,
+   `plugin_runs` tablosuna `failed` yazar.
+6. **Çekirdek bağımsızlığı** — eklenti yalnızca `domain` ve `ports` import eder.
+
+**Keşif.** `plugins/` altındaki modüller taranır ve `phantom_core.plugins` giriş
+noktası grubu okunur; etkin eklentiler `config/default.yaml` içindeki listeden
+seçilir. Yeni eklenti eklemek = bir dosya + bir konfig satırı. Çekirdekte
+değişiklik yok (US-06).
+
+---
+
+## 9. REST API taslağı
+
+Taban yol: `/api/v1`
+
+| Yöntem | Uç | Yanıt |
+|---|---|---|
+| `POST` | `/analyses` | `202` `{run_id, status}` |
+| `GET` | `/analyses/{run_id}` | `200` durum + sayımlar + parmak izi |
+| `GET` | `/analyses/{run_id}/findings` | `200` bulgular (`min_score`, `level` filtreleri) |
+| `GET` | `/analyses/{run_id}/incidents` | `200` olay zincirleri |
+| `GET` | `/analyses/{run_id}/report?format=json\|csv` | `200` rapor |
+| `GET` | `/runs` | `200` çalıştırma geçmişi |
+| `GET` | `/runs/diff?a=&b=` | `200` fark + farkın kaynağı (EK-3) |
+| `GET` | `/health` | `200` `{status, schema_version, code_version}` |
+
+### 9.1 İstek örneği
+
+```json
+POST /api/v1/analyses
+{
+  "source": { "type": "csv", "path": "data/samples/acceptance.csv" },
+  "config_overrides": { "correlation.window_seconds": 300 }
+}
+```
+
+### 9.2 Hata sözleşmesi (FR-7.6)
+
+```json
+{ "error_code": "VALIDATION_ERROR", "message": "...", "details": {...}, "run_id": null }
+```
+
+| `error_code` | HTTP | Anlam |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | İstek gövdesi sözleşmeye uymuyor |
+| `RUN_NOT_FOUND` | 404 | `run_id` yok |
+| `UNSUPPORTED_FORMAT` | 415 | `source.type` desteklenmiyor |
+| `SOURCE_UNREADABLE` | 422 | Dosya okunamadı veya ayrıştırılamadı |
+| `STORAGE_ERROR` | 503 | Veritabanı erişilemez |
+| `INTERNAL_ERROR` | 500 | Beklenmeyen hata (log'da `run_id` ile izlenir) |
+
+**Eklenti hatası HTTP hatası değildir.** Analiz tamamlanır; hatalı eklenti
+rapor gövdesinde `plugin_runs` altında `failed` olarak görünür. Gerekçe:
+tek bir kuralın çökmesi, diğer kuralların bulgularını görünmez yapmamalı.
+
+---
+
+## 10. Asenkron çalışma
+
+**ADR-3 — Karar: süreç içi `asyncio` iş kuyruğu.**
+
+*Alternatif:* Celery + Redis.
+*Red gerekçesi:* Harici broker, NFR-4 (3 komutla kurulum) ve CI'da servis
+bağımsızlığı şartlarını bozar; dağıtık çalışma kapsam dışı.
+*Karar:* `asyncio.Queue` + sınırlı sayıda işçi görev. İş durumu **veritabanında**
+tutulur, bellekte değil — süreç yeniden başlasa da `queued`/`running` işler
+görünür kalır ve açılışta `running` durumunda kalmış işler `failed` olarak
+işaretlenir (orphan recovery).
+*Bedel:* tek süreç sınırı. Gereksinim "bloklamamak" olduğu için yeterli;
+ölçekleme gerekirse `JobQueue` portu arkasında Celery adaptörü eklenir.
+
+---
+
+## 11. Çalıştırma parmak izi (EK-3)
+
+```
+fingerprint = sha256(
+    data_hash | config_hash | ruleset_version | code_version
+)
+```
+
+| Bileşen | Kaynak |
+|---|---|
+| `data_hash` | Normalleştirilmiş olayların kanonik serileştirmesinin hash'i (dosya adı ve satır sırası dahil değil) |
+| `config_hash` | Etkin konfigürasyonun kanonik JSON hash'i |
+| `ruleset_version` | Etkin eklentilerin `plugin_id@version` listesi |
+| `code_version` | Paket sürümü + varsa git commit |
+
+`data_hash` dosya adından ve satır sırasından bağımsızdır: aynı olay kümesi
+farklı sırada verilse de aynı hash çıkar. Böylece "aynı veri" iddiası biçimsel
+olarak tanımlı hale gelir.
+
+`runs diff A B` çıktısı: eklenen / kaybolan / puanı değişen bulgular **ve**
+hangi parmak izi bileşeninin farklı olduğu. Böylece "puan neden değişti?"
+sorusunun cevabı tahmin değil, kayıt olur.
+
+---
+
+## 12. Konfigürasyon
+
+```yaml
+# config/default.yaml
+correlation:
+  window_seconds: 300
+  spray_distinct_actors: 5
+  stages:
+    recon_access: [login_failed]
+    access:       [login_success]
+    post_access:  [file_changed, error, privilege_change]
+
+risk:
+  tau: 45.0
+  volume_reference: 10
+  rate_reference_per_min: 10.0
+  recency_half_life_hours: 72
+  weights:
+    severity_base:      25.0
+    volume:             20.0
+    velocity:           15.0
+    asset_criticality:  10.0
+    chain_depth:        20.0
+    baseline_deviation: 10.0
+    recency_decay:      10.0
+  levels: { low: 20, medium: 40, high: 60, critical: 80 }
+
+assets:
+  criticality:
+    LAB-01: 0.8
+    LAB-02: 0.5
+  default: 0.5
+
+plugins:
+  enabled: [failed_login_threshold, post_access_activity]
+```
+
+Hiçbir eşik kodda sabit değildir (FR-3.5). Konfigürasyon `config_hash` üzerinden
+parmak izine girer; ayar değişikliği sonucu değiştirir ve bu değişiklik
+izlenebilir olur.
+
+---
+
+## 13. Bağımlılık sınırlarının testle zorlanması
+
+`tests/unit/test_dependency_boundaries.py`:
+
+1. `phantom_core.domain` import grafiğinde yalnızca stdlib bulunur.
+2. `phantom_core.core` ve `phantom_core.correlate`, `phantom_core.risk`
+   grafiklerinde `persist`, `api`, `report` **bulunmaz**.
+3. Her etkin eklentinin import grafiği `domain` ve `ports` dışına çıkmaz.
+
+Bu üç test, ADR-1'in gerekçesini iddia olmaktan çıkarıp kanıta çevirir.
+
+---
+
+## 14. Karar özeti
+
+| ADR | Karar | Reddedilen | Ana gerekçe |
+|---|---|---|---|
+| ADR-1 | Hexagonal mimari | Katmanlı, olay güdümlü | US-06 ve FR-5.2 yapısal garanti ister |
+| ADR-2 | Doygunluk sınırlaması | Klipleme | Klipleme öncelik sırasını yok eder |
+| ADR-3 | Süreç içi asyncio kuyruk | Celery + Redis | Broker kurulum ve CI şartlarını bozar |
+| ADR-4 | SQLite + repository portu | Doğrudan PostgreSQL | Sıfır işletim; Postgres adaptör olarak açık kalır |
+| ADR-5 | Olay grafiği + union-find | Tek boyutlu gruplama | Yatay hareket ve püskürtme gruplamada görünmez |
+| ADR-6 | Veriden türeyen referans zaman | `datetime.now()` | Duvar saati tekrarlanabilirliği bozar |

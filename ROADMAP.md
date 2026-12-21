@@ -26,15 +26,22 @@ dışı başlığı yazılı. → **Karşılandı.**
 
 | Çıktı | Durum |
 |---|---|
-| ARCHITECTURE.md — bileşen diyagramı, veri akışı | ⬜ |
-| Veritabanı şeması (events, findings, incidents, runs, contributions) | ⬜ |
-| Port/arayüz tanımları (domain tipleri, protokoller) | ⬜ |
-| API taslağı (uçlar, istek/yanıt şemaları, hata kodları) | ⬜ |
-| **İki mimari alternatif** ve gerekçeli karar (ADR-1) | ⬜ |
-| Eklenti arayüzü sözleşmesi | ⬜ |
+| ARCHITECTURE.md — bileşen diyagramı, veri akışı | ✅ |
+| Veritabanı şeması (events, findings, incidents, runs, contributions, baselines) | ✅ |
+| Port/arayüz tanımları (domain tipleri, protokoller) | ✅ |
+| API taslağı (uçlar, istek/yanıt şemaları, hata kodları) | ✅ |
+| **İki mimari alternatif** ve gerekçeli karar (ADR-1) | ✅ |
+| Eklenti arayüzü sözleşmesi | ✅ |
+| Varsayılan yapılandırma (`config/default.yaml`) | ✅ |
+| Risk ölçeği doğrulama betiği (`scripts/risk_scale_check.py`) | ✅ |
 
 **Faz çıkış ölçütü:** Bir modülün sorumluluğu diyagramda ve kodda aynı yerde
-izlenebiliyor; her mimari karar yazılı gerekçeye sahip.
+izlenebiliyor; her mimari karar yazılı gerekçeye sahip. → **Karşılandı.**
+
+**Not:** Faz 02, planlanan 23-24 Aralık yerine 21 Aralık'ta tamamlandı. Kazanılan
+süre EK-1 … EK-6 özgün katkılarına ve Faz 05'in yılbaşına denk gelen kısmına
+aktarıldı. Faz 02'de bir doküman iddiası çalıştırılarak yanlışlandı ve düzeltildi
+(bkz. AI_USAGE_LOG AIL-005).
 
 ---
 
