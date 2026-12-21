@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 386 geçiyor · satır kapsamı %92 |
+| **Test** | 426 geçiyor · satır kapsamı %92 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 11 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -239,6 +239,7 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 | `POST` | `/api/v1/analyses` | Analiz başlatır → `202` + `run_id` |
 | `GET` | `/api/v1/analyses/{run_id}` | Durum, sayımlar, parmak izi |
 | `GET` | `/api/v1/analyses/{run_id}/findings` | Bulgular (`min_score`, `level` filtreleri) |
+| `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/explanation` | Bulgunun sade dille açıklaması (ADR-14) |
 | `GET` | `/api/v1/analyses/{run_id}/incidents` | Olay zincirleri |
 | `GET` | `/api/v1/analyses/{run_id}/report` | `?format=json\|csv\|attack-layer\|pdf` |
 | `GET` | `/api/v1/runs` | Çalıştırma geçmişi |
@@ -247,8 +248,37 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 | `GET` | `/api/v1/sources` | Okunabilir olay dosyaları |
 | `GET` | `/dashboard` | Web paneli |
 
-Analiz işi isteği bloklamaz; durum veritabanında tutulur, süreç yeniden başlasa
-da kaybolmaz.
+Analiz işi isteği bloklamaz. İş, kimliği verildiği anda veritabanına yazılır:
+kuyruktayken de sorgulanabilir, veri okunmadan başarısız olursa nedenini söyler,
+sunucu yeniden başlarsa yarım kalan iş sessizce kaybolmaz, "başarısız" olarak
+işaretlenir (AIL-028).
+
+### AI destekli açıklama (ADR-14)
+
+`GET /api/v1/analyses/{run_id}/findings/{finding_id}/explanation`, panelde
+**Açıkla** düğmesi, komut satırında `phantom-core explain RUN_ID [FINDING_ID]`.
+
+Varsayılan olarak katkı tablosundan **kural tabanlı** bir paragraf üretir.
+`explain.enabled: true` ile Ollama uyumlu **yerel** bir model kullanılır:
+
+- Puanı, seviyeyi ve parmak izini asla değiştirmez; açıklama karar girdisi değil.
+- Model adresi bu makinede olmak zorunda (`127.0.0.1`, `::1`, `localhost`);
+  başka bir adres yazılırsa sunucu hiç başlamaz. Yönlendirme izlenmez. Bulgu
+  makineden çıkmaz.
+- Çıktı gösterilmeden **doğrulanır**: metindeki her sayı ve her kural/ATT&CK
+  kimliği bulguda geçmeli, "puan X" iddiası gerçek puanla eşleşmeli. Uyuşmayan
+  kısım "doğrulanamayan" diye işaretlenir, gizlenmez.
+- Bulgu başlıkları girdi dosyasından gelen adlar taşır, yani komut enjeksiyonu
+  veriden gelebilir. Veri modele ayrı bir blokta "talimat değil, veri" diye
+  verilir ve dönen metin yine aynı doğrulamadan geçer.
+- Model yoksa ya da cevap vermezse kural tabanlı metne düşer ve bunu söyler.
+
+```yaml
+explain:
+  enabled: true
+  endpoint: "http://127.0.0.1:11434"   # ollama serve
+  model: "llama3.1"
+```
 
 ### API anahtarları ve roller (ADR-13)
 
@@ -440,17 +470,17 @@ Bağımlılık **içeri** akar. `domain` ve `core` hiçbir adaptör modülü imp
 bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan bir
 kural.
 
-Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on üç
-mimari karar (ADR-1 … ADR-13) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on dört
+mimari karar (ADR-1 … ADR-14) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Testler
 
 ```bash
-pytest                                      # 386 test
-pytest -m unit                              # 221 (Hypothesis özellik testleri dahil)
-pytest -m integration                       # 149
+pytest                                      # 426 test
+pytest -m unit                              # 253 (Hypothesis özellik testleri dahil)
+pytest -m integration                       # 157
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 9  (senaryo kütüphanesi + ölçekte kalite)
 python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
@@ -483,10 +513,10 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-13 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-14 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 26 kayıt, **21'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 29 kayıt, **24'ü ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |

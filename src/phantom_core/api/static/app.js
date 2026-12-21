@@ -177,7 +177,8 @@ async function pollUntilDone(runId) {
       if (run.status === "completed" || run.status === "failed") return run;
       setStatus(run.status === "running" ? "çalışıyor…" : "kuyrukta…");
     } catch (error) {
-      // The run row appears once the worker starts; a 404 before that is expected.
+      // Jobs are visible from submission (AIL-028); tolerate a 404 anyway so an
+      // older server keeps working with this panel.
       if (!String(error.message).startsWith("RUN_NOT_FOUND")) throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
@@ -341,9 +342,37 @@ function selectFinding(findingId) {
   renderDetail(state.findings.find((f) => f.finding_id === findingId) || null);
 }
 
+async function explainSelected() {
+  const finding = state.findings.find((f) => f.finding_id === state.selected);
+  if (!finding || !state.current) return;
+  const button = $("explain-button");
+  button.disabled = true;
+  button.textContent = "Açıklanıyor…";
+  try {
+    const path = "/analyses/" + encodeURIComponent(state.current) + "/findings/" +
+      encodeURIComponent(finding.finding_id) + "/explanation";
+    const result = await api(path);
+    if (state.selected !== finding.finding_id) return;
+    $("explain-text").textContent = result.text;
+    const parts = [result.source.startsWith("llm:") ? "Kaynak: yerel model " + result.source.slice(4) : "Kaynak: kural tabanlı"];
+    if (!result.verified) parts.push("Doğrulanamayan: " + result.unverified.join(", "));
+    for (const note of result.notes || []) parts.push(note);
+    parts.push(result.disclaimer);
+    $("explain-meta").textContent = parts.join(" · ");
+    $("explain-box").classList.toggle("unverified", !result.verified);
+    $("explain-box").hidden = false;
+  } catch (error) {
+    if (!(error instanceof AuthError)) setStatus(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Açıkla";
+  }
+}
+
 function renderDetail(finding) {
   $("detail-empty").hidden = Boolean(finding);
   $("detail-body").hidden = !finding;
+  $("explain-box").hidden = true;
   if (!finding) return;
 
   $("detail-title").textContent = finding.title;
@@ -541,6 +570,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("key-input").value = "";
     try { await loadEverything(); } catch (error) { if (!(error instanceof AuthError)) setStatus(error.message, "error"); }
   });
+  $("explain-button").addEventListener("click", explainSelected);
   for (const id of ["download-json", "download-csv", "download-pdf"]) {
     $(id).addEventListener("click", download);
   }

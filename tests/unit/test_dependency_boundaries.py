@@ -28,6 +28,7 @@ ADAPTER_MODULES = (
     "phantom_core.report",
     "phantom_core.ingest.readers",
     "phantom_core.ingest.syslog_auth",
+    "phantom_core.explain",
 )
 
 

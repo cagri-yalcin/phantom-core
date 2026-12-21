@@ -245,3 +245,25 @@ def test_pdf_report_is_served_as_a_download(client: Any, acceptance_csv: Path) -
     assert "attachment" in response.headers["content-disposition"]
     assert response.content.startswith(b"%PDF")
 
+
+
+def test_explanation_endpoint_defaults_to_the_template(client: Any, acceptance_csv: Path) -> None:
+    run_id = _start(client, acceptance_csv)
+    _wait_for_completion(client, run_id)
+    finding = client.get(f"/api/v1/analyses/{run_id}/findings").json()["findings"][0]
+    url = f"/api/v1/analyses/{run_id}/findings/{finding['finding_id']}/explanation"
+    body = client.get(url).json()
+    assert body["source"] == "template" and body["verified"] is True
+    assert f"{finding['score']:.2f}" in body["text"]
+    missing = client.get(f"/api/v1/analyses/{run_id}/findings/nope/explanation")
+    assert missing.status_code == 404
+
+
+def test_a_remote_explain_endpoint_stops_the_server_from_starting(
+    settings: dict[str, Any], database: Path
+) -> None:
+    from phantom_core.domain.errors import ConfigurationError
+
+    remote = {**settings, "explain": {"enabled": True, "endpoint": "http://203.0.113.5:11434"}}
+    with pytest.raises(ConfigurationError, match="on this machine"):
+        create_app(remote, database)

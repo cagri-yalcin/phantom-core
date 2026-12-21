@@ -6,6 +6,26 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-21
+
+### Added
+- **AI destekli açıklama (ADR-14, EK-16):** `GET …/findings/{id}/explanation`,
+  panelde "Açıkla", `phantom-core explain`. Varsayılan kural tabanlı; `explain`
+  açıkken yalnızca yerel (loopback) Ollama uyumlu model. Çıktıdaki sayılar,
+  kimlikler ve puan iddiası bulguyla doğrulanır; puanı ve parmak izini asla
+  değiştirmez. Rehberin önerdiği yedi ek maddenin yedisi de tamam
+
+### Fixed
+- Kuyruktaki iş `GET` ile 404 dönüyordu; veri okunmadan başarısız olan iş hiç
+  görünmüyordu; yeniden başlatmada kuyruktaki iş iz bırakmadan kayboluyordu.
+  Yeni `jobs` tablosu işi kimliği verildiği anda kaydeder (AIL-028)
+
+### Changed
+- Parmak izinin konfigürasyon özeti artık `api`, `logging`, `storage` ve
+  `explain` bölümlerini kapsamaz: API anahtarlarını ya da hata ayıklama logunu
+  açmak farklı bir analiz değildir. Eski çalıştırmaların `config_hash` değeri
+  bu sürümle üretilenlerle eşleşmez (AIL-027)
+
 ## [0.9.0] — 2026-12-21
 
 ### Added

@@ -95,6 +95,12 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("plugins", help="list discovered plugins")
 
+    explain_cmd = sub.add_parser(
+        "explain", help="plain-language explanation of one finding (see the explain config)"
+    )
+    explain_cmd.add_argument("run_id")
+    explain_cmd.add_argument("finding_id", nargs="?", help="default: the highest-scoring finding")
+
     serve = sub.add_parser("serve", help="start the REST API")
     serve.add_argument("--host", default=None)
     serve.add_argument("--port", type=int, default=None)
@@ -266,6 +272,36 @@ def check_exposure(host: str, auth_enabled: bool, allow_unauthenticated: bool) -
     )
 
 
+def _cmd_explain(args: argparse.Namespace, settings: dict[str, object]) -> int:
+    from phantom_core.domain.errors import RunNotFoundError
+    from phantom_core.explain import explain
+
+    repository = SqliteAnalysisRepository(args.db)
+    run_id = repository.resolve_run_id(args.run_id)
+    findings = sorted(
+        repository.get_findings(run_id),
+        key=lambda f: -(f.risk.score if f.risk else 0.0),
+    )
+    if args.finding_id:
+        findings = [f for f in findings if f.finding_id == args.finding_id]
+    if not findings:
+        raise RunNotFoundError(f"no matching finding in run {args.run_id}")
+    finding = findings[0]
+    result = explain(finding, settings)
+    print(f"{finding.finding_id}  {finding.title}")
+    print()
+    print(result.text)
+    print()
+    label = "AI (yerel model)" if result.source.startswith("llm:") else "kural tabanlı"
+    verified = "evet" if result.verified else "HAYIR"
+    print(f"kaynak: {result.source} ({label}); doğrulandı: {verified}")
+    if result.unverified:
+        print(f"bulguda olmayan: {', '.join(result.unverified)}")
+    for note in result.notes:
+        print(f"not: {note}")
+    return EXIT_OK
+
+
 def _cmd_keys(args: argparse.Namespace) -> int:
     from phantom_core.api.auth import KeyStore, Role
 
@@ -331,6 +367,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_serve(args, settings)
         if args.command == "keys":
             return _cmd_keys(args)
+        if args.command == "explain":
+            return _cmd_explain(args, settings)
     except PhantomCoreError as exc:
         print(f"{exc.error_code}: {exc}", file=sys.stderr)
         return EXIT_ERROR

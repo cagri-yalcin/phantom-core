@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Callable, Mapping
+from datetime import datetime, timezone
 from typing import Any
 
 from phantom_core.domain.errors import PhantomCoreError
@@ -60,7 +61,18 @@ class AsyncioJobQueue:
         self._workers.clear()
 
     async def submit(self, run_id: str, payload: Mapping[str, Any]) -> None:
+        create = getattr(self._repository, "create_job", None)
+        if callable(create):
+            # Persist before queueing, so the job is visible the moment the
+            # caller gets its id, and a restart can account for it.
+            create(run_id, datetime.now(timezone.utc).isoformat(timespec="seconds"))
         await self._queue.put((run_id, dict(payload)))
+
+    def _job(self, run_id: str, status: RunStatus, **error: str) -> None:
+        update = getattr(self._repository, "update_job", None)
+        if callable(update):
+            with contextlib.suppress(Exception):
+                update(run_id, status, **error)
 
     async def join(self) -> None:
         """Wait until the queue drains. Used by tests, not by request handlers."""
@@ -81,7 +93,9 @@ class AsyncioJobQueue:
             try:
                 # The handler is synchronous and CPU-bound; a thread keeps
                 # the event loop answering status polls while it runs.
+                self._job(run_id, RunStatus.RUNNING)
                 await asyncio.to_thread(self._handler, run_id, payload)
+                self._job(run_id, RunStatus.COMPLETED)
             except PhantomCoreError as exc:
                 _logger.error(
                     "analysis job failed",
@@ -99,6 +113,7 @@ class AsyncioJobQueue:
                 self._queue.task_done()
 
     def _fail(self, run_id: str, error_code: str, message: str) -> None:
+        self._job(run_id, RunStatus.FAILED, error_code=error_code, error_message=message)
         with contextlib.suppress(Exception):
             self._repository.update_run_status(
                 run_id, RunStatus.FAILED, error_code=error_code, error_message=message

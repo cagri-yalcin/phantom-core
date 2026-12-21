@@ -207,3 +207,15 @@ def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--version"])
     assert exit_info.value.code == 0
     assert "phantom-core" in capsys.readouterr().out
+
+
+def test_explain_prints_the_top_finding(
+    database: Path, tmp_path: Path, acceptance_csv: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    report = tmp_path / "r.json"
+    assert _run("analyze", str(acceptance_csv), "--out", str(report), database=database) == 0
+    run_id = json.loads(report.read_text(encoding="utf-8"))["run"]["run_id"]
+    capsys.readouterr()
+    assert _run("explain", run_id, database=database) == 0
+    out = capsys.readouterr().out
+    assert "55.46" in out and "kaynak: template (kural tabanlı)" in out

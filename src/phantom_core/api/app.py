@@ -190,6 +190,13 @@ def create_app(
     app.state.source_policy = policy
     app.state.auth_enabled = use_auth
 
+    explain_cfg = settings.get("explain", {})
+    if isinstance(explain_cfg, Mapping) and explain_cfg.get("enabled", False):
+        from phantom_core.explain import require_loopback
+
+        # Fail at start-up, not on the first click, if the model is not local.
+        require_loopback(str(explain_cfg.get("endpoint", "")))
+
     def _error(status: int, code: str, message: str, **headers: str) -> JSONResponse:
         return JSONResponse(
             status_code=status,
@@ -361,8 +368,24 @@ def create_app(
 
     @app.get("/api/v1/analyses/{run_id}")
     async def get_analysis(run_id: str) -> dict[str, Any]:
-        run = _require_run(repository, run_id)
-        return _run_payload(run)
+        run = repository.get_run(run_id)
+        if run is not None:
+            return _run_payload(run)
+        # Accepted but not yet run, or failed before the data was read.
+        job = repository.get_job(run_id)
+        if job is None:
+            raise RunNotFoundError(f"no run with id '{run_id}'")
+        return {
+            "run_id": run_id,
+            "status": job["status"],
+            "submitted_at": job["submitted_at"],
+            "created_at": None,
+            "reference_time": None,
+            "counts": None,
+            "fingerprint": None,
+            "error_code": job["error_code"],
+            "error_message": job["error_message"],
+        }
 
     @app.get("/api/v1/analyses/{run_id}/findings")
     async def get_findings(
@@ -408,6 +431,24 @@ def create_app(
                 for f in selected
             ],
         }
+
+    @app.get("/api/v1/analyses/{run_id}/findings/{finding_id}/explanation")
+    async def explain_finding(run_id: str, finding_id: str) -> dict[str, Any]:
+        """Plain-language explanation (ADR-14). Never changes the score."""
+        from starlette.concurrency import run_in_threadpool
+
+        from phantom_core.explain import explain
+
+        _require_run(repository, run_id)
+        resolved = repository.resolve_run_id(run_id)
+        finding = next(
+            (f for f in repository.get_findings(resolved) if f.finding_id == finding_id), None
+        )
+        if finding is None:
+            raise RunNotFoundError(f"no finding {finding_id} in run {run_id}")
+        # A local model can take seconds; keep the event loop free meanwhile.
+        explanation = await run_in_threadpool(explain, finding, settings)
+        return {"run_id": resolved, "finding_id": finding_id, **explanation.as_dict()}
 
     @app.get("/api/v1/analyses/{run_id}/incidents")
     async def get_incidents(run_id: str) -> dict[str, Any]:

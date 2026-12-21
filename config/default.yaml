@@ -1,6 +1,7 @@
 # Phantom Core — varsayılan yapılandırma
 # Hiçbir eşik kodda sabit değildir (REQUIREMENTS FR-3.5).
-# Bu dosyanın kanonik hash'i çalıştırma parmak izine girer (ARCHITECTURE §11).
+# Bu dosyanın kanonik hash'i çalıştırma parmak izine girer (ARCHITECTURE §11);
+# api, logging, storage ve explain bölümleri hariç: onlar analizi değiştirmez.
 
 ruleset_version: "1.0.0"
 
@@ -137,6 +138,17 @@ api:
     risk.levels.*: [0, 100]
     assets.default_criticality: [0, 1]
     assets.criticality.*: [0, 1]
+
+# AI-assisted explanation of a finding (ADR-14). Off by default; without it the
+# explanation endpoint returns a deterministic, rule-based text. The model must
+# run on this machine: the endpoint is refused unless it is a loopback address,
+# and redirects are not followed. Any server with Ollama's /api/generate works.
+# Never part of the score or the fingerprint.
+explain:
+  enabled: false
+  endpoint: "http://127.0.0.1:11434"
+  model: "llama3.1"
+  timeout_seconds: 30
 
 logging:
   level: "INFO"

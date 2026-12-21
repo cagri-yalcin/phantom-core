@@ -45,6 +45,18 @@ SCHEMA_VERSION = 1
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
 
+-- A submitted API job, from the moment it is accepted. A run row only exists
+-- once the engine has read the data and computed the fingerprint; without this
+-- table a queued job, or one that failed before that point, was invisible
+-- (GET returned 404) and was lost on restart (AIL-028).
+CREATE TABLE IF NOT EXISTS jobs (
+    job_id        TEXT PRIMARY KEY,
+    status        TEXT NOT NULL,
+    submitted_at  TEXT NOT NULL,
+    error_code    TEXT,
+    error_message TEXT
+);
+
 CREATE TABLE IF NOT EXISTS runs (
     run_id          TEXT PRIMARY KEY,
     fingerprint     TEXT NOT NULL UNIQUE,
@@ -330,9 +342,50 @@ class SqliteAnalysisRepository:
             ).fetchall()
         return tuple(_run_from_row(r) for r in rows)
 
-    def reset_orphaned_runs(self) -> int:
-        """Mark runs left ``running`` by a crash as failed. Returns how many."""
+    # ----------------------------------------------------------------- jobs
+
+    def create_job(self, job_id: str, submitted_at: str) -> None:
         with self._transaction() as connection:
+            connection.execute(
+                "INSERT INTO jobs (job_id, status, submitted_at) VALUES (?, ?, ?)",
+                (job_id, RunStatus.QUEUED.value, submitted_at),
+            )
+
+    def update_job(
+        self,
+        job_id: str,
+        status: RunStatus,
+        *,
+        error_code: str | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        with self._transaction() as connection:
+            connection.execute(
+                "UPDATE jobs SET status = ?, error_code = ?, error_message = ? WHERE job_id = ?",
+                (status.value, error_code, error_message, job_id),
+            )
+
+    def get_job(self, job_id: str) -> dict[str, str | None] | None:
+        with self._connect() as connection:
+            row = connection.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+        return dict(row) if row else None
+
+    def reset_orphaned_runs(self) -> int:
+        """Mark runs and jobs left unfinished by a crash as failed. Returns how many."""
+        with self._transaction() as connection:
+            connection.execute(
+                """
+                UPDATE jobs SET status = ?, error_code = ?, error_message = ?
+                WHERE status IN (?, ?)
+                """,
+                (
+                    RunStatus.FAILED.value,
+                    "INTERNAL_ERROR",
+                    "the server stopped before this job finished; submit it again",
+                    RunStatus.RUNNING.value,
+                    RunStatus.QUEUED.value,
+                ),
+            )
             cursor = connection.execute(
                 """
                 UPDATE runs SET status = ?, error_code = ?, error_message = ?

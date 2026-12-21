@@ -201,8 +201,17 @@ def canonical_data_hash(events: Sequence[Event]) -> str:
     return hashlib.sha256("\x1e".join(lines).encode("utf-8")).hexdigest()[:32]
 
 
+#: Top-level config sections about how the service runs, not what an analysis
+#: produces. They stay out of the fingerprint: turning on API keys or debug
+#: logging is not a different analysis (AIL-027). Every other key counts,
+#: including unknown ones, so a new analysis section cannot be left out by
+#: accident.
+OPERATIONAL_SECTIONS = frozenset({"api", "logging", "storage", "explain"})
+
+
 def config_hash(config: Mapping[str, object]) -> str:
-    """Digest of the effective configuration, stable across dict ordering."""
+    """Digest of the analysis configuration, stable across dict ordering."""
+    config = {k: v for k, v in config.items() if k not in OPERATIONAL_SECTIONS}
 
     def canon(node: object) -> str:
         if isinstance(node, Mapping):

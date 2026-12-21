@@ -968,6 +968,50 @@ sonlandıran bir ters vekil konmalı.
 
 ---
 
+## 13.4 AI destekli açıklama (v0.10.0)
+
+### ADR-14 — Yerel, doğrulanmış, puandan bağımsız
+
+**Bağlam.** Rehber "sentetik veri üzerinde AI destekli açıklama" öneriyor ve
+aynı rehber gerçek kayıtların AI servislerine yüklenmesini yasaklıyor. Puan
+zaten katkılarıyla açıklanıyor; eksik olan, tabloyu okumak istemeyen biri için
+tek paragraf.
+
+**Seçenekler.** (a) Bulut LLM API'si; (b) açıklamayı puana katmak (modelin
+"ciddi" demesi puanı artırsın); (c) yerel model, çıktı doğrulanır, puana dokunmaz.
+
+**Karar.** (c).
+
+```mermaid
+flowchart LR
+    F[bulgu] --> X[facts: puan, katkılar, kanıt sayısı, ATT&CK]
+    X -->|VERI bloğu| M[yerel model<br/>127.0.0.1 / ::1]
+    M --> V{metindeki sayılar ve<br/>kimlikler bulguda var mı?<br/>puan iddiası doğru mu?}
+    V -->|evet| OK[doğrulandı]
+    V -->|hayır| W[doğrulanamayan kısım işaretlenir]
+    M -.erişilemez.-> T[kural tabanlı metin]
+```
+
+**Gerekçe.**
+- (a) veriyi makineden çıkarır. Adres loopback değilse sunucu başlamaz;
+  yönlendirme izlenmez, yani loopback'teki bir sunucu isteği dışarı da aktaramaz.
+- (b) puanı deterministik olmaktan çıkarır ve parmak iziyle tekrar üretilemez
+  hale getirir. Açıklama ne puanı, ne seviyeyi, ne parmak izini değiştirir;
+  `explain` bölümü konfigürasyon özetine bile girmez (AIL-027).
+- Model uydurabilir. Bu yüzden çıktı gösterilmeden karşılaştırılır: her sayı ve
+  her `P-n` / `Tnnnn` kimliği bulgunun içeriğinde geçmeli, "puan X" iddiası
+  gerçek puanla eşleşmeli (AIL-029). Uyuşmayan kısım gizlenmez, işaretlenir.
+- Bulgu başlıkları girdi dosyasından gelen adlar taşır; enjeksiyon veriden
+  gelebilir. Veri, modele "talimat değil" denen ayrı bir blokta verilir. Bu tek
+  başına güvence değildir; asıl güvence dönen metnin doğrulanmasıdır.
+- Sıcaklık 0 ve sabit tohum: aynı bulgu, modelin izin verdiği ölçüde aynı metin.
+
+**Bilinen sınır.** Gerçek bir modelle değil, Ollama sözleşmesini konuşan sahte
+bir yerel sunucuyla test edildi. Doğrulama cümlenin *doğru* olduğunu değil,
+bulguda olmayan bir sayı ya da kimlik içermediğini garanti eder.
+
+---
+
 ## 14. Karar özeti
 
 | ADR | Karar | Reddedilen | Ana gerekçe |
@@ -985,3 +1029,4 @@ sonlandıran bir ters vekil konmalı.
 | ADR-11 | Kural başına örüntü önceliği | Kurala kör model | Gerçek saldırgan en sona düşüyordu |
 | ADR-12 | Yılsız/dilimsiz syslog damgası tahmin edilmez; `year` ve `tz` zorunlu | İçinde bulunulan yılı ve yerel dilimi varsaymak | Tahmin her pencereyi saatlerce kaydırır ve sonucu çalıştırılan makineye bağlar |
 | ADR-13 | API anahtarı + üç rol; ayar değişikliği yalnızca admin; anahtar yönetimi yalnızca CLI; varsayılan kapalı ama kapalıyken ağa açılma reddedilir | Kullanıcı/parola hesapları; JWT; her zaman açık kimlik doğrulama | Hesap yönetimi kapsam dışı; JWT iptal edilemez; her zaman açık olsa yerel tek kişilik kullanım ve rehberin kabul akışı zorlaşırdı |
+| ADR-14 | AI açıklaması yalnızca yerel modelden, doğrulanmış ve puandan bağımsız; model yoksa kural tabanlı metin | Bulut LLM API'si; açıklamayı puana katmak; doğrulamasız gösterim | Veri dışarı çıkmamalı (rehber kuralı); puan deterministik kalmalı; model uydurabilir

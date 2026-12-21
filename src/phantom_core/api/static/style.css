@@ -32,6 +32,13 @@ h2 { font-size: 13px; margin: 0 0 12px; font-weight: 600; text-transform: upperc
 h3 { font-size: 13px; margin: 18px 0 8px; font-weight: 600; color: var(--muted); }
 
 .muted { color: var(--muted); }
+.explain { margin-top: 14px; }
+.explain button { width: auto; padding: 6px 14px; }
+.explain-box { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.explain-box[hidden] { display: none; }
+.explain-box p { margin: 0 0 6px; line-height: 1.5; }
+.explain-meta { font-size: 12px; }
+.explain-box.unverified { border-color: #c4561f; }
 .mono { font-family: var(--mono); font-size: 12.5px; }
 
 .topbar {

@@ -126,3 +126,16 @@ def test_config_hash_is_stable_across_key_order() -> None:
 
 def test_config_hash_changes_when_a_value_changes() -> None:
     assert config_hash({"risk": {"tau": 45.0}}) != config_hash({"risk": {"tau": 46.0}})
+
+
+@pytest.mark.parametrize("section", ["api", "logging", "storage", "explain"])
+def test_operational_settings_do_not_change_the_fingerprint(section: str) -> None:
+    """AIL-027: enabling API keys or debug logging is not a different analysis."""
+    base = {"risk": {"tau": 45.0}, section: {"enabled": False}}
+    changed = {"risk": {"tau": 45.0}, section: {"enabled": True, "level": "DEBUG"}}
+    assert config_hash(base) == config_hash(changed)
+
+
+def test_an_unknown_section_still_counts() -> None:
+    """A new analysis section must not be left out of the fingerprint by accident."""
+    assert config_hash({"new_rules": {"x": 1}}) != config_hash({"new_rules": {"x": 2}})

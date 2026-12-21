@@ -139,14 +139,15 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | EK-5 | Eklenti SDK'sı + uyum test takımı | "Çekirdeği değiştirmeden eklenti eklenir" iddiasını testle kanıtlar | 05 ✅ |
 | EK-6 | Ham log adaptörü (AIT uyumlu) | Sözleşme dışı kaynağı çekirdeği değiştirmeden sözleşmeye çevirir | 06 ✅ (sshd/sudo, ADR-12) |
 | EK-7 | Ölçümün yakaladığı boşlukları kapatan P-6 / P-7 / bastırma sezgiseli | F1 0.824 → 1.000; kanıtlı iyileştirme | 05 ✅ |
+| EK-8 | Web paneli: puan gerekçesinin görselleştirilmesi, çalıştırma karşılaştırma, kaynak izin listesi | Açıklanabilirliği görünür kılar; panel okuma yüzeyini genişlettiği için ADR-8 ile birlikte | 06 ✅ |
 | EK-9 | Ölçekte benchmark (100k olay, doğru/yanlış alarm sayımı) ve bulduğu üç tasarım hatasının düzeltilmesi | NFR-3'ü ölçer; küçük senaryoların göremediği hataları bulur | 06 ✅ |
 | EK-10 | Testlerin testi: Hypothesis özellik testleri, doküman = davranış testleri, bozma denemeleri | "Testler geçiyor" yerine "testler hatayı yakalıyor" kanıtı | 06 ✅ |
 | EK-11 | Paylaşılabilir benchmark üreteci (tek dosya, yalnızca stdlib, etiketli) | Diğer katılımcılar aynı ölçütle kendini ölçebilir | 06 ✅ |
 | EK-12 | Güvenlik sertleştirmesi: DNS rebinding'e karşı Host izin listesi, CSV formül enjeksiyonu, compose portunun loopback'e çekilmesi, API ayar değişikliklerine izinli liste | Kimlik doğrulaması olmayan yerel bir API'nin gerçekçi saldırı yüzeyi | 06 ✅ |
-| EK-15 | Çalıştırma başına PDF rapor: özet, sıralı bulgular, katkı çubukları, parmak izi; deterministik baytlar; girdiden gelen biçimlendirme etkisiz | Rehberin önerdiği "PDF raporlama"; paneli açmayacak birine verilecek belge | 06 ✅ |
-| EK-14 | API anahtarı ve rol tabanlı yetkilendirme (viewer / analyst / admin), anahtar CLI'ı, panelde anahtar girişi, kapalıyken ağa açılmayı reddeden `serve` (ADR-13) | Rehberin önerdiği "RBAC"; ağa açılabilen bir API'nin ön şartı | 06 ✅ |
 | EK-13 | Bulgulara MITRE ATT&CK etiketi (rapor, API, panel) ve ATT&CK Navigator katmanı dışa aktarımı | Bulgular SOC'un ortak diliyle aranıp dosyalanabilir | 06 ✅ |
-| EK-8 | Web paneli: puan gerekçesinin görselleştirilmesi, çalıştırma karşılaştırma, kaynak izin listesi | Açıklanabilirliği görünür kılar; panel okuma yüzeyini genişlettiği için ADR-8 ile birlikte | 06 ✅ |
+| EK-14 | API anahtarı ve rol tabanlı yetkilendirme (viewer / analyst / admin), anahtar CLI'ı, panelde anahtar girişi, kapalıyken ağa açılmayı reddeden `serve` (ADR-13) | Rehberin önerdiği "RBAC"; ağa açılabilen bir API'nin ön şartı | 06 ✅ |
+| EK-15 | Çalıştırma başına PDF rapor: özet, sıralı bulgular, katkı çubukları, parmak izi; deterministik baytlar; girdiden gelen biçimlendirme etkisiz | Rehberin önerdiği "PDF raporlama"; paneli açmayacak birine verilecek belge | 06 ✅ |
+| EK-16 | AI destekli açıklama: yerel model (yalnızca loopback, yönlendirme yok), çıktıdaki her sayı ve kimlik bulguyla karşılaştırılır, puan iddiası puanla eşleşmeli; model yoksa kural tabanlı metin (ADR-14) | Rehberin önerdiği "AI destekli açıklama"; puanı değiştirmeden okunabilirlik, veriyi dışarı çıkarmadan | 06 ✅ |
 
 ---
 
