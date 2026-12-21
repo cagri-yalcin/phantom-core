@@ -8,12 +8,17 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
+# Every face scripts/build_report.py registers. Checking one file is not enough:
+# on Ubuntu 24.04 fonts-dejavu-core has no DejaVuSans-Oblique.ttf (it ships in
+# fonts-dejavu-extra), and the build stops at the first face it cannot open.
+FONTS = ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans-Oblique.ttf", "DejaVuSansMono.ttf")
+MISSING = [name for name in FONTS if not (FONT_DIR / name).exists()]
 
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.skipif(not FONT.exists(), reason="DejaVu fonts are only on Linux runners")
+@pytest.mark.skipif(bool(MISSING), reason=f"DejaVu fonts missing: {', '.join(MISSING)}")
 def test_report_builds_and_stays_within_three_pages(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
