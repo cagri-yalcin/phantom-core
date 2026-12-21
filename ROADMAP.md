@@ -4,6 +4,10 @@
 **Son geliştirme günü:** 3 Ocak 2027
 **Durum anahtarı:** ⬜ başlamadı · 🟦 devam ediyor · ✅ bitti · ⚠️ eksik/bilinen sorun
 
+**Gerçek takvim.** Faz başlıklarındaki gün aralıkları **plandır**. Faz 01-05 ve
+v0.7.0'a kadarki her şey 21 Aralık'ta yapıldı; gerçek tarih commit geçmişinde.
+Kalan süre ölçülmemiş maddelere ayrıldı (bkz. takvim notu).
+
 ---
 
 ## Faz 01 — Gereksinimler ve plan (Gün 1-2 · 21-22 Aralık)
@@ -106,11 +110,11 @@ geçiyor. → **Karşılandı.**
 
 | Çıktı | Durum |
 |---|---|
-| README.md — kurulum, çalıştırma, API, örnek kullanım | ⬜ |
-| TEST_REPORT.md — komutlar, ortam, gerçek sonuçlar, istisnalar | ⬜ |
-| AI_USAGE_LOG.md — promptlar, kararlar, reddedilen öneriler, doğrulama | ⬜ |
-| CHANGELOG.md güncel | ⬜ |
-| 2-3 sayfalık teknik PDF rapor | ⬜ |
+| README.md — kurulum, çalıştırma, API, örnek kullanım | 🟦 her sürümde güncel, son okuma teslimde |
+| TEST_REPORT.md — komutlar, ortam, gerçek sonuçlar, istisnalar | 🟦 |
+| AI_USAGE_LOG.md — promptlar, kararlar, reddedilen öneriler, doğrulama | 🟦 |
+| CHANGELOG.md güncel | 🟦 |
+| 2-3 sayfalık teknik PDF rapor | 🟦 `docs/TEKNIK_RAPOR.pdf` var; v1.0.0'da yeniden üretilecek |
 | 3-5 dakikalık demo kaydı | ⬜ |
 | `v1.0.0` sürüm etiketi | ⬜ |
 | Sıfırdan kurulum doğrulaması (temiz ortam) | ⬜ |
@@ -138,6 +142,8 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | EK-9 | Ölçekte benchmark (100k olay, doğru/yanlış alarm sayımı) ve bulduğu üç tasarım hatasının düzeltilmesi | NFR-3'ü ölçer; küçük senaryoların göremediği hataları bulur | 06 ✅ |
 | EK-10 | Testlerin testi: Hypothesis özellik testleri, doküman = davranış testleri, bozma denemeleri | "Testler geçiyor" yerine "testler hatayı yakalıyor" kanıtı | 06 ✅ |
 | EK-11 | Paylaşılabilir benchmark üreteci (tek dosya, yalnızca stdlib, etiketli) | Diğer katılımcılar aynı ölçütle kendini ölçebilir | 06 ✅ |
+| EK-12 | Güvenlik sertleştirmesi: DNS rebinding'e karşı Host izin listesi, CSV formül enjeksiyonu, compose portunun loopback'e çekilmesi | Kimlik doğrulaması olmayan yerel bir API'nin gerçekçi saldırı yüzeyi | 06 ✅ |
+| EK-13 | Bulgulara MITRE ATT&CK etiketi (rapor, API, panel) | Bulgular SOC'un ortak diliyle aranıp dosyalanabilir | 06 ✅ |
 | EK-8 | Web paneli: puan gerekçesinin görselleştirilmesi, çalıştırma karşılaştırma, kaynak izin listesi | Açıklanabilirliği görünür kılar; panel okuma yüzeyini genişlettiği için ADR-8 ile birlikte | 06 ✅ |
 
 ---

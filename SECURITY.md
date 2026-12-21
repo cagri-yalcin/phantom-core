@@ -81,6 +81,7 @@ yüzeyi budur.
 | Eklenti çökmesi | `PluginManager` istisnayı yakalar, `plugin_runs` tablosuna `failed` yazar, analiz devam eder | `test_a_failing_plugin_does_not_hide_other_findings` |
 | Ham log satırında aşırı uzunluk | `auth.log` adaptörü 8.192 bayttan uzun satırı desene sokmadan, gerekçesiyle reddeder | `test_an_oversized_line_is_rejected_with_a_reason` |
 | Yılsız/dilimsiz syslog damgası | Tahmin edilmez; `year` ve `tz` verilmeden satır reddedilir (ADR-12) | `test_syslog_auth.py` |
+| CSV raporunda formül enjeksiyonu (ör. `event_id` = `=HYPERLINK(...)`) | `=`, `+`, `-`, `@`, sekme ve satır başı ile başlayan metin hücreleri başına `'` alır; hesap tablosu onları metin olarak gösterir. JSON raporu değerleri olduğu gibi taşır | `test_hostile_event_ids_are_written_as_text` |
 | Veritabanı erişilemez | `sqlite3` hataları `StorageError`'a çevrilir; çekirdeğe `sqlite3` tipi sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
 
 ### Bilinçli olarak **yapılmayanlar**
@@ -100,7 +101,7 @@ yüzeyi budur.
 | Konu | Durum |
 |---|---|
 | Kullanıcı | Docker imajı `phantom` adlı root olmayan kullanıcı ile çalışır |
-| Ağ bağlama | API varsayılan `127.0.0.1`; dışa açılması açık bir tercih gerektirir |
+| Ağ bağlama | API varsayılan `127.0.0.1`; dışa açılması açık bir tercih gerektirir. `docker-compose.yml` portu yalnızca `127.0.0.1:8000` üzerinde yayınlar (v0.7.0'a kadar `8000:8000` ile ağın tamamına açıktı) |
 | Kimlik doğrulama | **Yok** — kapsam dışı (REQUIREMENTS bölüm 6). API'nin güvenilmeyen bir ağa açılması önerilmez |
 | Dosya yazma | Yalnızca veritabanı yolu ve `--out` ile verilen rapor yolu |
 | Girdi hacmi | Docker'da örnek veri `:ro` bağlanır; platform girdisine yazmaz |
@@ -115,6 +116,7 @@ Panel eklenmesi saldırı yüzeyini değiştirdi; aşağıdakiler bu yüzden ekl
 | Sunucudaki keyfi dosyayı okutmak | API yalnızca `api.allowed_source_dirs` altındaki dosyaları okur. Yol **önce çözümlenir**, sonra kontrol edilir; `../` ve dışarı işaret eden sembolik bağlar reddedilir (`SOURCE_FORBIDDEN`, 403). Hata mesajı sunucu dizin yapısını göstermez | `test_traversal_out_of_an_allowed_directory_is_refused`, `test_a_symlink_pointing_outward_is_refused`, `test_a_path_outside_the_allow_list_is_forbidden` |
 | Olay alanı üzerinden XSS (ör. `actor` = `<img onerror=…>`) | Panel API verisini **yalnızca `textContent`** ile basar. `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` ve `eval` kullanımı testle yasaklı | `test_panel_script_never_parses_data_as_html`, `test_hostile_event_fields_come_back_as_inert_json` |
 | Enjekte edilmiş betik çalışması | Sıkı CSP: `default-src 'self'; script-src 'self'`, `unsafe-inline` yok; panel betiği ve stili ayrı dosyalar | `test_security_headers_are_present` |
+| DNS rebinding: başka bir sitenin kendi alan adını 127.0.0.1'e çevirip API'yi aynı kökenmiş gibi okuması | API yalnızca `api.allowed_hosts` içindeki Host adlarına cevap verir (varsayılan `127.0.0.1`, `localhost`, `::1`); diğerleri `400 HOST_NOT_ALLOWED`. Kontrol yönlendirmeden önce çalışır, her uç noktayı korur | `tests/integration/test_host_allow_list.py` |
 | Clickjacking | `X-Frame-Options: DENY` ve `frame-ancestors 'none'` | aynı test |
 | MIME karıştırma | `X-Content-Type-Options: nosniff` | aynı test |
 | Üçüncü taraf kaynak | Panel hiçbir harici origin'den dosya yüklemez (CDN yok, font yok) | `test_panel_loads_nothing_from_another_origin` |
@@ -124,8 +126,9 @@ yükler, bu yüzden sıkı CSP'den muaf tutuldu. Kapatmak isteyen için doğru y
 `/docs`'u üretimde devre dışı bırakmaktır.
 
 **Hâlâ kapsam dışı:** kimlik doğrulama. Allow-list neyin okunabileceğini
-sınırlar, **kimin** analiz başlatabileceğini sınırlamaz. Panel yerel ağ dışına
-açılmamalıdır.
+sınırlar, **kimin** analiz başlatabileceğini sınırlamaz. Host kontrolü yalnızca
+tarayıcı üzerinden gelen DNS rebinding'i keser; ağdaki bir makine Host başlığını
+istediği gibi yazabilir. Panel yerel ağ dışına açılmamalıdır.
 
 ---
 

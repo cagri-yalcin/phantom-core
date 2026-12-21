@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 246 geçiyor · satır kapsamı %91 |
+| **Test** | 287 geçiyor · satır kapsamı %91 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | precision 1.000 · recall 1.000 · F1 1.000 (11 etiketli senaryo) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -103,6 +103,7 @@ phantom-core plugins                              # keşfedilen kuralları liste
 phantom-core --db phantom.db runs                 # çalıştırma geçmişi
 phantom-core --db phantom.db diff RUN_A RUN_B     # iki çalıştırmayı karşılaştır
 phantom-core --db phantom.db serve                # REST API'yi başlat
+phantom-core --db phantom.db serve --allow-host phantom.lab   # başka bir adla erişilecekse
 
 # CSV rapor, dosyaya
 phantom-core --db phantom.db analyze olaylar.json --report csv --out rapor.csv
@@ -267,6 +268,9 @@ docker compose up --build
 curl localhost:8000/api/v1/health
 ```
 
+Port yalnızca makinenin kendi adresinde (`127.0.0.1:8000`) yayınlanır. API'de
+kimlik doğrulama yok; ağdaki başka makinelere açmak bilinçli bir tercih olmalı.
+
 İmaj çok aşamalı; çalışma zamanında derleme aracı yok ve `phantom` adlı root
 olmayan kullanıcı ile çalışıyor. Bağımlılıklar `requirements/runtime.lock`
 dosyasındaki **sabit sürümlerden** kurulur, yani aynı commit bugün de bir ay
@@ -298,18 +302,23 @@ Yalnızca yerel/sentetik veri işlenir — ayrıntı: [SECURITY.md](SECURITY.md)
 
 ## Tespit kuralları
 
-| Kural | Nerede | Ne yakalar |
-|---|---|---|
-| **P-1** | `failed_login_threshold` eklentisi | Aynı actor+asset, 5 dk içinde ≥3 `login_failed` — *sözleşmenin asgari kuralı* |
-| **P-2** | Korelatör | Yatay hareket: bir aktör 10 dk içinde **kendisi için nadir** ≥3 varlığa giriyor |
-| **P-3** | Korelatör | Parola püskürtme: bir varlıkta ≥5 farklı aktör başarısız |
-| **P-4** | Korelatör | Ele geçirme zinciri: başarısız girişler → başarılı giriş → erişim sonrası etkinlik |
-| **P-5** | `post_access_activity` eklentisi | Erişim sonrası etkinlik yığılması (≥1 olay şiddet ≥3) |
-| **P-6** | `sustained_pressure` eklentisi | Uzun pencereli süreklilik: 2 saatte ≥15 başarısız giriş |
-| **P-7** | Korelatör | Filo çapında püskürtme: ≥8 aktör, ≥2 varlık |
+| Kural | Nerede | Ne yakalar | MITRE ATT&CK |
+|---|---|---|---|
+| **P-1** | `failed_login_threshold` eklentisi | Aynı actor+asset, 5 dk içinde ≥3 `login_failed` — *sözleşmenin asgari kuralı* | T1110.001 |
+| **P-2** | Korelatör | Yatay hareket: bir aktör 10 dk içinde **kendisi için nadir** ≥3 varlığa giriyor | T1021, T1078 |
+| **P-3** | Korelatör | Parola püskürtme: bir varlıkta ≥5 farklı aktör başarısız | T1110.003 |
+| **P-4** | Korelatör | Ele geçirme zinciri: başarısız girişler → başarılı giriş → erişim sonrası etkinlik | T1110, T1078 |
+| **P-5** | `post_access_activity` eklentisi | Erişim sonrası etkinlik yığılması (≥1 olay şiddet ≥3) | T1078 |
+| **P-6** | `sustained_pressure` eklentisi | Uzun pencereli süreklilik: 2 saatte ≥15 başarısız giriş | T1110.001 |
+| **P-7** | Korelatör | Filo çapında püskürtme: ≥8 aktör, ≥2 varlık | T1110.003 |
 
 Hiçbir eşik kodda sabit değil; tümü [`config/default.yaml`](config/default.yaml)
 içinde ve konfigürasyon parmak izine giriyor.
+
+ATT&CK etiketi JSON raporunda ve API'de `attack`, CSV raporunda
+`attack_techniques` olarak her bulguda yer alır ve panelde gösterilir. Etiket
+puanlamaya girmez; tablo `src/phantom_core/report/attack.py` içinde, her kural
+kanıtının desteklediği en dar tekniğe eşlenmiş durumda.
 
 ### Yeni kural eklemek
 
@@ -371,7 +380,7 @@ mimari karar (ADR-1 … ADR-12) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 246 test
+pytest                                      # 287 test
 pytest -m unit                              # 168 (Hypothesis özellik testleri dahil)
 pytest -m integration                       # 62
 pytest -m e2e                               # 7  (AC-1 … AC-6)

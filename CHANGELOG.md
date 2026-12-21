@@ -6,7 +6,16 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+### Security
+- DNS rebinding: API yalnızca `api.allowed_hosts` içindeki Host adlarına cevap
+  verir (varsayılan loopback); diğerleri `400 HOST_NOT_ALLOWED`. `serve
+  --allow-host NAME` eklendi
+- `docker-compose.yml` portu yalnızca `127.0.0.1` üzerinde yayınlar
+- CSV raporunda formül enjeksiyonu engellendi (OWASP "CSV Injection")
+
 ### Added
+- Bulgulara MITRE ATT&CK etiketi: JSON raporu ve API'de `attack`, CSV'de
+  `attack_techniques` sütunu, panelde seçili bulgunun teknikleri
 - `docs/TEKNIK_RAPOR.pdf` ve onu üreten `scripts/build_report.py`: sürüm, commit
   ve rehber örneğinin puan tablosu koddan alınır, elle yazılmaz
 - Faz 01 çıktıları: `REQUIREMENTS.md`, `ROADMAP.md`, `AI_GUIDELINES.md`,

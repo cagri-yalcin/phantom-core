@@ -68,8 +68,9 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-019 | Günlüğün ve kuralların "kararları proje sahibi verdi" anlatımı | **Düzeltme** | Rehberle satır satır karşılaştırma |
 | AIL-020 | Pencere kümeleri için ilk özellik testi | **Düzeltme (testin kendisi)** | AIL-009 hatası geri kondu, test yine geçti |
 | AIL-021 | Yılsız syslog damgası için yıl ve saat dilimi seçimi | **Kabul, bir koşulla** | Seçenekler ADR-6 ve NFR-2'ye karşı tartıldı (ADR-12) |
+| AIL-022 | Jüri gözüyle dış inceleme: DNS rebinding, CSV formül enjeksiyonu, compose portu | Kabul | Çalıştırılarak denendi: curl ile Host başlığı, düzeltme geri alınınca kırmızı olan test |
 
-**21 kayıt: 3 kabul, 18 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**22 kayıt: 4 kabul, 18 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
 18 düzeltmenin 11'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
@@ -806,3 +807,36 @@ yapılabilir.
 
 **Commit.** bu kaydı içeren commit
 
+---
+## AIL-022 · 2026-12-21 · Faz 06 · Jüri gözüyle dış inceleme
+
+**Görev.** Projeyi bir jüri üyesi gibi baştan sona oku; iddiaları kodla
+karşılaştır, kendi aracının güvenlik açıklarını ara, teslime kadar en değerli
+iyileştirmeleri öner ve en değerlilerini testleriyle yap.
+
+**Bulgular.** Üçü koda yansıdı:
+1. **DNS rebinding.** API kimlik doğrulamasız ve Host başlığına bakmıyordu.
+   `Host: attacker.example` ile gelen istek `200` dönüyordu. Başka bir sitenin
+   sayfası kendi adını 127.0.0.1'e çevirip bulguları okuyabilir ve analiz
+   başlatabilirdi. (`text/plain` ile CSRF denemesi FastAPI tarafından zaten
+   `422` ile reddediliyordu; o yol açık değildi.)
+2. **CSV formül enjeksiyonu.** `event_id` girdi dosyasından geliyor ve CSV
+   raporunun `evidence` hücresinin başına yazılıyordu; `=HYPERLINK(...)`
+   hesap tablosunda formül olarak çalışırdı.
+3. **Doküman ile davranış çelişkisi.** SECURITY.md "API varsayılan 127.0.0.1"
+   diyordu, `docker-compose.yml` ise portu `8000:8000` ile ağın tamamına açıyordu.
+   ROADMAP Faz 06'da var olan dokümanlar ve PDF ⬜ görünüyordu.
+
+**Karar.** Kabul; ek olarak bulgulara MITRE ATT&CK etiketi eklendi (EK-13).
+Etiket puanlamaya girmez, raporlama katmanında durur.
+
+**Doğrulama.** CSV testi, düzeltme geri alınarak çalıştırıldı ve kırmızı oldu.
+Host kontrolü gerçek `serve` süreciyle curl üzerinden denendi (`127.0.0.1` ve
+`localhost` 200, `Host: evil.example` 400). `pytest`: 287 test (1 atlama: yerelde
+DejaVu fontları yok), `mypy --strict` ve `ruff` temiz. GitHub Actions'ta henüz
+çalışmadı.
+
+**Sınır.** ATT&CK eşlemesini AI önerdi; teknik seçimini proje sahibi savunmada
+gerekçelendirebilmeli (her satırın gerekçesi `report/attack.py` içinde).
+
+**Commit.** bu kaydı içeren commit ve önceki üç commit
