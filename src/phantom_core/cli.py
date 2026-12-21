@@ -205,8 +205,10 @@ def _cmd_serve(args: argparse.Namespace, settings: dict[str, object]) -> int:
     from phantom_core.api.app import create_app
 
     api_cfg = settings.get("api", {})
-    host = args.host or (api_cfg.get("host", "127.0.0.1") if isinstance(api_cfg, dict) else "127.0.0.1")
-    port = args.port or (api_cfg.get("port", 8000) if isinstance(api_cfg, dict) else 8000)
+    if not isinstance(api_cfg, dict):
+        api_cfg = {}
+    host = args.host or api_cfg.get("host", "127.0.0.1")
+    port = args.port or api_cfg.get("port", 8000)
     uvicorn.run(create_app(settings, args.db), host=str(host), port=int(port))
     return EXIT_OK
 

@@ -60,15 +60,20 @@ def saturate(raw: float, tau: float = DEFAULT_TAU) -> float:
 
 
 def _as_float(value: object, default: float) -> float:
+    """Coerce an untyped configuration value, falling back rather than raising."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return default
     try:
-        return float(value)  # type: ignore[arg-type]
+        return float(value)
     except (TypeError, ValueError):
         return default
 
 
 def _as_int(value: object, default: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return default
     try:
-        return int(value)  # type: ignore[arg-type]
+        return int(value)
     except (TypeError, ValueError):
         return default
 

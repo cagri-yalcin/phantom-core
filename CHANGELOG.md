@@ -34,3 +34,61 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 - ARCHITECTURE 7.2'deki "doygunluk fonksiyonu hiçbir zaman 100'e ulaşmaz"
   iddiası düzeltildi: float64'te S ≈ 1685'ten itibaren puan tam olarak 100.0
   oluyor. Pratik sınır ve yeniden ayarlama koşulu dokümana yazıldı (AIL-005)
+
+## [0.4.0] — 2026-12-21
+
+### Added — Faz 03 (çekirdek)
+- Domain tipleri: `Event`, `Finding`, `Incident`, `RiskScore`, `Contribution`,
+  `RunMeta`, `Fingerprint` — tümü değişmez (frozen)
+- `DataCollector`: şema doğrulama, UTC normalleştirme, tekilleştirme; bir kaydın
+  **her** ihlal sebebini raporlar
+- CSV ve JSON okuyucular (JSON dizi ve JSON Lines); 512 MiB girdi sınırı
+- `GraphCorrelator`: olay grafiği, union-find oturumlama, P-2 yatay hareket,
+  P-3 püskürtme, P-4 ele geçirme zinciri
+- `ExplainableRiskModel`: 7 adlandırılmış katkı, doygunluk sınırlaması,
+  şablondan üretilen deterministik gerekçeler
+- Eklentiler: `failed_login_threshold` (P-1), `post_access_activity` (P-5)
+- `SqliteAnalysisRepository`: 12 tablo, idempotent yazım, Welford taban çizgisi
+- Merkezi JSON loglama; CLI (`analyze`, `runs`, `diff`, `plugins`, `serve`)
+
+### Added — Faz 04 (entegrasyon)
+- FastAPI tabanlı REST API; 9 uç, yapılandırılmış hata sözleşmesi
+- `AsyncioJobQueue`: süreç içi iş kuyruğu, veritabanında kalıcı durum,
+  orphan kurtarma
+- JSON ve CSV rapor yazıcıları
+- Çalıştırma parmak izi (5 bileşen) ve `runs diff` ile fark atfetme
+- Çok aşamalı Dockerfile (root olmayan kullanıcı) ve docker-compose
+
+### Added — Faz 05 (kalite ve güvenlik)
+- 168 test: 113 birim, 44 entegrasyon, 7 kabul, 4 kalite ölçümü
+- Eklenti uyum test takımı (EK-5): her eklenti determinizm, saflık, kanıt
+  bütünlüğü ve izolasyon testlerini geçmek zorunda
+- Bağımlılık sınırı testleri: ADR-1 artık iddia değil, kontrol
+- Tespit kalitesi ölçüm düzeneği (EK-4): 11 etiketli senaryo, precision/recall/F1
+- GitHub Actions: Ubuntu + Windows × Python 3.10/3.13, statik analiz, CLI kabul
+  doğrulaması, Docker duman testi
+- `SECURITY.md`, `TEST_REPORT.md`
+- Yeni kural **P-6** `sustained_pressure`: uzun pencereli süreklilik tespiti
+- Yeni kural **P-7**: filo çapında püskürtme (≥8 aktör, ≥2 varlık)
+- Paylaşılan terminal bastırma sezgiseli: başarısız aktörlerin ≥%60'ı sonradan
+  başarılı olursa P-3/P-7 susar
+
+### Changed
+- `create_run` artık `INSERT OR REPLACE` yerine upsert kullanıyor (AIL-010)
+- Kayan pencere kümeleri yalnızca gerçek çakışmada birleşiyor (AIL-009)
+- Taban çizgisi öğrenmesi varsayılan olarak kapalı; açıkken parmak izine giriyor
+  (ADR-7, AIL-007)
+- `risk.tau` 60.0 → 45.0 (AIL-005)
+- P-1 korelatörden `failed_login_threshold` eklentisine taşındı (AIL-008)
+- Pencere yardımcıları `correlate` paketinden `domain/windows.py` içine taşındı,
+  böylece eklenti sözleşmesi fiilen de doğru (AIL-008)
+
+### Fixed
+- İş kuyruğunda çift `task_done()` çağrısı (AIL-011)
+- `mypy --strict` altındaki 22 tip hatası; konfigürasyon dönüştürücüleri tipli
+  hale getirildi
+
+### Measured
+- Satır kapsamı %90 (eşik %85)
+- Tespit kalitesi: precision 1.000, recall 1.000, F1 1.000 — ilk ölçüm 0.824 idi;
+  üç boşluk kapatıldı (TEST_REPORT bölüm 5.2)

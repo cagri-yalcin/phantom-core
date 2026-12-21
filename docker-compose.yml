@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    image: phantom-core:local
+    ports:
+      - "8000:8000"
+    volumes:
+      # Analysis history survives a container restart.
+      - phantom-data:/data
+      # Read-only: the platform never needs to write to its input.
+      - ./data/samples:/app/data/samples:ro
+    environment:
+      PHANTOM_CORE_DB: /data/phantom_core.db
+    restart: unless-stopped
+
+volumes:
+  phantom-data:

@@ -34,5 +34,27 @@ class BasePlugin:
             node = node[part]
         return node
 
+    def int_setting(self, key: str, default: int) -> int:
+        """Read an integer setting, falling back when it is missing or unusable.
+
+        Configuration is untyped by nature, so coercion happens once here rather
+        than at every call site. A malformed value falls back to the default and
+        does not take the analysis down with it.
+        """
+        value = self.setting(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+            return default
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return default
+
+    def str_set_setting(self, key: str, default: frozenset[str]) -> frozenset[str]:
+        """Read a list-of-strings setting as a set."""
+        value = self.setting(key)
+        if isinstance(value, (list, tuple, set, frozenset)):
+            return frozenset(str(item) for item in value)
+        return default
+
     def analyze(self, events: Sequence[Event], ctx: AnalysisContext) -> Sequence[Finding]:
         raise NotImplementedError

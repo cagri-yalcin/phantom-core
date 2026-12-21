@@ -1,0 +1,40 @@
+# syntax=docker/dockerfile:1
+
+# Multi-stage so the runtime image carries no build tooling.
+FROM python:3.13-slim AS builder
+
+WORKDIR /build
+COPY pyproject.toml README.md ./
+COPY src/ ./src/
+RUN python -m pip install --no-cache-dir --upgrade pip build \
+ && python -m build --wheel --outdir /dist
+
+FROM python:3.13-slim AS runtime
+
+# A non-root user: the platform reads untrusted event files, so it has no
+# business running as root (see SECURITY.md).
+RUN useradd --create-home --shell /usr/sbin/nologin phantom
+
+WORKDIR /app
+COPY --from=builder /dist/*.whl /tmp/
+RUN python -m pip install --no-cache-dir /tmp/*.whl \
+ && rm -f /tmp/*.whl
+
+COPY config/ ./config/
+COPY data/samples/ ./data/samples/
+
+RUN mkdir -p /data && chown -R phantom:phantom /app /data
+USER phantom
+
+ENV PHANTOM_CORE_DB=/data/phantom_core.db \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import urllib.request,sys; \
+sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).status == 200 else 1)"
+
+ENTRYPOINT ["phantom-core"]
+CMD ["--db", "/data/phantom_core.db", "serve", "--host", "0.0.0.0"]

@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+from collections.abc import Callable
 from typing import Any
 
 from phantom_core.domain.errors import UnsupportedFormatError
@@ -156,7 +157,9 @@ class CsvReportWriter:
         return buffer.getvalue()
 
 
-_WRITERS = {"json": JsonReportWriter, "csv": CsvReportWriter}
+ReportWriterFactory = Callable[[], "JsonReportWriter | CsvReportWriter"]
+
+_WRITERS: dict[str, ReportWriterFactory] = {"json": JsonReportWriter, "csv": CsvReportWriter}
 
 
 def writer_for(format_name: str) -> JsonReportWriter | CsvReportWriter:

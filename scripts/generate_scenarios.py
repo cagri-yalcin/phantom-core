@@ -192,8 +192,8 @@ def scenario_slow_brute_force() -> dict[str, Any]:
     """Twenty failures at six-minute intervals: deliberate window evasion.
 
     No five-minute window ever holds three, so P-1 as written cannot see this.
-    A correct detector should: twenty failures against one account is an attack
-    by any reasonable reading. Labelled as expected, and currently missed.
+    Twenty failures against one account is an attack by any reasonable reading,
+    so the label expects a detection. P-6 was added to cover it.
     """
     events = [
         event(f"SB{i:02d}", i * 360, actor="svc_deploy", asset_id="LAB-10")
@@ -203,8 +203,7 @@ def scenario_slow_brute_force() -> dict[str, Any]:
         "name": "adversarial_slow_brute_force",
         "description": "20 failures at 6-minute intervals; evades a 5-minute window",
         "events": events,
-        "expected": [{"rule_id": "P-1", "actor": "svc_deploy", "asset_id": "LAB-10"}],
-        "known_limitation": "P-1 is a strict 5-minute window; low-and-slow evades it",
+        "expected": [{"rule_id": "P-6", "actor": "svc_deploy", "asset_id": "LAB-10"}],
     }
 
 
@@ -213,12 +212,12 @@ def scenario_distributed_spraying() -> dict[str, Any]:
 
     Each asset sees three or four distinct actors, below the configured five, so
     P-3 stays silent. Spraying across a fleet is the normal shape of the attack,
-    so a correct detector should raise something.
+    so the label expects a detection. P-7 was added to cover it.
     """
     events = []
     index = 0
     for asset_number, actor_count in (("LAB-11", 4), ("LAB-12", 3), ("LAB-13", 3)):
-        for actor_index in range(actor_count):
+        for _ in range(actor_count):
             events.append(
                 event(
                     f"DS{index:02d}",
@@ -232,17 +231,16 @@ def scenario_distributed_spraying() -> dict[str, Any]:
         "name": "adversarial_distributed_spraying",
         "description": "10 actors sprayed across 3 assets, each below the per-asset threshold",
         "events": events,
-        "expected": [{"rule_id": "P-3"}],
-        "known_limitation": "P-3 counts distinct actors per asset, not across the fleet",
+        "expected": [{"rule_id": "P-7"}],
     }
 
 
 def scenario_shared_terminal_monday_morning() -> dict[str, Any]:
     """Six people mistyping on one shared terminal: the classic false positive.
 
-    Indistinguishable from spraying by actor count alone. A correct detector
-    should stay silent; whether this one does is exactly what the measurement is
-    for.
+    Indistinguishable from spraying by actor count alone. What separates it is
+    that each actor then succeeds on the same asset, which is the signal the
+    suppression heuristic uses.
     """
     events = [
         event(f"ST{i:02d}", i * 45, asset_id="LAB-14", actor=f"staff{i:02d}", severity=1)
@@ -264,7 +262,6 @@ def scenario_shared_terminal_monday_morning() -> dict[str, Any]:
         "description": "6 staff mistype once each on a shared terminal, then all succeed",
         "events": events,
         "expected": [],
-        "known_limitation": "Actor count alone cannot separate a shared terminal from spraying",
     }
 
 

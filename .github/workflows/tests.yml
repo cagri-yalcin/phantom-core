@@ -1,0 +1,119 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · py${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Unit and integration tests
+        run: pytest -m "not quality" -q
+
+      - name: Detection quality measurement
+        run: pytest -m quality -q -s
+
+      - name: Coverage gate
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        run: pytest --cov=phantom_core --cov-report=term --cov-fail-under=85 -q
+
+  static-analysis:
+    name: types and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: mypy (strict)
+        run: mypy
+      - name: ruff
+        run: ruff check src tests scripts
+
+  acceptance:
+    name: contract acceptance via CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Analyse the contract sample
+        run: |
+          phantom-core --db ci.db analyze data/samples/acceptance.csv \
+            --out reports/acceptance.json
+
+      - name: Assert the published counts
+        shell: python
+        run: |
+          import json, sys
+          summary = json.load(open("reports/acceptance.json"))["summary"]
+          expected = {"valid_events": 5, "duplicate_records": 1, "invalid_records": 1}
+          actual = {k: summary[k] for k in expected}
+          print("summary:", actual)
+          sys.exit(0 if actual == expected else 1)
+
+      - name: Re-run must not grow the database
+        shell: bash
+        run: |
+          before=$(sqlite3 ci.db "SELECT COUNT(*) FROM findings;")
+          phantom-core --db ci.db analyze data/samples/acceptance.csv --out reports/again.json
+          after=$(sqlite3 ci.db "SELECT COUNT(*) FROM findings;")
+          echo "findings before=$before after=$after"
+          test "$before" = "$after"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-reports
+          path: reports/
+
+  docker:
+    name: docker build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t phantom-core:ci .
+      - name: Serve and query health
+        run: |
+          docker run -d --name pc -p 8000:8000 phantom-core:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
+          docker rm -f pc

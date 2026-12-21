@@ -38,15 +38,12 @@ class SustainedPressurePlugin(BasePlugin):
         if not events:
             return ()
 
-        window_seconds = int(
-            self.setting("correlation.sustained_window_seconds", DEFAULT_WINDOW_SECONDS)
-            or DEFAULT_WINDOW_SECONDS
+        window = timedelta(
+            seconds=self.int_setting(
+                "correlation.sustained_window_seconds", DEFAULT_WINDOW_SECONDS
+            )
         )
-        threshold = int(
-            self.setting("correlation.sustained_threshold", DEFAULT_THRESHOLD)
-            or DEFAULT_THRESHOLD
-        )
-        window = timedelta(seconds=window_seconds)
+        threshold = self.int_setting("correlation.sustained_threshold", DEFAULT_THRESHOLD)
 
         groups: dict[tuple[str, str], list[Event]] = {}
         for candidate in sorted(events, key=lambda e: e.sort_key):

@@ -17,7 +17,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 
 from phantom_core.domain.models import Event, Finding, Incident, Stage
-from phantom_core.domain.windows import distinct_actor_windows, sliding_window_hits
+from phantom_core.domain.windows import distinct_actor_windows
 from phantom_core.ports import AnalysisContext
 
 DEFAULT_WINDOW_SECONDS = 300
@@ -33,6 +33,10 @@ RULE_FAILED_LOGIN_BURST = "P-1"
 RULE_LATERAL_MOVEMENT = "P-2"
 RULE_PASSWORD_SPRAYING = "P-3"
 RULE_COMPROMISE_CHAIN = "P-4"
+RULE_FLEET_SPRAYING = "P-7"
+DEFAULT_SPRAY_FLEET_DISTINCT_ACTORS = 8
+DEFAULT_SPRAY_FLEET_DISTINCT_ASSETS = 2
+DEFAULT_SPRAY_BENIGN_SUCCESS_RATIO = 0.6
 
 
 class UnionFind:
@@ -93,8 +97,20 @@ def _stage_map(ctx: AnalysisContext) -> dict[str, Stage]:
 
 def _int_setting(ctx: AnalysisContext, key: str, default: int) -> int:
     value = ctx.setting(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return default
     try:
-        return int(value)  # type: ignore[arg-type]
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _float_setting(ctx: AnalysisContext, key: str, default: float) -> float:
+    value = ctx.setting(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return default
+    try:
+        return float(value)
     except (TypeError, ValueError):
         return default
 
@@ -113,9 +129,13 @@ class GraphCorrelator:
 
         ordered = sorted(events, key=lambda e: e.sort_key)
         stages = _stage_map(ctx)
-        window = timedelta(seconds=_int_setting(ctx, "correlation.window_seconds", DEFAULT_WINDOW_SECONDS))
+        window = timedelta(
+            seconds=_int_setting(ctx, "correlation.window_seconds", DEFAULT_WINDOW_SECONDS)
+        )
         max_session = timedelta(
-            seconds=_int_setting(ctx, "correlation.max_session_seconds", DEFAULT_MAX_SESSION_SECONDS)
+            seconds=_int_setting(
+                ctx, "correlation.max_session_seconds", DEFAULT_MAX_SESSION_SECONDS
+            )
         )
 
         incidents = self._build_incidents(ordered, stages, window, max_session)
@@ -129,6 +149,7 @@ class GraphCorrelator:
         # same rule is never produced twice. The correlator owns only the patterns
         # that need the graph: P-2, P-3 and P-4.
         findings.extend(self._password_spraying(ordered, ctx, window, incident_of))
+        findings.extend(self._fleet_spraying(ordered, ctx, window, incident_of))
         findings.extend(self._lateral_movement(ordered, ctx, stages, incident_of))
         findings.extend(self._compromise_chains(ordered, ctx, stages, window, incident_of))
         findings.sort(key=lambda f: (f.rule_id, f.finding_id))
@@ -203,9 +224,18 @@ class GraphCorrelator:
             if event.event_type == "login_failed":
                 per_asset.setdefault(event.asset_id, []).append(event)
 
+        ratio = _float_setting(
+            ctx, "correlation.spray_benign_success_ratio", DEFAULT_SPRAY_BENIGN_SUCCESS_RATIO
+        )
+
         findings: list[Finding] = []
         for asset in sorted(per_asset):
             for cluster in distinct_actor_windows(per_asset[asset], threshold, window):
+                benign, observed_ratio = self._looks_like_a_shared_terminal(
+                    cluster, ordered, window, ratio
+                )
+                if benign:
+                    continue
                 actors = sorted({e.actor for e in cluster})
                 evidence = tuple(e.event_id for e in cluster)
                 span = (cluster[-1].timestamp - cluster[0].timestamp).total_seconds()
@@ -226,9 +256,111 @@ class GraphCorrelator:
                             "threshold": threshold,
                             "count": len(cluster),
                             "span_seconds": span,
+                            "recovery_ratio": round(observed_ratio, 3),
                         },
                     )
                 )
+        return findings
+
+    @staticmethod
+    def _looks_like_a_shared_terminal(
+        cluster: Sequence[Event],
+        ordered: Sequence[Event],
+        window: timedelta,
+        ratio: float,
+    ) -> tuple[bool, float]:
+        """Distinguish a shared terminal from spraying by what happened next.
+
+        Actor count alone cannot tell the two apart: six staff mistyping on one
+        shared machine looks exactly like six accounts being sprayed. What
+        separates them is the outcome. People who mistyped their own password
+        then log in successfully; an attacker guessing other people's passwords
+        mostly does not.
+
+        Returns the verdict and the observed success ratio, so the decision can
+        be reported rather than applied invisibly.
+        """
+        failing_actors = {e.actor for e in cluster}
+        if not failing_actors:
+            return False, 0.0
+        assets = {e.asset_id for e in cluster}
+        cluster_end = cluster[-1].timestamp
+        recovered = {
+            e.actor
+            for e in ordered
+            if e.event_type == "login_success"
+            and e.actor in failing_actors
+            and e.asset_id in assets
+            and cluster[0].timestamp <= e.timestamp <= cluster_end + window
+        }
+        observed = len(recovered) / len(failing_actors)
+        return observed >= ratio, observed
+
+    def _fleet_spraying(
+        self,
+        ordered: Sequence[Event],
+        ctx: AnalysisContext,
+        window: timedelta,
+        incident_of: Mapping[str, str],
+    ) -> list[Finding]:
+        """P-7: spraying spread thin across several assets.
+
+        P-3 counts distinct actors per asset, so an attacker who keeps each
+        asset below that threshold stays invisible to it. Raising the P-3
+        threshold would not help - the attack is defined by its spread, not its
+        depth. This rule looks at the estate instead, and requires more than one
+        asset so a single-asset spray stays a P-3 finding rather than two.
+        """
+        actor_threshold = _int_setting(
+            ctx,
+            "correlation.spray_fleet_distinct_actors",
+            DEFAULT_SPRAY_FLEET_DISTINCT_ACTORS,
+        )
+        asset_threshold = _int_setting(
+            ctx,
+            "correlation.spray_fleet_distinct_assets",
+            DEFAULT_SPRAY_FLEET_DISTINCT_ASSETS,
+        )
+        ratio = _float_setting(
+            ctx, "correlation.spray_benign_success_ratio", DEFAULT_SPRAY_BENIGN_SUCCESS_RATIO
+        )
+        failures = [e for e in ordered if e.event_type == "login_failed"]
+
+        findings: list[Finding] = []
+        for cluster in distinct_actor_windows(failures, actor_threshold, window):
+            assets = sorted({e.asset_id for e in cluster})
+            if len(assets) < asset_threshold:
+                continue
+            benign, observed_ratio = self._looks_like_a_shared_terminal(
+                cluster, ordered, window, ratio
+            )
+            if benign:
+                continue
+            actors = sorted({e.actor for e in cluster})
+            evidence = tuple(e.event_id for e in cluster)
+            span = (cluster[-1].timestamp - cluster[0].timestamp).total_seconds()
+            findings.append(
+                Finding(
+                    finding_id=Finding.make_id(RULE_FLEET_SPRAYING, evidence),
+                    rule_id=RULE_FLEET_SPRAYING,
+                    plugin=self.plugin_id,
+                    title=(
+                        f"Fleet-wide password spraying: {len(actors)} actors across "
+                        f"{len(assets)} assets within {int(span)}s"
+                    ),
+                    evidence=evidence,
+                    incident_id=incident_of.get(evidence[0]),
+                    details={
+                        "distinct_actors": len(actors),
+                        "distinct_assets": len(assets),
+                        "actor_threshold": actor_threshold,
+                        "asset_threshold": asset_threshold,
+                        "count": len(cluster),
+                        "span_seconds": span,
+                        "recovery_ratio": round(observed_ratio, 3),
+                    },
+                )
+            )
         return findings
 
     def _lateral_movement(

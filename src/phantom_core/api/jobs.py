@@ -47,7 +47,9 @@ class AsyncioJobQueue:
         if self._workers:
             return
         for index in range(self._max_workers):
-            self._workers.append(asyncio.create_task(self._worker(index), name=f"pc-worker-{index}"))
+            self._workers.append(
+                asyncio.create_task(self._worker(index), name=f"pc-worker-{index}")
+            )
 
     async def stop(self) -> None:
         for task in self._workers:
@@ -77,8 +79,8 @@ class AsyncioJobQueue:
         while True:
             run_id, payload = await self._queue.get()
             try:
-                # The handler is synchronous and CPU-bound; a thread keeps the
-                # event loop responsive to status polling while it runs.
+                # The handler is synchronous and CPU-bound; a thread keeps
+                # the event loop answering status polls while it runs.
                 await asyncio.to_thread(self._handler, run_id, payload)
             except PhantomCoreError as exc:
                 _logger.error(

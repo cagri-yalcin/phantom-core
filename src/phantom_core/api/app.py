@@ -201,7 +201,10 @@ def create_app(
         }
 
     @app.get("/api/v1/analyses/{run_id}/report")
-    async def get_report(run_id: str, format: str = Query(default="json")) -> Any:
+    async def get_report(
+        run_id: str,
+        report_format: str = Query(default="json", alias="format"),
+    ) -> Any:
         run = _require_run(repository, run_id)
         run_id = repository.resolve_run_id(run_id)
         result = AnalysisResult(
@@ -212,8 +215,8 @@ def create_app(
             findings=repository.get_findings(run_id),
             plugin_runs=repository.get_plugin_runs(run_id),
         )
-        body = writer_for(format).write(result)
-        if format.lower() == "csv":
+        body = writer_for(report_format).write(result)
+        if report_format.lower() == "csv":
             return PlainTextResponse(body, media_type="text/csv")
         return JSONResponse(content=_as_json(body))
 
@@ -227,18 +230,21 @@ def create_app(
         run_b = _require_run(repository, b)
         findings_a = {f.finding_id: f for f in repository.get_findings(run_a.run_id)}
         findings_b = {f.finding_id: f for f in repository.get_findings(run_b.run_id)}
-        changed = [
-            {
-                "finding_id": fid,
-                "rule_id": findings_b[fid].rule_id,
-                "score_before": findings_a[fid].risk.score if findings_a[fid].risk else None,
-                "score_after": findings_b[fid].risk.score if findings_b[fid].risk else None,
-            }
-            for fid in sorted(set(findings_a) & set(findings_b))
-            if findings_a[fid].risk
-            and findings_b[fid].risk
-            and findings_a[fid].risk.score != findings_b[fid].risk.score
-        ]
+        changed: list[dict[str, Any]] = []
+        for finding_id in sorted(set(findings_a) & set(findings_b)):
+            before, after = findings_a[finding_id], findings_b[finding_id]
+            if before.risk is None or after.risk is None:
+                continue
+            if before.risk.score == after.risk.score:
+                continue
+            changed.append(
+                {
+                    "finding_id": finding_id,
+                    "rule_id": after.rule_id,
+                    "score_before": before.risk.score,
+                    "score_after": after.risk.score,
+                }
+            )
         return {
             "run_a": a,
             "run_b": b,

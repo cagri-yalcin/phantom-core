@@ -280,3 +280,152 @@ yazılı olarak doğru, fiilen yanlış olacaktı.
 grafiğini kontrol ediyor.
 
 **Commit.** `faz03: cekirdek, eklentiler, korelasyon, risk ve kalicilik`
+
+---
+
+## AIL-009 · 2026-12-21 · Faz 05 · Pencere kümelerinin hatalı birleştirilmesi
+
+**Görev.** Kayan pencere yardımcısı için sınır durumu testleri yaz.
+
+**Prompt özeti.** "Üç olay 4'er dakika arayla verilirse 5 dakikalık pencere
+kuralı tetiklenmeli mi? Bir saat arayla iki ayrı patlama tek bulgu mu olmalı?"
+
+**Öneri.** AI'ın yazdığı `_merge_spans` çakışan pencere isabetlerini
+`start <= merged[-1][1] + 1` koşuluyla birleştiriyordu.
+
+**Karar.** **Reddedildi / düzeltildi.**
+
+**Gerekçe.** `+ 1` indis komşuluğunu birleşme sebebi sayıyor. İki patlama bir
+saat arayla olsa bile indis uzayında komşu olabilir; o durumda kod bunları tek
+bir "60 dakikalık patlama" olarak raporluyordu — fiziksel olarak imkânsız bir
+bulgu. Doğrusu yalnızca **gerçek çakışmada** birleştirmek: süreklilik zaten
+çakışmayla ele alınıyor, çünkü tetiklenmeye devam eden bir kayan pencere indis
+paylaşan isabetler üretir.
+
+**Test komutu ve gerçek sonuç.**
+```
+$ pytest tests/unit/test_windows.py::test_separate_bursts_stay_separate
+FAILED  assert 1 == 2
+# duzeltme sonrasi
+$ pytest tests/unit/test_windows.py -q
+7 passed
+```
+
+**Ders.** Bu hata, kodun çıktısı "makul göründüğü" için incelemede gözden
+kaçabilirdi. Yakalayan şey, davranışın **ne olması gerektiğini** önce yazmaktı.
+
+**Commit.** `faz05: testler, CI, docker, guvenlik ve tespit kalitesi olcumu`
+
+---
+
+## AIL-010 · 2026-12-21 · Faz 05 · INSERT OR REPLACE'in cascade yan etkisi
+
+**Görev.** API'nin kuyruğa aldığı iş kimliğinin, motor aynı parmak izli
+çalıştırmayı yeniden kullandıktan sonra da sorgulanabilir kalmasını sağla.
+
+**Prompt özeti.** "Takma ad tablosu ekledim ama `resolve_run_id` hâlâ takma adı
+döndürüyor. Kayıt yazılmıyor gibi; sebep ne olabilir?"
+
+**Öneri.** AI'ın ilk hipotezi yabancı anahtar kısıtının yazmayı engellediğiydi.
+
+**Karar.** Hipotez **doğrulanmadı**, izleme ile kök neden bulundu.
+
+**Gerekçe ve kök neden.** `add_run_alias` izole olarak çalışıyordu; motor
+içinde çalışmıyordu. Çağrı izlendiğinde fonksiyonun **doğru argümanlarla
+çağrıldığı** ama satırın sonradan kaybolduğu görüldü. Sebep: `create_run`
+içindeki `INSERT OR REPLACE INTO runs`. SQLite, birincil anahtar çakışmasında
+REPLACE'i **DELETE + INSERT** olarak uygular; bu da `run_aliases` üzerindeki
+`ON DELETE CASCADE` kısıtını tetikleyip takma adı sessizce siliyordu.
+
+**Düzeltme.** İki parçalı:
+1. `INSERT OR REPLACE` yerine `INSERT ... ON CONFLICT(run_id) DO UPDATE SET …`.
+   Upsert satırı yerinde bırakır, silmez.
+2. Takma ad kaydı `create_run` **sonrasına** alındı, böylece hiçbir anda
+   olmayan bir satıra işaret etmiyor.
+
+**Test komutu ve gerçek sonuç.**
+```
+$ pytest tests/integration/test_repository.py -q
+13 passed
+```
+
+**Ders.** Bu, AI'ın ürettiği koddaki bir mantık hatası değil, SQLite'ın
+belgelenmiş ama sezgiye aykırı bir davranışıydı. Aynı `INSERT OR REPLACE`
+`events`, `findings` ve `contributions` tablolarını da sessizce silebilirdi.
+Hipotezle yetinmeyip çağrıyı izlemek gerekti.
+
+**Commit.** `faz04: REST API, asenkron kuyruk, raporlama ve test paketi`
+
+---
+
+## AIL-011 · 2026-12-21 · Faz 05 · Kuyrukta çift task_done
+
+**Görev.** API entegrasyon testlerini çalıştır.
+
+**Öneri / hata.** AI'ın yazdığı `AsyncioJobQueue._worker`, `asyncio.CancelledError`
+dalında `task_done()` çağırıp yeniden fırlatıyordu; `finally` bloğu da aynı
+çağrıyı yapıyordu.
+
+**Karar.** İptal dalındaki çağrı **silindi**.
+
+**Gerekçe.** `finally` her durumda çalışır, dolayısıyla iptalde `task_done()`
+iki kez çağrılıyor ve `ValueError: task_done() called too many times` hatası
+veriyordu. Hata yalnızca kapanışta görünüyordu, bu yüzden normal çalışmada
+fark edilmiyordu.
+
+**Test komutu ve gerçek sonuç.**
+```
+$ pytest tests/integration/test_api.py -q
+# oncesi: ERROR ... ValueError: task_done() called too many times
+# sonrasi:
+16 passed
+```
+
+**Commit.** `faz04: REST API, asenkron kuyruk, raporlama ve test paketi`
+
+---
+
+## AIL-012 · 2026-12-21 · Faz 05 · Ölçüm düzeneğinin kendini doğrulaması
+
+**Görev.** Tespit kalitesi ölçüm düzeneğini kur ve ilk ölçümü al.
+
+**Prompt özeti.** "Etiketli sentetik senaryolar üret ve precision/recall/F1
+hesapla."
+
+**Öneri.** AI sekiz senaryo üretti; ilk ölçüm **F1 = 1.000** verdi.
+
+**Karar.** Sonuç **geçersiz sayıldı**, kütüphane yeniden yazıldı.
+
+**Gerekçe.** Hem tespit mantığını hem senaryoların etiketlerini aynı taraf
+yazdığında ölçüm kaçınılmaz olarak 1.000 verir ve hiçbir şey ölçmez. 1.000
+değeri "sistem mükemmel" demek değil, "kütüphane kolay" demekti. Bir ölçüm
+düzeneği kendini doğruluyorsa, düzenek değil tiyatrodur.
+
+**Düzeltilmiş yaklaşım.** Kütüphaneye, mevcut kuralların **bilerek kaçırdığı**
+üç zorlayıcı senaryo eklendi (yavaş kaba kuvvet, dağıtık püskürtme, paylaşılan
+terminal) ve etiketler "bu detektörün yaptığı" değil, **"doğru bir detektörün
+yapması gereken"** şey olarak yazıldı. Ölçüm 0.824'e düştü ve üç somut boşluk
+görünür hale geldi.
+
+**Gerçek sonuç — önce.**
+```
+TOTAL                          7   1   2      0.875    0.778  0.824
+```
+
+**Sonrasında yapılanlar.** P-6 (uzun pencereli süreklilik kuralı), P-7 (filo
+çapında püskürtme) ve paylaşılan terminal bastırma sezgiseli eklendi. Üçünün de
+gerekçesi `TEST_REPORT.md` bölüm 5.2'de.
+
+**Gerçek sonuç — sonra.**
+```
+TOTAL                          9   0   0      1.000    1.000  1.000
+```
+
+**Dürüstlük notu.** Bu ikinci 1.000 da kütüphanenin tavanıdır, gerçekliğin
+değil. `TEST_REPORT.md` bölüm 5.1 ve 5.3 bunu ve kalan sınırlamaları açıkça
+yazıyor.
+
+**Ders.** Bir metriğin yüksek çıkması iyi haber değildir; metriğin **ne ölçtüğü**
+sorulmadan okunan her sayı yanıltıcıdır.
+
+**Commit.** `faz05: testler, CI, docker, guvenlik ve tespit kalitesi olcumu`

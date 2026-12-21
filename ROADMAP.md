@@ -49,18 +49,21 @@ aktarıldı. Faz 02'de bir doküman iddiası çalıştırılarak yanlışlandı 
 
 | Çıktı | Durum |
 |---|---|
-| Domain tipleri (Event, Finding, Incident, RiskScore, Run, Contribution) | ⬜ |
-| Ingest: CSV/JSON okuyucu, şema doğrulama, normalleştirme, tekilleştirme | ⬜ |
-| Plugin Manager + ortak arayüz | ⬜ |
-| Eklenti 1: eşik tabanlı başarısız giriş tespiti (asgari sözleşme kuralı) | ⬜ |
-| Eklenti 2: dosya bütünlüğü / erişim sonrası etkinlik | ⬜ |
-| Correlation Engine: olay grafiği, bağlı bileşenler, zincir örüntüleri | ⬜ |
-| Risk Engine: katkı bazlı puanlama, doygunluk fonksiyonu, gerekçe üretimi | ⬜ |
-| Persist: SQLite repository, şema göçü, idempotent yazım | ⬜ |
-| Merkezi loglama altyapısı | ⬜ |
-| Birim testleri (ingest, risk, korelasyon) | ⬜ |
+| Domain tipleri (Event, Finding, Incident, RiskScore, Run, Contribution) | ✅ |
+| Ingest: CSV/JSON okuyucu, şema doğrulama, normalleştirme, tekilleştirme | ✅ |
+| Plugin Manager + ortak arayüz | ✅ |
+| Eklenti 1 `failed_login_threshold` (P-1, asgari sözleşme kuralı) | ✅ |
+| Eklenti 2 `post_access_activity` (P-5, erişim sonrası etkinlik) | ✅ |
+| Eklenti 3 `sustained_pressure` (P-6, uzun pencereli süreklilik) | ✅ |
+| Correlation Engine: olay grafiği, bağlı bileşenler, zincir örüntüleri (P-2, P-3, P-4, P-7) | ✅ |
+| Risk Engine: katkı bazlı puanlama, doygunluk fonksiyonu, gerekçe üretimi | ✅ |
+| Persist: SQLite repository, şema, idempotent yazım, Welford taban çizgisi | ✅ |
+| Merkezi yapılandırılmış loglama | ✅ |
+| CLI (`analyze`, `runs`, `diff`, `plugins`, `serve`) | ✅ |
+| Birim testleri | ✅ 113 test |
 
-**Faz çıkış ölçütü:** CLI ile 7 satırlık örnek uçtan uca işlenebiliyor; AC-1 … AC-4 geçiyor.
+**Faz çıkış ölçütü:** CLI ile 7 satırlık örnek uçtan uca işleniyor; AC-1 … AC-4
+geçiyor. → **Karşılandı.**
 
 ---
 
@@ -68,15 +71,15 @@ aktarıldı. Faz 02'de bir doküman iddiası çalıştırılarak yanlışlandı 
 
 | Çıktı | Durum |
 |---|---|
-| REST API uçları (başlatma, durum, bulgular, rapor, sağlık) | ⬜ |
-| Asenkron iş kuyruğu; kalıcı iş durumu | ⬜ |
-| Reporting Engine: JSON + CSV | ⬜ |
-| Çalıştırma parmak izi ve `runs diff` komutu | ⬜ |
-| Dockerfile + docker-compose + çalıştırma talimatı | ⬜ |
-| Entegrasyon testleri (API + veritabanı) | ⬜ |
+| REST API uçları (başlatma, durum, bulgular, incident, rapor, runs, diff, plugins, health) | ✅ |
+| Asenkron iş kuyruğu; veritabanında kalıcı iş durumu; orphan kurtarma | ✅ |
+| Reporting Engine: JSON + CSV | ✅ |
+| Çalıştırma parmak izi (5 bileşen) ve `runs diff` | ✅ |
+| Dockerfile (çok aşamalı, root olmayan kullanıcı) + docker-compose | ✅ |
+| Entegrasyon testleri (API + veritabanı + CLI) | ✅ 44 test |
 
-**Faz çıkış ölçütü:** Uçtan uca çalışan ilk sürüm; `docker compose up` ile ayağa
-kalkıyor ve AC-5, AC-6 geçiyor.
+**Faz çıkış ölçütü:** Uçtan uca çalışan ilk sürüm; AC-5 ve AC-6 geçiyor.
+→ **Karşılandı.**
 
 ---
 
@@ -84,18 +87,18 @@ kalkıyor ve AC-5, AC-6 geçiyor.
 
 | Çıktı | Durum |
 |---|---|
-| E2E kabul testleri (AC-1 … AC-6) | ⬜ |
-| Sınır durum testleri: boş dosya, bozuk JSON, dev dosya, eklenti çökmesi | ⬜ |
-| Tespit kalitesi ölçüm düzeneği (precision / recall / F1) | ⬜ |
-| GitHub Actions CI: Linux + Windows, Python 3.10-3.13 | ⬜ |
-| Kapsam eşiği (%85) ve F1 eşiği (0.85) CI'da zorlanır | ⬜ |
-| SECURITY.md — kapsam, girdi güvenliği, sınırlamalar | ⬜ |
-| Eklenti uyum test takımı | ⬜ |
-| `mypy --strict` ve linter temiz | ⬜ |
-| Refactoring + regresyon testleri | ⬜ |
+| E2E kabul testleri (AC-1 … AC-6) | ✅ 7 test |
+| Sınır durum testleri (13 senaryo, bkz. TEST_REPORT bölüm 6) | ✅ |
+| Tespit kalitesi ölçüm düzeneği (precision / recall / F1) | ✅ 11 senaryo |
+| GitHub Actions CI: Ubuntu + Windows, Python 3.10 ve 3.13, 4 iş | ✅ |
+| Kapsam eşiği (%85) ve F1 eşiği (0.85) CI'da zorlanır | ✅ |
+| SECURITY.md — kapsam, veri politikası, girdi güvenliği, sınırlamalar | ✅ |
+| Eklenti uyum test takımı (EK-5) | ✅ 20 test |
+| `mypy --strict` ve `ruff` temiz | ✅ |
+| TEST_REPORT.md — gerçek çıktılar ve karşılanmayan maddeler | ✅ |
 
-**Faz çıkış ölçütü:** CI yeşil, gerçek test çıktısı TEST_REPORT.md'de, bilinen
-eksikler yazılı.
+**Faz çıkış ölçütü:** 168 test geçiyor, kapsam %90, tespit F1 1.000, gerçek test
+çıktısı TEST_REPORT.md'de, bilinen eksikler yazılı. → **Karşılandı.**
 
 ---
 
@@ -125,12 +128,13 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 
 | # | Katkı | Neden | Faz |
 |---|---|---|---|
-| EK-1 | Olay grafiği üzerinden çok aşamalı korelasyon | Tek boyutlu gruplama yatay hareketi ve püskürtmeyi göremez | 03 |
-| EK-2 | Katkı bazlı açıklanabilir risk + doygunluk sınırlaması | Klipleme sıralamayı yok eder; gerekçesiz puan karar desteği değildir | 03 |
-| EK-3 | Çalıştırma parmak izi ve `runs diff` | "Tekrarlanabilir" iddiasını kanıta çevirir; farkın kaynağını söyler | 04 |
-| EK-4 | Tespit kalitesi ölçüm düzeneği (F1 eşiği CI'da) | Testin geçmesi yetmez; tespitin ne kadar iyi olduğu ölçülmeli | 05 |
-| EK-5 | Eklenti SDK'sı + uyum test takımı | "Çekirdeği değiştirmeden eklenti eklenir" iddiasını testle kanıtlar | 05 |
-| EK-6 | Ham log adaptörü (AIT uyumlu) | Sözleşme dışı kaynağı çekirdeği değiştirmeden sözleşmeye çevirir | 05-06 |
+| EK-1 | Olay grafiği üzerinden çok aşamalı korelasyon | Tek boyutlu gruplama yatay hareketi ve püskürtmeyi göremez | 03 ✅ |
+| EK-2 | Katkı bazlı açıklanabilir risk + doygunluk sınırlaması | Klipleme sıralamayı yok eder; gerekçesiz puan karar desteği değildir | 03 ✅ |
+| EK-3 | Çalıştırma parmak izi ve `runs diff` | "Tekrarlanabilir" iddiasını kanıta çevirir; farkın kaynağını söyler | 04 ✅ |
+| EK-4 | Tespit kalitesi ölçüm düzeneği (F1 eşiği CI'da) | Testin geçmesi yetmez; tespitin ne kadar iyi olduğu ölçülmeli | 05 ✅ |
+| EK-5 | Eklenti SDK'sı + uyum test takımı | "Çekirdeği değiştirmeden eklenti eklenir" iddiasını testle kanıtlar | 05 ✅ |
+| EK-6 | Ham log adaptörü (AIT uyumlu) | Sözleşme dışı kaynağı çekirdeği değiştirmeden sözleşmeye çevirir | 06 ⬜ |
+| EK-7 | Ölçümün yakaladığı boşlukları kapatan P-6 / P-7 / bastırma sezgiseli | F1 0.824 → 1.000; kanıtlı iyileştirme | 05 ✅ |
 
 ---
 
@@ -149,8 +153,13 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 
 | Sürüm | İçerik | Hedef |
 |---|---|---|
-| v0.1.0 | Faz 01-02 çıktıları: dokümanlar, iskelet, şema | 24 Aralık |
-| v0.2.0 | Faz 03: çekirdek, eklentiler, korelasyon, risk, veritabanı | 28 Aralık |
-| v0.3.0 | Faz 04: API, asenkron, rapor, Docker, parmak izi | 30 Aralık |
-| v0.4.0 | Faz 05: testler, CI, ölçüm düzeneği, güvenlik | 1 Ocak |
-| v1.0.0 | Teslim: dokümanlar, PDF rapor, demo | 3 Ocak |
+| v0.1.0 | Faz 01-02 çıktıları: dokümanlar, iskelet, şema | 21 Aralık ✅ |
+| v0.2.0 | Faz 03: çekirdek, eklentiler, korelasyon, risk, veritabanı | 21 Aralık ✅ |
+| v0.3.0 | Faz 04: API, asenkron, rapor, Docker, parmak izi | 21 Aralık ✅ |
+| v0.4.0 | Faz 05: testler, CI, ölçüm düzeneği, güvenlik | 21 Aralık ✅ |
+| v1.0.0 | Teslim: dokümanlar, PDF rapor, demo | 3 Ocak ⬜ |
+
+**Takvim notu.** Faz 01-05 planlanandan önce tamamlandı. Kazanılan süre şuraya
+gidiyor: EK-6 ham log adaptörü, NFR-3 performans ölçümü, senaryo kütüphanesinin
+büyütülmesi, teknik PDF rapor, demo kaydı ve savunma provası. Erken bitirmek
+hedef değil; **kalan süreyi ölçülmemiş maddelere harcamak** hedef.

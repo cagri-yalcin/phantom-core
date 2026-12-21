@@ -10,7 +10,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from phantom_core.domain.errors import SourceUnreadableError, UnsupportedFormatError
@@ -140,7 +140,9 @@ def _stringify(item: object, path: Path, offset: int) -> RawRecord:
     return out
 
 
-_READERS = {"csv": CsvEventSource, "json": JsonEventSource}
+EventSourceFactory = Callable[[Path | str], "CsvEventSource | JsonEventSource"]
+
+_READERS: dict[str, EventSourceFactory] = {"csv": CsvEventSource, "json": JsonEventSource}
 
 
 def source_for(format_name: str, path: Path | str) -> CsvEventSource | JsonEventSource:

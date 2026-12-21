@@ -1,0 +1,142 @@
+# SECURITY — Phantom Core
+
+**Sürüm:** 0.4.0 · Faz 05 çıktısı
+**Tarih:** 2026-12-21
+
+---
+
+## 1. Kapsam
+
+Phantom Core bir **analiz** platformudur. Dosya halinde verilen sentetik
+güvenlik olaylarını okur, ilişkilendirir, puanlar ve raporlar.
+
+### Kapsam içi
+- Yerel dosyadan (JSON/CSV) sentetik olay okuma.
+- Yerel REST API (varsayılan `127.0.0.1:8000`).
+- Yerel SQLite veritabanı.
+
+### Kapsam dışı — bilinçli ve kesin
+- **Gerçek hedef taraması yok.** Platform hiçbir ağ hedefine bağlanmaz.
+- **Parola denemesi yok.** Hiçbir kimlik doğrulama denemesi üretmez.
+- **Saldırı otomasyonu / canlı istismar yok.** Hiçbir istismar kodu içermez.
+- **İzinsiz veri erişimi yok.** Yalnızca komut satırında veya API isteğinde
+  açıkça verilen dosyayı okur.
+- **Giden ağ trafiği yok.** Çekirdek yalnızca standart kütüphane kullanır;
+  hiçbir telemetri, güncelleme kontrolü veya dış çağrı yapılmaz.
+
+Bu maddeler challenge rehberinin "Güvenlik ve etik" bölümünün karşılığıdır ve
+mimari olarak zorlanır: `phantom_core.domain`, `phantom_core.core`,
+`phantom_core.correlate` ve `phantom_core.risk` paketlerinin import grafiğinde
+hiçbir ağ kütüphanesi bulunmaz (`tests/unit/test_dependency_boundaries.py`).
+
+---
+
+## 2. Veri politikası
+
+| Kural | Uygulama |
+|---|---|
+| Yalnızca sentetik veri | `data/samples/` ve `tests/scenarios/` içindeki her kayıt bu repo içinde üretilmiştir |
+| Gerçek olay kaydı yüklenmez | `.gitignore` `data/external/` ve `*.db` dizinlerini dışarıda tutar |
+| Kişisel veri işlenmez | Veri sözleşmesinde `actor` kurgusal kimliktir; kişisel bilgi alanı yoktur |
+| Gizli anahtar bulunmaz | Repoda hiçbir kimlik bilgisi, token veya anahtar yoktur; API kimlik doğrulaması kapsam dışıdır |
+| AI servisine veri verilmez | `AI_GUIDELINES.md` bölüm 5; yalnızca sentetik örnekler paylaşıldı |
+
+### Harici veri seti (AIT Log Data Set v1.1)
+
+Organizatörün paylaştığı Zenodo veri seti **repoya dahil edilmemiştir**. Üç
+sebep:
+
+1. **Lisans.** CC BY-NC-SA 4.0; MIT lisanslı bir repoya veri olarak konması
+   lisans uyumsuzluğu üretir.
+2. **Boyut.** 3,4 GB; sürüm kontrolüne ve CI'ya uygun değil.
+3. **Mimari.** Sözleşme dışı ham log; birincil girdi kabul edilirse çekirdek bir
+   log formatına bağlanır (bkz. `AI_USAGE_LOG.md` AIL-002).
+
+Kullanılması gerektiğinde yol, veriyi sözleşmeye çeviren bir **adaptör**dür;
+veri kullanıcının kendi makinesinde kalır, indirme talimatı ve atıf verilir.
+
+---
+
+## 3. Girdi güvenliği
+
+Platform, güvenilmeyen dosyaları okuyan bir ayrıştırıcıdır; en gerçekçi saldırı
+yüzeyi budur.
+
+| Tehdit | Önlem | Test |
+|---|---|---|
+| Bellek tüketen dev dosya | `MAX_SOURCE_BYTES` 512 MiB; aşan dosya okunmadan reddedilir | `readers.py` boyut kontrolü |
+| Bozuk kodlama | UTF-8 BOM toleransı; geçersiz bayt dizisi `SourceUnreadableError` | `test_ingest.py` |
+| Bozuk JSON | Dizi biçiminde tek hata dosyayı reddeder; JSON Lines biçiminde **tek satır** reddedilir, dosya işlenmeye devam eder | `test_one_bad_json_line_does_not_sink_the_file` |
+| Eksik başlık alanı | CSV başlığı sözleşmeye uymuyorsa okuma hiç başlamaz | `test_missing_header_field_fails_the_whole_read` |
+| Aralık dışı `severity` | `Event.__post_init__` ve veritabanı `CHECK` kısıtı ile iki katmanda | `test_ingest.py`, şema |
+| Zaman dilimsiz damga | Reddedilir; **UTC varsayılmaz** (varsayım korelasyon penceresini saatlerce kaydırırdı) | `test_naive_timestamp_is_rejected_rather_than_assumed_utc` |
+| SQL enjeksiyonu | Tüm sorgular parametreli; hiçbir yerde string birleştirme ile SQL kurulmaz | kod incelemesi + `ruff` |
+| Eklenti çökmesi | `PluginManager` istisnayı yakalar, `plugin_runs` tablosuna `failed` yazar, analiz devam eder | `test_a_failing_plugin_does_not_hide_other_findings` |
+| Veritabanı erişilemez | `sqlite3` hataları `StorageError`'a çevrilir; çekirdeğe `sqlite3` tipi sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
+
+### Bilinçli olarak **yapılmayanlar**
+
+- **XML ayrıştırma yok.** Veri sözleşmesi JSON ve CSV; XXE saldırı yüzeyi hiç
+  açılmadı.
+- **`pickle` / `eval` / `exec` yok.** Hiçbir girdi deserialize edilerek
+  çalıştırılmaz.
+- **Dinamik kod yüklemesi sınırlı.** Eklenti keşfi yalnızca `plugins/builtin`
+  taraması ve kurulu paketlerin giriş noktalarıyla yapılır; kullanıcı girdisinden
+  modül yolu alınmaz.
+
+---
+
+## 4. Çalışma zamanı
+
+| Konu | Durum |
+|---|---|
+| Kullanıcı | Docker imajı `phantom` adlı root olmayan kullanıcı ile çalışır |
+| Ağ bağlama | API varsayılan `127.0.0.1`; dışa açılması açık bir tercih gerektirir |
+| Kimlik doğrulama | **Yok** — kapsam dışı (REQUIREMENTS bölüm 6). API'nin güvenilmeyen bir ağa açılması önerilmez |
+| Dosya yazma | Yalnızca veritabanı yolu ve `--out` ile verilen rapor yolu |
+| Girdi hacmi | Docker'da örnek veri `:ro` bağlanır; platform girdisine yazmaz |
+| Log içeriği | Yapılandırılmış log `run_id`, sayımlar ve eklenti adları taşır; olay içeriği loglanmaz |
+
+---
+
+## 5. Tekrarlanabilirlik bir güvenlik özelliğidir
+
+Bir güvenlik bulgusunun denetlenebilmesi, aynı girdiyle aynı sonucu
+üretebilmesine bağlıdır. Bu nedenle:
+
+- Puanlamada **duvar saati yoktur**; referans zaman veriden türer veya `--now`
+  ile verilir (ADR-6).
+- Puanlama saf fonksiyondur; rastgelelik ve sözlük sırası sonuca giremez.
+- Her çalıştırma, veri + konfigürasyon + kural seti + kod + taban çizgisi
+  durumundan türeyen bir **parmak izi** taşır (ADR-7).
+- Bir puan değiştiğinde `runs diff` farkın hangi bileşenden geldiğini söyler.
+
+Pratikte bunun anlamı: "Bu bulgu neden 55 puan aldı?" ve "Bu puan geçen hafta
+neden farklıydı?" sorularının cevabı tahmin değil, kayıttır.
+
+---
+
+## 6. Bilinen sınırlamalar
+
+Teslim raporunda da açıkça belirtilenler:
+
+1. **Kimlik doğrulama ve yetkilendirme yok.** API'yi yalnızca yerel ağda çalıştırın.
+2. **Taban çizgisi öğrenmesi varsayılan kapalı.** Açıldığında tekrarlanabilirlik
+   parmak izi üzerinden korunur ama öğrenme sonrası çalıştırma yeni bir çalıştırma
+   sayılır (ADR-7).
+3. **Tek süreç.** İş kuyruğu süreç içidir; yatay ölçekleme kapsam dışı (ADR-3).
+4. **Tespit kalitesi ölçümü kendi senaryo kütüphanemize göredir.** F1 = 1.000
+   değeri, kütüphanenin tavanıdır, gerçekliğin değil. Senaryoları da tespit
+   mantığını da aynı kişi yazdı; bu yüzden kütüphaneye kasıtlı olarak üç
+   zorlayıcı senaryo eklendi (bkz. `TEST_REPORT.md` bölüm 5).
+5. **Dosya yolu güveni.** API, isteğinde verilen dosya yolunu okur. Bu kabul
+   edilebilir çünkü API yerel ve kimlik doğrulamasızdır — yani zaten güvenilen bir
+   ortamda çalışması gerekir. Platform güvenilmeyen bir ağa açılacaksa, yol
+   kısıtlaması (izinli dizin listesi) **eklenmelidir**.
+
+---
+
+## 7. Zafiyet bildirimi
+
+Bu bir eğitim/challenge projesidir ve üretim kullanımı için tasarlanmamıştır.
+Bir sorun fark ederseniz GitHub üzerinde issue açabilirsiniz.

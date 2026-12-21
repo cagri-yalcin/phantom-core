@@ -11,8 +11,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import timedelta
 
-from phantom_core.domain.windows import sliding_window_hits
 from phantom_core.domain.models import Event, Finding, Stage
+from phantom_core.domain.windows import sliding_window_hits
 from phantom_core.plugins.base import BasePlugin
 from phantom_core.ports import AnalysisContext
 
@@ -30,21 +30,15 @@ class PostAccessActivityPlugin(BasePlugin):
         if not events:
             return ()
 
-        configured = self.setting("correlation.stages.post_access")
-        post_access_types = (
-            {str(t) for t in configured}
-            if isinstance(configured, (list, tuple))
-            else {"file_changed", "error", "privilege_change"}
+        post_access_types = self.str_set_setting(
+            "correlation.stages.post_access",
+            frozenset({"file_changed", "error", "privilege_change"}),
         )
-        threshold = int(
-            self.setting("correlation.post_access_threshold", DEFAULT_THRESHOLD)
-            or DEFAULT_THRESHOLD
+        threshold = self.int_setting("correlation.post_access_threshold", DEFAULT_THRESHOLD)
+        min_severity = self.int_setting(
+            "correlation.post_access_min_severity", DEFAULT_MIN_SEVERITY
         )
-        min_severity = int(
-            self.setting("correlation.post_access_min_severity", DEFAULT_MIN_SEVERITY)
-            or DEFAULT_MIN_SEVERITY
-        )
-        window = timedelta(seconds=int(self.setting("correlation.window_seconds", 300) or 300))
+        window = timedelta(seconds=self.int_setting("correlation.window_seconds", 300))
 
         groups: dict[tuple[str, str], list[Event]] = {}
         for event in sorted(events, key=lambda e: e.sort_key):

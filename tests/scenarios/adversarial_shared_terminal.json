@@ -111,6 +111,5 @@
       "actor": "staff05"
     }
   ],
-  "expected": [],
-  "known_limitation": "Actor count alone cannot separate a shared terminal from spraying"
+  "expected": []
 }

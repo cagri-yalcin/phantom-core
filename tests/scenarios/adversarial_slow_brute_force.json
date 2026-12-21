@@ -185,10 +185,9 @@
   ],
   "expected": [
     {
-      "rule_id": "P-1",
+      "rule_id": "P-6",
       "actor": "svc_deploy",
       "asset_id": "LAB-10"
     }
-  ],
-  "known_limitation": "P-1 is a strict 5-minute window; low-and-slow evades it"
+  ]
 }

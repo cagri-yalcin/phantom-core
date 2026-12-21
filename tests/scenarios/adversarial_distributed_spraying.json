@@ -95,8 +95,7 @@
   ],
   "expected": [
     {
-      "rule_id": "P-3"
+      "rule_id": "P-7"
     }
-  ],
-  "known_limitation": "P-3 counts distinct actors per asset, not across the fleet"
+  ]
 }

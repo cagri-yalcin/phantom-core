@@ -676,6 +676,11 @@ class SqliteAnalysisRepository:
             )
 
 
+def _as_count(value: object) -> int:
+    """Row values arrive untyped from sqlite3; a count is always an integer."""
+    return int(value) if isinstance(value, (int, float, str)) else 0
+
+
 def _run_from_row(row: Mapping[str, object] | sqlite3.Row) -> RunMeta:
     reference = row["reference_time"]
     return RunMeta(
@@ -690,9 +695,9 @@ def _run_from_row(row: Mapping[str, object] | sqlite3.Row) -> RunMeta:
         created_at=datetime.fromisoformat(str(row["created_at"])),
         status=RunStatus(str(row["status"])),
         reference_time=datetime.fromisoformat(str(reference)) if reference else None,
-        valid_count=int(row["valid_count"]),
-        duplicate_count=int(row["duplicate_count"]),
-        invalid_count=int(row["invalid_count"]),
+        valid_count=_as_count(row["valid_count"]),
+        duplicate_count=_as_count(row["duplicate_count"]),
+        invalid_count=_as_count(row["invalid_count"]),
         error_code=str(row["error_code"]) if row["error_code"] else None,
         error_message=str(row["error_message"]) if row["error_message"] else None,
     )

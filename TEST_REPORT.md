@@ -1,0 +1,267 @@
+# TEST_REPORT — Phantom Core
+
+**Sürüm:** 0.4.0 · Faz 05 çıktısı
+**Tarih:** 2026-12-21
+**Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
+Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
+
+---
+
+## 1. Ortam
+
+| | |
+|---|---|
+| Python | 3.13.18 |
+| SQLite | 3.53.1 |
+| İşletim sistemi | Linux (x86_64) |
+| Kurulum | `pip install -e ".[dev]"` |
+
+CI ayrıca Ubuntu ve Windows üzerinde Python 3.10 ve 3.13 ile çalışır
+(`.github/workflows/tests.yml`).
+
+---
+
+## 2. Komutlar
+
+```bash
+pytest                                              # tüm testler
+pytest -m unit                                      # birim
+pytest -m integration                               # entegrasyon
+pytest -m e2e                                       # kabul (AC-1 … AC-6)
+pytest -m quality -s                                # tespit kalitesi ölçümü
+pytest --cov=phantom_core --cov-fail-under=85       # kapsam eşiği
+mypy                                                # tip denetimi (strict)
+ruff check src tests scripts                        # linter
+python scripts/risk_scale_check.py                  # risk ölçeği doğrulaması
+python scripts/generate_scenarios.py                # senaryo kütüphanesini üret
+```
+
+---
+
+## 3. Sonuçlar
+
+```
+$ pytest
+168 passed in 5.86s
+```
+
+| İşaret | Test sayısı | Kapsadığı |
+|---|---:|---|
+| `unit` | 113 | Pencere semantiği, içe aktarım, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log |
+| `integration` | 44 | SQLite repository, REST API, CLI |
+| `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
+| `quality` | 4 | Tespit kalitesi ölçüm düzeneği |
+| **Toplam** | **168** | |
+
+### Statik denetim
+
+```
+$ mypy
+Success: no issues found in 34 source files
+
+$ ruff check src tests scripts
+All checks passed!
+```
+
+`mypy` yapılandırması `strict = true` (bkz. `pyproject.toml`). NFR-5 karşılandı.
+
+### Kapsam
+
+```
+TOTAL                                                         1806    146    444     68    90%
+```
+
+Satır kapsamı **%90**, NFR-6 eşiği %85. CI'da `--cov-fail-under=85` ile zorlanır.
+
+En düşük kapsamlı modüller ve sebepleri:
+
+| Modül | Kapsam | Neden |
+|---|---:|---|
+| `ports/__init__.py` | %77 | `Protocol` gövdeleri (`...`) hiç çalıştırılmaz; ölçüm artefaktı |
+| `api/jobs.py` | %80 | Worker iptal ve çökme yolları; biri testle tetikleniyor, diğerleri kapsam dışı |
+| `risk/model.py` | %85 | Konfigürasyon dönüştürücülerinin hatalı-tip dalları |
+
+---
+
+## 4. Kabul ölçütleri (rehberin ortak asgari doğrulamaları)
+
+Tümü `tests/e2e/test_acceptance.py` içinde, rehberin 7 satırlık örneği üzerinde,
+gerçek veritabanıyla çalışır.
+
+| # | Senaryo | Beklenen | Gerçek | Durum |
+|---|---|---|---|---|
+| AC-1 | İçe aktarım | 7 kayıttan 5 geçerli benzersiz, 1 tekrar, 1 geçersiz | 7 → 5 / 1 / 1 | ✅ |
+| AC-2 | Korelasyon | `u1` + `LAB-01` için ≥3 `login_failed` ilişkili bulgu | P-1, 3 olay, 120 s | ✅ |
+| AC-3 | Risk | 0-100 arası, gerekçeli, tekrarlanabilir | 55.46, 7 katkı, iki çalıştırmada aynı | ✅ |
+| AC-4 | Kanıt | E01, E02, E03 korunur | `("E01","E02","E03")` | ✅ |
+| AC-5 | Raporlama | Sayımlar + bulgular + gerekçeler | JSON ve CSV'de tamamı | ✅ |
+| AC-6 | Tekrar çalıştırma | Tutarlı sonuç, kayıtlar katlanmaz | Aynı `run_id`, aynı puan, 9 tabloda aynı satır sayısı | ✅ |
+
+### AC-3 ayrıntısı — puanın gerekçesi
+
+Rehberin E01-E03 senaryosu için üretilen katkılar:
+
+| Katkı | Değer | Gerekçe (ürün çıktısından) |
+|---|---:|---|
+| `severity_base` | +12.50 | En yüksek şiddet 2/4 |
+| `volume` | +5.78 | 3 olay, eşik 3; logaritmik, doygunluk eşiğin 10 katında |
+| `velocity` | +2.25 | 1.50 olay/dk, otomasyon referansı 10/dk |
+| `asset_criticality` | +6.00 | LAB-01 kritikliği 0.80 |
+| `chain_depth` | +10.00 | 3 aşamanın 2'si |
+| `baseline_deviation` | +0.00 | Taban çizgisi yok (ilan edilmiş sıfır) |
+| `recency_decay` | −0.13 | Kanıt 0.97 saat eski, yarı ömür 72 saat |
+| **S** | **+36.397935** | |
+| **Puan** | **55.46** | `100 · (1 − e^(−S/45))` → `medium` |
+
+Bu sayılar iki bağımsız yoldan üretilir ve eşleşmek zorundadır:
+`scripts/risk_scale_check.py` (formüllerin elle kodlanmış hali) ve üretim kodu.
+`test_worked_example_matches_the_architecture_document` ikisini karşılaştırır,
+yani `ARCHITECTURE.md` bölüm 7.4'teki tablo bayatlarsa test kırılır.
+
+### AC-6 ayrıntısı — tekrar çalıştırma
+
+Aynı CSV iki kez, ardından **aynı verinin JSON biçimi** bir kez çalıştırıldı:
+
+| | run 1 | run 2 | run 3 (JSON) |
+|---|---|---|---|
+| `run_id` | `run-9c591f699261` | aynı | aynı |
+| Parmak izi | `54b055581ca34adf…` | aynı | aynı |
+| `findings` satırı | 1 | 1 | 1 |
+| `contributions` satırı | 7 | 7 | 7 |
+| `finding_evidence` satırı | 3 | 3 | 3 |
+
+Üçüncü çalıştırmanın aynı `run_id`'ye düşmesi, `data_hash`'in dosya adından ve
+satır sırasından bağımsız olduğunu da doğrular.
+
+---
+
+## 5. Tespit kalitesi ölçümü (EK-4)
+
+Testin geçmesi kodun çalıştığını söyler; **ne kadar iyi tespit ettiğini**
+söylemez. Düzenek, etiketli sentetik senaryoları gerçek boru hattından geçirir ve
+çıktıyı precision / recall / F1 olarak puanlar.
+
+```
+scenario                      TP  FP  FN  precision   recall     f1
+--------------------------------------------------------------------
+adversarial_distributed_spraying   1   0   0      1.000    1.000  1.000
+adversarial_shared_terminal    0   0   0      1.000    1.000  1.000
+adversarial_slow_brute_force   1   0   0      1.000    1.000  1.000
+benign_file_churn              0   0   0      1.000    1.000  1.000
+benign_forgotten_password      0   0   0      1.000    1.000  1.000
+benign_slow_retries            0   0   0      1.000    1.000  1.000
+brute_force                    1   0   0      1.000    1.000  1.000
+compromise_chain               3   0   0      1.000    1.000  1.000
+lateral_movement               1   0   0      1.000    1.000  1.000
+mixed_traffic                  1   0   0      1.000    1.000  1.000
+password_spraying              1   0   0      1.000    1.000  1.000
+--------------------------------------------------------------------
+TOTAL                          9   0   0      1.000    1.000  1.000
+```
+
+CI eşikleri: precision ≥ 0.80, recall ≥ 0.80, F1 ≥ 0.85.
+
+### 5.1 Bu sayının dürüst okunuşu
+
+**F1 = 1.000, kütüphanenin tavanıdır; gerçekliğin değil.** Senaryoları da tespit
+mantığını da aynı kişi yazdı, dolayısıyla ölçüm kendini doğrulama riski taşır.
+İlk kütüphane tam da bu yüzden 1.000 verdi ve hiçbir şey ölçmüyordu.
+
+Bu nedenle kütüphaneye, **mevcut kuralların bilerek kaçırdığı** üç zorlayıcı
+senaryo eklendi ve etiketler "bu detektörün yaptığı" değil, "doğru bir
+detektörün yapması gereken" şey olarak yazıldı. İlk ölçüm:
+
+```
+TOTAL                          7   1   2      0.875    0.778  0.824
+```
+
+Üç somut boşluk:
+
+| Senaryo | Sorun | Kök neden |
+|---|---|---|
+| `adversarial_slow_brute_force` | 20 başarısız giriş kaçırıldı (FN) | P-1 katı 5 dakikalık pencere; 6 dakika aralıkla deneme hiçbir pencereye 3 olay koymuyor |
+| `adversarial_distributed_spraying` | Püskürtme kaçırıldı (FN) | P-3 varlık başına aktör sayar; 3 varlığa yayılan 10 aktörün hiçbiri eşiği geçmiyor |
+| `adversarial_shared_terminal` | Yanlış pozitif (FP) | 6 kişinin paylaşılan terminalde şifre yanlış yazması, aktör sayısıyla püskürtmeden ayrılamıyor |
+
+### 5.2 Yapılan düzeltmeler ve sonuç
+
+| # | Düzeltme | Neden bu yol |
+|---|---|---|
+| 1 | **P-6** `sustained_pressure` eklentisi: 2 saatlik pencere, eşik 15 | P-1'in penceresini genişletmek yanlış olurdu — o sözleşme kuralı ve geniş pencere sıradan yeniden deneme davranışında yanlış pozitif üretir. Ayrı pencere, ayrı eşik, ayrı kural |
+| 2 | **P-7** filo çapında püskürtme: pencere içinde ≥8 aktör **ve** ≥2 varlık | P-3'ün eşiğini düşürmek işe yaramazdı; saldırı derinliğiyle değil **yayılımıyla** tanımlı. ≥2 varlık şartı, tek varlıklı püskürtmenin iki bulgu üretmesini engelliyor |
+| 3 | **Paylaşılan terminal bastırması**: başarısız olan aktörlerin ≥%60'ı aynı varlıkta sonradan başarılı olursa P-3/P-7 susar | Aktör sayısı iki durumu ayıramaz; ayıran şey **sonrasında ne olduğu**. Şifresini yanlış yazan kişi sonra giriş yapar, başkasının şifresini deneyen çoğunlukla yapamaz |
+
+Sonuç: **F1 0.824 → 1.000**, precision 0.875 → 1.000, recall 0.778 → 1.000.
+
+P-6'nın eklenmesi aynı zamanda US-06'nın kanıtıdır. O commit'te değişen dosyalar:
+
+```
+config/default.yaml                                |  9 +
+src/phantom_core/plugins/builtin/__init__.py       |  7 +-
+src/phantom_core/plugins/builtin/sustained_pressure.py | 83 +++++++++++++
+3 files changed, 98 insertions(+), 1 deletion(-)
+```
+
+`core`, `domain`, `api`, `persist`, `correlate` ve `risk` altında **tek satır
+değişmedi**.
+
+### 5.3 Hâlâ açık olan sınırlamalar
+
+Düzeltilmeyenler, dürüstçe:
+
+- **Bastırma sezgiseli atlatılabilir.** Saldırgan, denemelerinin arasına kendi
+  geçerli hesabıyla başarılı girişler serpiştirirse oranı yukarı çekebilir.
+  Gerçek çözüm, başarılı girişi **başarısız olan aktörün kendisiyle** eşleştirmek
+  yerine hesap bazında doğrulamaktır; mevcut uygulama aktör kümesi düzeyinde çalışır.
+- **P-6 eşiği sabit.** Varlık başına normal yeniden deneme hacmi farklıdır;
+  doğru eşik taban çizgisinden türemelidir. Taban çizgisi altyapısı var ama
+  varsayılan kapalı (ADR-7).
+- **Senaryo kütüphanesi küçük.** 11 senaryo, 104 olay, 9 etiket. Gerçek bir
+  değerlendirme için büyüklük mertebesi daha fazlası gerekir.
+
+---
+
+## 6. Sınır durumları
+
+| Durum | Davranış | Test |
+|---|---|---|
+| Boş dosya | `SOURCE_UNREADABLE`, çalıştırma başlamaz | `test_empty_json_file_is_reported_not_silently_empty` |
+| Bozuk JSON satırı (JSON Lines) | O satır reddedilir, dosya işlenmeye devam eder | `test_one_bad_json_line_does_not_sink_the_file` |
+| Eksik CSV başlığı | Okuma hiç başlamaz, eksik alanlar listelenir | `test_missing_header_field_fails_the_whole_read` |
+| Zaman dilimsiz damga | Reddedilir, UTC varsayılmaz | `test_naive_timestamp_is_rejected_rather_than_assumed_utc` |
+| İki ihlal taşıyan kayıt | **Her iki** sebep de raporlanır | `test_invalid_record_reports_every_reason_not_just_the_first` |
+| Bilinmeyen `event_type` | `unknown` olarak işlenir; konfigle reddedilebilir | `test_unknown_event_type_is_kept_by_default` |
+| Eklenti çöküyor | O eklenti `failed`, diğerlerinin bulguları korunur | `test_a_failing_plugin_does_not_hide_other_findings` |
+| Bilinmeyen eklenti adı | `CONFIGURATION_ERROR`, mevcutlar listelenir | `test_unknown_plugin_id_is_rejected_with_a_useful_message` |
+| Veritabanı erişilemez | `StorageError`; `sqlite3` tipi çekirdeğe sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
+| Süreç çalışırken öldü | Açılışta `running` işler `failed` olarak işaretlenir | `test_orphaned_runs_are_recovered_rather_than_left_running` |
+| Kanıtı çözülemeyen bulgu | Puan 0, seviye `info`, istisna yok | `test_a_finding_with_no_resolvable_evidence_scores_zero` |
+| Boş olay listesi | Korelatör ve her eklenti boş sonuç döner | `test_empty_input_is_not_an_error` |
+| Desteklenmeyen biçim | `UNSUPPORTED_FORMAT`, desteklenenler listelenir | `test_unsupported_format_names_what_is_supported` |
+
+---
+
+## 7. Geliştirme sırasında testlerin yakaladığı hatalar
+
+Testlerin yazılma sebebi bu. Dördü de yalnızca çalıştırıldığı için bulundu;
+kod incelemesi hiçbirini göstermemişti.
+
+| # | Hata | Nasıl bulundu | Kayıt |
+|---|---|---|---|
+| 1 | Doygunluk fonksiyonu "asla 100'e ulaşmaz" iddiası float64'te yanlış (S ≈ 1685'ten sonra tam 100.0) | `scripts/risk_scale_check.py` çalıştırılınca | AIL-005 |
+| 2 | Taban çizgisi öğrenmesi tekrar çalıştırmada puanı değiştiriyordu, üstelik parmak izi aynı kaldığı için fark görünmüyordu | AC-6 testi yazılırken | AIL-007 |
+| 3 | Zamanca ayrı iki patlama, indis komşuluğu yüzünden tek kümede birleşiyordu | `test_separate_bursts_stay_separate` | AIL-009 |
+| 4 | `INSERT OR REPLACE`, çakışmada DELETE+INSERT yapıp `ON DELETE CASCADE` tetikleyerek takma adları siliyordu | `test_run_alias_resolves_to_the_canonical_run` | AIL-010 |
+| 5 | İş kuyruğunda `task_done()` hem iptal dalında hem `finally`'de çağrılıyordu | API testleri kapanışta çöktü | AIL-011 |
+
+---
+
+## 8. Karşılanmayan ve kısmen karşılanan maddeler
+
+| Madde | Durum | Not |
+|---|---|---|
+| NFR-3 (100k olay < 60 sn) | **Ölçülmedi** | Performans testi yazılmadı; Faz 06'ya kaldı |
+| NFR-7 (F1 ≥ 0.85) | Karşılandı ama kütüphane küçük | Bölüm 5.1 |
+| Kimlik doğrulama | Kapsam dışı | REQUIREMENTS bölüm 6 |
+| PostgreSQL | Uygulanmadı | Repository portu arkasında açık (ADR-4) |
+| Ham log adaptörü (EK-6) | Uygulanmadı | Faz 06 hedefi; zorunlu işlevler önce |
