@@ -33,7 +33,7 @@ test komutu ve gerçek sonuç · commit.
 
 **15 kayıt: 2 kabul, 13 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-13 düzeltmenin 9'u yalnızca çalıştırarak bulundu — test, betik, CI ya da
+13 düzeltmenin 8'i yalnızca çalıştırarak bulundu — test, betik, CI ya da
 izleme. Kod incelemesi tek başına bunları göstermiyordu.
 
 ---
