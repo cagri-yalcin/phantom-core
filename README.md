@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 245 geçiyor · satır kapsamı %91 |
+| **Test** | 246 geçiyor · satır kapsamı %91 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
 | **Tespit kalitesi** | precision 1.000 · recall 1.000 · F1 1.000 (11 etiketli senaryo) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -371,8 +371,8 @@ mimari karar (ADR-1 … ADR-12) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 245 test
-pytest -m unit                              # 167 (Hypothesis özellik testleri dahil)
+pytest                                      # 246 test
+pytest -m unit                              # 168 (Hypothesis özellik testleri dahil)
 pytest -m integration                       # 62
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 9  (senaryo kütüphanesi + ölçekte kalite)
@@ -413,6 +413,7 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |
+| [docs/TEKNIK_RAPOR.pdf](docs/TEKNIK_RAPOR.pdf) | 3 sayfalık teknik rapor: mimari, algoritma, test özeti, AI kullanımı, sınırlamalar. `scripts/build_report.py` ile koddan üretilir; örnek puan tablosu motor çalıştırılarak hesaplanır |
 
 ---
 

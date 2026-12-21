@@ -40,6 +40,7 @@ dev = [
     "pytest-cov>=4.1",
     "pytest-asyncio>=0.23",
     "hypothesis>=6.100",
+    "reportlab>=4.0",
     "httpx>=0.27",
     "mypy>=1.9",
     "ruff>=0.3",
@@ -105,3 +106,6 @@ select = ["E", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RET", "ARG", "PTH"]
 # contract being honoured, not dead code.
 "src/phantom_core/plugins/builtin/*.py" = ["ARG002"]
 "tests/unit/test_plugin_contract.py" = ["ARG002"]
+# The report builder is mostly Turkish prose and table rows; wrapping each sentence
+# at 100 columns would make the text harder to proofread, not the code clearer.
+"scripts/build_report.py" = ["E501"]

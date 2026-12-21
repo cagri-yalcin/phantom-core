@@ -7,6 +7,8 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 ## [Unreleased]
 
 ### Added
+- `docs/TEKNIK_RAPOR.pdf` ve onu üreten `scripts/build_report.py`: sürüm, commit
+  ve rehber örneğinin puan tablosu koddan alınır, elle yazılmaz
 - Faz 01 çıktıları: `REQUIREMENTS.md`, `ROADMAP.md`, `AI_GUIDELINES.md`,
   `AI_USAGE_LOG.md`
 - Repo iskeleti, MIT lisansı, paket yapılandırması (`pyproject.toml`)

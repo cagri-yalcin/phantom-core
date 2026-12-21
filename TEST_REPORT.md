@@ -42,16 +42,16 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-245 passed in 13.83s
+246 passed in 8.78s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 167 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç |
+| `unit` | 168 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç |
 | `integration` | 62 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
 | `quality` | 9 | Tespit kalitesi: senaryo kütüphanesi (4) ve **ölçekte kalite** (5) |
-| **Toplam** | **245** | |
+| **Toplam** | **246** | |
 
 ### Statik denetim
 
