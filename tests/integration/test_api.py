@@ -212,3 +212,16 @@ def test_auth_log_can_be_analysed_through_the_api(client: Any) -> None:
     )
     accepted = _wait_for_completion(client, response.json()["run_id"])
     assert accepted["counts"]["valid"] == 5
+
+
+def test_findings_carry_attack_labels(client: Any, acceptance_csv: Path) -> None:
+    run_id = _start(client, acceptance_csv)
+    _wait_for_completion(client, run_id)
+    (finding,) = client.get(f"/api/v1/analyses/{run_id}/findings").json()["findings"]
+    assert finding["attack"] == [
+        {
+            "technique_id": "T1110.001",
+            "name": "Brute Force: Password Guessing",
+            "tactic": "Credential Access",
+        }
+    ]

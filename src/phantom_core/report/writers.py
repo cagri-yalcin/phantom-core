@@ -16,6 +16,7 @@ from typing import Any
 
 from phantom_core.domain.errors import UnsupportedFormatError
 from phantom_core.domain.models import AnalysisResult
+from phantom_core.report.attack import techniques_for
 
 #: A spreadsheet treats a cell that starts with one of these as a formula.
 #: Event fields come from the untrusted input file, so an ``event_id`` such as
@@ -94,6 +95,7 @@ class JsonReportWriter:
                     "title": f.title,
                     "incident_id": f.incident_id,
                     "evidence": list(f.evidence),
+                    "attack": [t.as_dict() for t in techniques_for(f.rule_id)],
                     "details": dict(f.details),
                     "risk": None
                     if f.risk is None
@@ -141,6 +143,7 @@ class CsvReportWriter:
             [
                 "run_id", "finding_id", "rule_id", "plugin", "incident_id", "score",
                 "level", "raw_score", "evidence", "title", "risk_justification",
+                "attack_techniques",
             ]
         )
         for finding in result.findings:
@@ -163,6 +166,7 @@ class CsvReportWriter:
                     _text_cell(";".join(finding.evidence)),
                     _text_cell(finding.title),
                     _text_cell(justification),
+                    _text_cell(";".join(t.technique_id for t in techniques_for(finding.rule_id))),
                 ]
             )
         writer.writerow([])

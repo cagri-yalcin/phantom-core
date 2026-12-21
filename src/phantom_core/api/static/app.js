@@ -310,6 +310,10 @@ function renderDetail(finding) {
   if (!finding) return;
 
   $("detail-title").textContent = finding.title;
+  const techniques = finding.attack || [];
+  $("detail-attack").textContent = techniques.length
+    ? "MITRE ATT&CK: " + techniques.map((t) => `${t.technique_id} ${t.name}`).join(" · ")
+    : "";
   $("detail-score").textContent = finding.score.toFixed(2);
   const raw = finding.contributions.reduce((sum, c) => sum + c.value, 0);
   $("detail-formula").textContent =

@@ -35,6 +35,7 @@ from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import get_logger
 from phantom_core.persist.sqlite import SCHEMA_VERSION, SqliteAnalysisRepository
+from phantom_core.report.attack import techniques_for
 from phantom_core.report.writers import writer_for
 
 _logger = get_logger(__name__)
@@ -277,6 +278,7 @@ def create_app(
                     "title": f.title,
                     "incident_id": f.incident_id,
                     "evidence": list(f.evidence),
+                    "attack": [t.as_dict() for t in techniques_for(f.rule_id)],
                     "score": f.risk.score if f.risk else None,
                     "level": f.risk.level.value if f.risk else None,
                     "contributions": [
