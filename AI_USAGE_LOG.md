@@ -429,3 +429,37 @@ yazıyor.
 sorulmadan okunan her sayı yanıltıcıdır.
 
 **Commit.** `faz05: testler, CI, docker, guvenlik ve tespit kalitesi olcumu`
+
+---
+
+## AIL-013 · 2026-12-21 · Faz 05 · CI'ın yakaladığı import hatası
+
+**Görev.** Projeyi GitHub'a push et ve CI'ı yeşile al.
+
+**Öneri / hata.** Testler yerelde `PYTHONPATH=src` ile çalıştırıldığı için
+`from tests.conftest import ...` satırları sorunsuz çözülüyordu. Temiz bir
+checkout'ta — yani CI'da — `tests` bir paket olmadığından beş test modülü
+`ModuleNotFoundError: No module named 'tests'` ile toplanamadı.
+
+**Karar.** Düzeltildi; ayrıca yerel doğrulama yöntemi değiştirildi.
+
+**Gerekçe.** Hata kodda değil, **doğrulama ortamında**ydı: yerel çalıştırma
+ortamı CI'dan farklıydı, dolayısıyla 168 testin geçmesi hiçbir şey garanti
+etmiyordu. İki parçalı düzeltme:
+1. `tests/`, `tests/unit/`, `tests/integration/`, `tests/e2e/` altına
+   `__init__.py` eklendi.
+2. `pyproject.toml` içinde `pythonpath = ["src", "."]` — depo kökü sys.path'e
+   giriyor, böylece `tests` paketi PYTHONPATH'ten bağımsız çözülüyor.
+
+**Test komutu ve gerçek sonuç.** Bundan sonra yerel doğrulama CI'ı taklit
+ediyor, yani ortam değişkeni olmadan:
+```
+$ env -u PYTHONPATH python3 -m pytest -q
+168 passed
+```
+
+**Ders.** "Bende çalışıyor" bir doğrulama değildir. Yerel ortam CI'dan farklıysa
+test sayısı da kapsam da yanıltıcıdır. İlk CI çalıştırması bu yüzden değerliydi:
+dokuz saatlik geliştirmenin görmediğini ilk iki dakikada gösterdi.
+
+**Commit.** `fix(ci): tests paketini PYTHONPATH'ten bagimsiz cozulebilir yap`

@@ -54,7 +54,10 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+# "." puts the repository root on sys.path so the tests package resolves on a
+# clean checkout; without it, `from tests.conftest import ...` only works when
+# PYTHONPATH happens to be set, which is exactly what broke the first CI run.
+pythonpath = ["src", "."]
 addopts = "-q --strict-markers"
 markers = [
     "unit: isolated component tests",
