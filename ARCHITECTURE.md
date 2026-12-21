@@ -621,6 +621,8 @@ Taban yol: `/api/v1`
 | `GET` | `/runs` | `200` çalıştırma geçmişi |
 | `GET` | `/runs/diff?a=&b=` | `200` fark + farkın kaynağı (EK-3) |
 | `GET` | `/health` | `200` `{status, schema_version, code_version}` |
+| `GET` | `/sources` | `200` izinli dizinlerdeki olay dosyaları |
+| `GET` | `/dashboard` | Web paneli (bkz. 13.1) |
 
 ### 9.1 İstek örneği
 
@@ -644,6 +646,7 @@ POST /api/v1/analyses
 | `RUN_NOT_FOUND` | 404 | `run_id` yok |
 | `UNSUPPORTED_FORMAT` | 415 | `source.type` desteklenmiyor |
 | `SOURCE_UNREADABLE` | 422 | Dosya okunamadı veya ayrıştırılamadı |
+| `SOURCE_FORBIDDEN` | 403 | Yol izinli dizinlerin dışında (ADR-8) |
 | `STORAGE_ERROR` | 503 | Veritabanı erişilemez |
 | `INTERNAL_ERROR` | 500 | Beklenmeyen hata (log'da `run_id` ile izlenir) |
 
@@ -751,6 +754,45 @@ Bu üç test, ADR-1'in gerekçesini iddia olmaktan çıkarıp kanıta çevirir.
 
 ---
 
+## 13.1 Web paneli (v0.5.0)
+
+Panel, API'nin yanında duran **bir adaptör daha**: çekirdeğe dokunmaz, yalnızca
+REST uçlarını çağırır. Ayrı bir derleme adımı, çerçeve ya da CDN yok; üç statik
+dosya (`api/static/index.html`, `app.js`, `style.css`) pakete gömülü ve FastAPI
+tarafından servis ediliyor.
+
+| Ekran | Kaynak uç |
+|---|---|
+| Çalıştırma listesi ve sayımlar | `GET /runs` |
+| Kayıt / geçerli / tekrar / hatalı kartları | `GET /analyses/{id}/report?format=json` |
+| Bulgular tablosu (puana göre sıralı) | `GET /analyses/{id}/findings` |
+| **Puanın gerekçesi** — 7 katkının imzalı çubuk grafiği | aynı uç, `contributions` alanı |
+| Olay zincirleri ve aşamaları | `GET /analyses/{id}/incidents` |
+| İki çalıştırmanın farkı ve **farkın kaynağı** | `GET /runs/diff` |
+| Yeni analiz için dosya seçici | `GET /sources` |
+
+Panelin varlık sebebi tasarım tezinin görünür hali: katkı çubukları sıfır
+ekseninin iki yanına çiziliyor, yani `recency_decay` gibi negatif bir katkı puanı
+gözle görülür biçimde **aşağı** çekiyor.
+
+### ADR-8 — Kaynak dosya izin listesi
+
+**Problem.** v0.4.0'a kadar API, istekte adı geçen herhangi bir yolu okuyordu.
+Komut satırından kullanılan yerel bir servis için kabul edilebilirdi ve
+SECURITY.md bunu sınırlama olarak yazıyordu. Panel eklenince durum değişti:
+tarayıcıda açık herhangi bir sayfa artık analiz formunu tetikleyebilir.
+
+**Reddedilen seçenek.** "Panel zaten yerel, sorun yok." Reddedildi: yerel
+olmak, tarayıcı üzerinden tetiklenebilir olmamak anlamına gelmiyor.
+
+**Karar.** `api.allowed_source_dirs` (varsayılan `data`). Yol önce
+`Path.resolve()` ile çözülüyor, sonra izinli köklerden birinin altında mı diye
+bakılıyor; `../` ve dışarı işaret eden sembolik bağlar böylece yakalanıyor.
+Dışarıdaki yol `SOURCE_FORBIDDEN` (403), izinli dizindeki olmayan dosya
+`SOURCE_UNREADABLE` (422) — "yasak" ile "yok" ayrı şeyler.
+
+**Bedel.** Analiz edilecek dosyanın önce izinli bir dizine konması gerekiyor.
+
 ## 14. Karar özeti
 
 | ADR | Karar | Reddedilen | Ana gerekçe |
@@ -762,3 +804,4 @@ Bu üç test, ADR-1'in gerekçesini iddia olmaktan çıkarıp kanıta çevirir.
 | ADR-5 | Olay grafiği + union-find | Tek boyutlu gruplama | Yatay hareket ve püskürtme gruplamada görünmez |
 | ADR-6 | Veriden türeyen referans zaman | `datetime.now()` | Duvar saati tekrarlanabilirliği bozar |
 | ADR-7 | Taban çizgisi öğrenmesi varsayılan kapalı; açıkken parmak izine girer | Öğrenmeyi parmak izi dışında tutmak | Sessizce değişen puan tasarım tezine aykırı |
+| ADR-8 | Kaynak dosyalar için çözümlenmiş yol + izin listesi | İstekteki yolu olduğu gibi okumak | Panel, okuma yüzeyini tarayıcıya açıyor |

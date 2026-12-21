@@ -1,6 +1,6 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.4.0 · Faz 05 çıktısı
+**Sürüm:** 0.5.0
 **Tarih:** 2026-12-21
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
@@ -42,22 +42,22 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-168 passed in 5.86s
+186 passed in 4.18s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 113 | Pencere semantiği, içe aktarım, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log |
-| `integration` | 44 | SQLite repository, REST API, CLI |
+| `unit` | 114 | Pencere semantiği, içe aktarım, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı |
+| `integration` | 61 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
 | `quality` | 4 | Tespit kalitesi ölçüm düzeneği |
-| **Toplam** | **168** | |
+| **Toplam** | **186** | |
 
 ### Statik denetim
 
 ```
 $ mypy
-Success: no issues found in 34 source files
+Success: no issues found in 35 source files
 
 $ ruff check src tests scripts
 All checks passed!
@@ -68,7 +68,7 @@ All checks passed!
 ### Kapsam
 
 ```
-TOTAL                                                         1806    146    444     68    90%
+TOTAL                                                         1876    150    464     70    90%
 ```
 
 Satır kapsamı **%90**, NFR-6 eşiği %85. CI'da `--cov-fail-under=85` ile zorlanır.

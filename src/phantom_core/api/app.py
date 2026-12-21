@@ -12,23 +12,24 @@ from __future__ import annotations
 
 import contextlib
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Query, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi import FastAPI, Query, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from phantom_core import CODE_VERSION
 from phantom_core.api.jobs import AsyncioJobQueue
 from phantom_core.api.schemas import AnalysisAccepted, AnalysisRequest
+from phantom_core.api.sources import SourcePolicy
 from phantom_core.config import apply_overrides
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.domain.errors import (
     PhantomCoreError,
     RunNotFoundError,
-    SourceUnreadableError,
 )
 from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus
 from phantom_core.ingest.readers import source_for
@@ -43,6 +44,7 @@ _STATUS_FOR_ERROR = {
     "RUN_NOT_FOUND": 404,
     "UNSUPPORTED_FORMAT": 415,
     "SOURCE_UNREADABLE": 422,
+    "SOURCE_FORBIDDEN": 403,
     "CONFIGURATION_ERROR": 422,
     "STORAGE_ERROR": 503,
     "PLUGIN_ERROR": 500,
@@ -50,12 +52,44 @@ _STATUS_FOR_ERROR = {
 }
 
 
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+#: The panel ships its own script and stylesheet and loads nothing from
+#: elsewhere, so the policy can be strict: no inline script, no third-party
+#: origin, no framing.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+        "form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
+#: FastAPI's interactive docs load scripts from a CDN, so they keep the
+#: framework's own defaults rather than the strict policy above.
+_DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
 def create_app(
     settings: Mapping[str, Any],
     database: Path | str = "phantom_core.db",
+    *,
+    allowed_source_dirs: Iterable[Path | str] | None = None,
 ) -> FastAPI:
     repository = SqliteAnalysisRepository(database)
     repository.initialise()
+
+    api_settings = settings.get("api", {})
+    configured_dirs = (
+        api_settings.get("allowed_source_dirs", ["data"])
+        if isinstance(api_settings, Mapping)
+        else ["data"]
+    )
+    policy = SourcePolicy(
+        allowed_source_dirs if allowed_source_dirs is not None else configured_dirs
+    )
 
     def handle(run_id: str, payload: Mapping[str, Any]) -> None:
         effective = apply_overrides(settings, payload.get("config_overrides") or {})
@@ -94,6 +128,32 @@ def create_app(
     app.state.repository = repository
     app.state.queue = queue
     app.state.settings = settings
+    app.state.source_policy = policy
+
+    @app.middleware("http")
+    async def _security_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        if not request.url.path.startswith(_DOCS_PATHS):
+            for header, value in SECURITY_HEADERS.items():
+                response.headers.setdefault(header, value)
+        return response
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> RedirectResponse:
+        return RedirectResponse(url="/dashboard")
+
+    @app.get("/dashboard", include_in_schema=False)
+    async def dashboard() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+
+    @app.get("/api/v1/sources")
+    async def list_sources() -> dict[str, Any]:
+        """Event files the server may read. Feeds the panel's file picker."""
+        return {"sources": policy.list_sources()}
 
     @app.exception_handler(PhantomCoreError)
     async def _domain_error(_: Request, exc: PhantomCoreError) -> JSONResponse:
@@ -112,9 +172,7 @@ def create_app(
 
     @app.post("/api/v1/analyses", status_code=202, response_model=AnalysisAccepted)
     async def start_analysis(request: AnalysisRequest) -> AnalysisAccepted:
-        path = Path(request.source.path)
-        if not path.exists():
-            raise SourceUnreadableError(f"source file not found: {path}")
+        path = policy.resolve(request.source.path)
 
         run_id = f"job-{uuid.uuid4().hex[:12]}"
         await queue.submit(

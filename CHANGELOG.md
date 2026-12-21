@@ -35,6 +35,29 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
   iddiası düzeltildi: float64'te S ≈ 1685'ten itibaren puan tam olarak 100.0
   oluyor. Pratik sınır ve yeniden ayarlama koşulu dokümana yazıldı (AIL-005)
 
+## [0.5.0] — 2026-12-21
+
+### Added
+- **Web paneli** (`/dashboard`): çalıştırmalar, sayımlar, bulgular, seçili
+  bulgunun 7 katkısının işaretli çubuk grafiği ve gerekçeleri, olay zincirleri,
+  reddedilen kayıtlar, iki çalıştırma arasındaki fark ve farkın kaynağı.
+  Harici bağımlılık yok: CDN, çerçeve ve derleme adımı kullanılmıyor.
+- `GET /api/v1/sources`: izinli dizinlerdeki olay dosyaları
+- Kaynak dosya izin listesi (`api.allowed_source_dirs`, ADR-8). Yol önce
+  çözümleniyor, `../` ve dışarı işaret eden sembolik bağlar `SOURCE_FORBIDDEN`
+  (403) ile reddediliyor
+- Güvenlik başlıkları: sıkı CSP (`unsafe-inline` yok), `X-Frame-Options`,
+  `X-Content-Type-Options`, `Referrer-Policy`
+- `data/samples/demo.json` ve `scripts/build_demo_dataset.py`: 11 senaryo tek
+  akışta, 9 bulgu
+- 18 yeni test: panel servisi, güvenlik başlıkları, izin listesi, yol
+  geçişi, sembolik bağ, XSS hijyeni, sürüm tutarlılığı
+
+### Changed
+- Sürüm numaraları hizalandı: `pyproject.toml` 0.1.0 ve paket 0.2.0 idi, artık
+  ikisi de 0.5.0; bir test ikisinin eşit kalmasını zorluyor (AIL-015)
+- SECURITY.md'deki "dosya yolu güveni" sınırlaması kapatıldı
+
 ## [0.4.0] — 2026-12-21
 
 ### Added — Faz 03 (çekirdek)

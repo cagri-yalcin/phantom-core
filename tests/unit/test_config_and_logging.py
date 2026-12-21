@@ -121,3 +121,20 @@ def test_plain_format_is_available_for_humans() -> None:
 def test_get_logger_namespaces_under_the_package_root() -> None:
     assert get_logger("widget").name == "phantom_core.widget"
     assert get_logger("phantom_core.widget").name == "phantom_core.widget"
+
+
+def test_package_version_matches_pyproject() -> None:
+    """The fingerprint embeds CODE_VERSION, so drift here mislabels every run.
+
+    It drifted once already: pyproject said 0.1.0, the package said 0.2.0 and the
+    published release was v0.4.0.
+    """
+    import re
+
+    from phantom_core import CODE_VERSION
+
+    # tomllib only exists from Python 3.11; CI also runs 3.10.
+    text = Path("pyproject.toml").read_text(encoding="utf-8")
+    match = re.search(r'^version\s*=\s*"([^"]+)"', text, flags=re.MULTILINE)
+    assert match is not None
+    assert match.group(1) == CODE_VERSION

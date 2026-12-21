@@ -72,6 +72,10 @@ api:
   host: "127.0.0.1"
   port: 8000
   max_workers: 2
+  # The API and the web panel read event files only from these directories.
+  # Paths are resolved first, so "../" and outward symlinks are refused.
+  allowed_source_dirs:
+    - data
 
 logging:
   level: "INFO"

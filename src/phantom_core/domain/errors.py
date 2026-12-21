@@ -26,6 +26,12 @@ class SourceUnreadableError(PhantomCoreError):
     error_code = "SOURCE_UNREADABLE"
 
 
+class SourceForbiddenError(PhantomCoreError):
+    """A requested source lies outside the directories the server may read."""
+
+    error_code = "SOURCE_FORBIDDEN"
+
+
 class UnsupportedFormatError(PhantomCoreError):
     """The requested source format has no registered reader."""
 

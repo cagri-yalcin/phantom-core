@@ -11,10 +11,16 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 168 geçiyor · satır kapsamı %90 |
+| **Test** | 186 geçiyor · satır kapsamı %90 |
 | **Tespit kalitesi** | precision 1.000 · recall 1.000 · F1 1.000 (11 etiketli senaryo) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
 | **CI** | Ubuntu + Windows × Python 3.10 / 3.13 |
+
+![Phantom Core paneli](docs/assets/panel.png)
+
+*Panel: bulgular puana göre sıralı; sağda seçili bulgunun puanını oluşturan yedi
+katkı, sıfır ekseninin iki yanına çizilmiş halde. Negatif katkılar (burada
+tazelik azalması) puanı görünür biçimde aşağı çekiyor.*
 
 ---
 
@@ -111,6 +117,33 @@ phantom-core --db phantom.db analyze olaylar.csv --fail-on medium
 
 ---
 
+## Web paneli
+
+```bash
+phantom-core --db phantom.db serve
+# tarayıcıda: http://127.0.0.1:8000/dashboard
+```
+
+| Ne gösterir | |
+|---|---|
+| Çalıştırmalar | Geçmiş analizler, sayımlarıyla |
+| Özet | Toplam / geçerli / tekrar / hatalı kayıt, olay zinciri ve bulgu sayısı |
+| Bulgular | Puana göre sıralı, seviye renkleriyle |
+| **Puanın gerekçesi** | Seçili bulgunun 7 katkısı, gerekçeleriyle, işaretli çubuk grafik olarak |
+| Olay zincirleri | Aktörler, varlıklar ve aşamalar |
+| Karşılaştır | İki çalıştırma arasındaki fark **ve farkın kaynağı** (veri / konfig / kural seti / kod) |
+| Parmak izi | Çalıştırmanın beş bileşeni |
+
+Zengin bir örnek için `data/samples/demo.json` seçin: 11 senaryo tek akışta, 9
+bulgu, 1 tekrar, 1 hatalı kayıt. `python scripts/build_demo_dataset.py` ile
+yeniden üretilir.
+
+Panelin harici bağımlılığı yok: CDN, çerçeve ve derleme adımı yok. Veriler
+sayfaya yalnızca `textContent` ile basılıyor ve sıkı bir CSP uygulanıyor;
+ayrıntılar [SECURITY.md](SECURITY.md) bölüm 4.1'de.
+
+---
+
 ## REST API
 
 ```bash
@@ -128,9 +161,15 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 | `GET` | `/api/v1/runs` | Çalıştırma geçmişi |
 | `GET` | `/api/v1/runs/diff` | `?a=&b=` — fark ve farkın kaynağı |
 | `GET` | `/api/v1/plugins` | Keşfedilen kurallar |
+| `GET` | `/api/v1/sources` | Okunabilir olay dosyaları |
+| `GET` | `/dashboard` | Web paneli |
 
 Analiz işi isteği bloklamaz; durum veritabanında tutulur, süreç yeniden başlasa
 da kaybolmaz.
+
+API yalnızca `api.allowed_source_dirs` altındaki dosyaları okur (varsayılan
+`data/`). Yol önce çözümlenir, sonra kontrol edilir; `../` ve dışarı işaret eden
+sembolik bağlar `SOURCE_FORBIDDEN` ile reddedilir.
 
 ```bash
 curl -X POST localhost:8000/api/v1/analyses \
@@ -149,7 +188,7 @@ Etkileşimli dokümantasyon: `http://127.0.0.1:8000/docs`.
 { "error_code": "SOURCE_UNREADABLE", "message": "...", "details": null }
 ```
 
-`VALIDATION_ERROR` 400 · `RUN_NOT_FOUND` 404 · `UNSUPPORTED_FORMAT` 415 ·
+`VALIDATION_ERROR` 400 · `SOURCE_FORBIDDEN` 403 · `RUN_NOT_FOUND` 404 · `UNSUPPORTED_FORMAT` 415 ·
 `SOURCE_UNREADABLE` / `CONFIGURATION_ERROR` 422 · `STORAGE_ERROR` 503.
 
 **Eklenti hatası HTTP hatası değildir.** Analiz tamamlanır, hatalı eklenti
@@ -265,9 +304,9 @@ karar (ADR) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 168 test
-pytest -m unit                              # 113
-pytest -m integration                       # 44
+pytest                                      # 186 test
+pytest -m unit                              # 114
+pytest -m integration                       # 61
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 4  (tespit kalitesi ölçümü)
 pytest --cov=phantom_core --cov-fail-under=85
@@ -285,10 +324,10 @@ yakaladığı beş hata: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, ADR-1 … ADR-7 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-8 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | 12 kayıt; **7 reddedilen veya düzeltilen AI önerisi** |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | 15 kayıt: 2 kabul, **13 reddedilen ya da düzeltilen AI önerisi veya hatası** |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |

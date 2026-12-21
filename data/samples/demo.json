@@ -1,0 +1,956 @@
+[
+  {
+    "event_id": "DS00",
+    "timestamp": "2026-03-01T09:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-11",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray00"
+  },
+  {
+    "event_id": "DS01",
+    "timestamp": "2026-03-01T09:00:25Z",
+    "source": "auth",
+    "asset_id": "LAB-11",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray01"
+  },
+  {
+    "event_id": "DS02",
+    "timestamp": "2026-03-01T09:00:50Z",
+    "source": "auth",
+    "asset_id": "LAB-11",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray02"
+  },
+  {
+    "event_id": "DS03",
+    "timestamp": "2026-03-01T09:01:15Z",
+    "source": "auth",
+    "asset_id": "LAB-11",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray03"
+  },
+  {
+    "event_id": "DS04",
+    "timestamp": "2026-03-01T09:01:40Z",
+    "source": "auth",
+    "asset_id": "LAB-12",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray04"
+  },
+  {
+    "event_id": "DS05",
+    "timestamp": "2026-03-01T09:02:05Z",
+    "source": "auth",
+    "asset_id": "LAB-12",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray05"
+  },
+  {
+    "event_id": "DS06",
+    "timestamp": "2026-03-01T09:02:30Z",
+    "source": "auth",
+    "asset_id": "LAB-12",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray06"
+  },
+  {
+    "event_id": "DS07",
+    "timestamp": "2026-03-01T09:02:55Z",
+    "source": "auth",
+    "asset_id": "LAB-13",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray07"
+  },
+  {
+    "event_id": "DS08",
+    "timestamp": "2026-03-01T09:03:20Z",
+    "source": "auth",
+    "asset_id": "LAB-13",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray08"
+  },
+  {
+    "event_id": "DS09",
+    "timestamp": "2026-03-01T09:03:45Z",
+    "source": "auth",
+    "asset_id": "LAB-13",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray09"
+  },
+  {
+    "event_id": "ST00",
+    "timestamp": "2026-03-01T12:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_failed",
+    "severity": 1,
+    "actor": "staff00"
+  },
+  {
+    "event_id": "ST01",
+    "timestamp": "2026-03-01T12:00:45Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_failed",
+    "severity": 1,
+    "actor": "staff01"
+  },
+  {
+    "event_id": "ST02",
+    "timestamp": "2026-03-01T12:01:30Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_failed",
+    "severity": 1,
+    "actor": "staff02"
+  },
+  {
+    "event_id": "ST03",
+    "timestamp": "2026-03-01T12:02:15Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_failed",
+    "severity": 1,
+    "actor": "staff03"
+  },
+  {
+    "event_id": "ST04",
+    "timestamp": "2026-03-01T12:03:00Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_failed",
+    "severity": 1,
+    "actor": "staff04"
+  },
+  {
+    "event_id": "ST05",
+    "timestamp": "2026-03-01T12:03:45Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_failed",
+    "severity": 1,
+    "actor": "staff05"
+  },
+  {
+    "event_id": "ST10",
+    "timestamp": "2026-03-01T12:05:00Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "staff00"
+  },
+  {
+    "event_id": "ST11",
+    "timestamp": "2026-03-01T12:05:40Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "staff01"
+  },
+  {
+    "event_id": "ST12",
+    "timestamp": "2026-03-01T12:06:20Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "staff02"
+  },
+  {
+    "event_id": "ST13",
+    "timestamp": "2026-03-01T12:07:00Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "staff03"
+  },
+  {
+    "event_id": "ST14",
+    "timestamp": "2026-03-01T12:07:40Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "staff04"
+  },
+  {
+    "event_id": "ST15",
+    "timestamp": "2026-03-01T12:08:20Z",
+    "source": "auth",
+    "asset_id": "LAB-14",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "staff05"
+  },
+  {
+    "event_id": "SB00",
+    "timestamp": "2026-03-01T15:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB01",
+    "timestamp": "2026-03-01T15:06:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB02",
+    "timestamp": "2026-03-01T15:12:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB03",
+    "timestamp": "2026-03-01T15:18:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB04",
+    "timestamp": "2026-03-01T15:24:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB05",
+    "timestamp": "2026-03-01T15:30:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB06",
+    "timestamp": "2026-03-01T15:36:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB07",
+    "timestamp": "2026-03-01T15:42:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB08",
+    "timestamp": "2026-03-01T15:48:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB09",
+    "timestamp": "2026-03-01T15:54:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB10",
+    "timestamp": "2026-03-01T16:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB11",
+    "timestamp": "2026-03-01T16:06:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB12",
+    "timestamp": "2026-03-01T16:12:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB13",
+    "timestamp": "2026-03-01T16:18:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB14",
+    "timestamp": "2026-03-01T16:24:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB15",
+    "timestamp": "2026-03-01T16:30:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB16",
+    "timestamp": "2026-03-01T16:36:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB17",
+    "timestamp": "2026-03-01T16:42:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB18",
+    "timestamp": "2026-03-01T16:48:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "SB19",
+    "timestamp": "2026-03-01T16:54:00Z",
+    "source": "auth",
+    "asset_id": "LAB-10",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_deploy"
+  },
+  {
+    "event_id": "FC00",
+    "timestamp": "2026-03-01T18:00:00Z",
+    "source": "file",
+    "asset_id": "LAB-07",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "build_agent"
+  },
+  {
+    "event_id": "FC01",
+    "timestamp": "2026-03-01T18:00:30Z",
+    "source": "file",
+    "asset_id": "LAB-07",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "build_agent"
+  },
+  {
+    "event_id": "FC02",
+    "timestamp": "2026-03-01T18:01:00Z",
+    "source": "file",
+    "asset_id": "LAB-07",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "build_agent"
+  },
+  {
+    "event_id": "FC03",
+    "timestamp": "2026-03-01T18:01:30Z",
+    "source": "file",
+    "asset_id": "LAB-07",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "build_agent"
+  },
+  {
+    "event_id": "FC04",
+    "timestamp": "2026-03-01T18:02:00Z",
+    "source": "file",
+    "asset_id": "LAB-07",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "build_agent"
+  },
+  {
+    "event_id": "FC05",
+    "timestamp": "2026-03-01T18:02:30Z",
+    "source": "file",
+    "asset_id": "LAB-07",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "build_agent"
+  },
+  {
+    "event_id": "FC06",
+    "timestamp": "2026-03-01T18:03:00Z",
+    "source": "file",
+    "asset_id": "LAB-07",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "build_agent"
+  },
+  {
+    "event_id": "FC07",
+    "timestamp": "2026-03-01T18:03:30Z",
+    "source": "file",
+    "asset_id": "LAB-07",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "build_agent"
+  },
+  {
+    "event_id": "FP01",
+    "timestamp": "2026-03-01T21:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-05",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "mgonzalez"
+  },
+  {
+    "event_id": "FP02",
+    "timestamp": "2026-03-01T21:00:45Z",
+    "source": "auth",
+    "asset_id": "LAB-05",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "mgonzalez"
+  },
+  {
+    "event_id": "FP03",
+    "timestamp": "2026-03-01T21:01:10Z",
+    "source": "auth",
+    "asset_id": "LAB-05",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "mgonzalez"
+  },
+  {
+    "event_id": "SR00",
+    "timestamp": "2026-03-02T00:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-06",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "rsingh"
+  },
+  {
+    "event_id": "SR01",
+    "timestamp": "2026-03-02T00:10:00Z",
+    "source": "auth",
+    "asset_id": "LAB-06",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "rsingh"
+  },
+  {
+    "event_id": "SR02",
+    "timestamp": "2026-03-02T00:20:00Z",
+    "source": "auth",
+    "asset_id": "LAB-06",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "rsingh"
+  },
+  {
+    "event_id": "SR03",
+    "timestamp": "2026-03-02T00:30:00Z",
+    "source": "auth",
+    "asset_id": "LAB-06",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "rsingh"
+  },
+  {
+    "event_id": "BF00",
+    "timestamp": "2026-03-02T03:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF01",
+    "timestamp": "2026-03-02T03:00:15Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF02",
+    "timestamp": "2026-03-02T03:00:30Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF03",
+    "timestamp": "2026-03-02T03:00:45Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF04",
+    "timestamp": "2026-03-02T03:01:00Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF05",
+    "timestamp": "2026-03-02T03:01:15Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF06",
+    "timestamp": "2026-03-02T03:01:30Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF07",
+    "timestamp": "2026-03-02T03:01:45Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF08",
+    "timestamp": "2026-03-02T03:02:00Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF09",
+    "timestamp": "2026-03-02T03:02:15Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF10",
+    "timestamp": "2026-03-02T03:02:30Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "BF11",
+    "timestamp": "2026-03-02T03:02:45Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "svc_backup"
+  },
+  {
+    "event_id": "CC00",
+    "timestamp": "2026-03-02T06:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-04",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "CC01",
+    "timestamp": "2026-03-02T06:00:20Z",
+    "source": "auth",
+    "asset_id": "LAB-04",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "CC02",
+    "timestamp": "2026-03-02T06:00:40Z",
+    "source": "auth",
+    "asset_id": "LAB-04",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "CC03",
+    "timestamp": "2026-03-02T06:01:00Z",
+    "source": "auth",
+    "asset_id": "LAB-04",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "CC04",
+    "timestamp": "2026-03-02T06:01:20Z",
+    "source": "auth",
+    "asset_id": "LAB-04",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "CC10",
+    "timestamp": "2026-03-02T06:02:20Z",
+    "source": "auth",
+    "asset_id": "LAB-04",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "CC11",
+    "timestamp": "2026-03-02T06:03:20Z",
+    "source": "file",
+    "asset_id": "LAB-04",
+    "event_type": "file_changed",
+    "severity": 3,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "CC12",
+    "timestamp": "2026-03-02T06:03:50Z",
+    "source": "file",
+    "asset_id": "LAB-04",
+    "event_type": "file_changed",
+    "severity": 3,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "CC13",
+    "timestamp": "2026-03-02T06:04:20Z",
+    "source": "file",
+    "asset_id": "LAB-04",
+    "event_type": "privilege_change",
+    "severity": 4,
+    "actor": "jdoe"
+  },
+  {
+    "event_id": "LM01",
+    "timestamp": "2026-03-02T09:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-01",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "adm"
+  },
+  {
+    "event_id": "LM02",
+    "timestamp": "2026-03-02T09:01:30Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "adm"
+  },
+  {
+    "event_id": "LM03",
+    "timestamp": "2026-03-02T09:03:00Z",
+    "source": "auth",
+    "asset_id": "LAB-03",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "adm"
+  },
+  {
+    "event_id": "MX00",
+    "timestamp": "2026-03-02T12:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX01",
+    "timestamp": "2026-03-02T12:00:18Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX02",
+    "timestamp": "2026-03-02T12:00:36Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX03",
+    "timestamp": "2026-03-02T12:00:54Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX04",
+    "timestamp": "2026-03-02T12:01:12Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX05",
+    "timestamp": "2026-03-02T12:01:30Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX06",
+    "timestamp": "2026-03-02T12:01:48Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX07",
+    "timestamp": "2026-03-02T12:02:06Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX08",
+    "timestamp": "2026-03-02T12:02:24Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX09",
+    "timestamp": "2026-03-02T12:02:42Z",
+    "source": "auth",
+    "asset_id": "LAB-08",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "attacker"
+  },
+  {
+    "event_id": "MX20",
+    "timestamp": "2026-03-02T12:05:00Z",
+    "source": "auth",
+    "asset_id": "LAB-09",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "alice"
+  },
+  {
+    "event_id": "MX21",
+    "timestamp": "2026-03-02T12:07:00Z",
+    "source": "app",
+    "asset_id": "LAB-09",
+    "event_type": "error",
+    "severity": 1,
+    "actor": "alice"
+  },
+  {
+    "event_id": "MX22",
+    "timestamp": "2026-03-02T12:10:00Z",
+    "source": "auth",
+    "asset_id": "LAB-09",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "bob"
+  },
+  {
+    "event_id": "MX23",
+    "timestamp": "2026-03-02T12:11:00Z",
+    "source": "auth",
+    "asset_id": "LAB-09",
+    "event_type": "login_success",
+    "severity": 1,
+    "actor": "bob"
+  },
+  {
+    "event_id": "MX24",
+    "timestamp": "2026-03-02T12:15:00Z",
+    "source": "file",
+    "asset_id": "LAB-09",
+    "event_type": "file_changed",
+    "severity": 1,
+    "actor": "alice"
+  },
+  {
+    "event_id": "SP00",
+    "timestamp": "2026-03-02T15:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "user00"
+  },
+  {
+    "event_id": "SP01",
+    "timestamp": "2026-03-02T15:00:40Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "user01"
+  },
+  {
+    "event_id": "SP02",
+    "timestamp": "2026-03-02T15:01:20Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "user02"
+  },
+  {
+    "event_id": "SP03",
+    "timestamp": "2026-03-02T15:02:00Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "user03"
+  },
+  {
+    "event_id": "SP04",
+    "timestamp": "2026-03-02T15:02:40Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "user04"
+  },
+  {
+    "event_id": "SP05",
+    "timestamp": "2026-03-02T15:03:20Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "user05"
+  },
+  {
+    "event_id": "SP06",
+    "timestamp": "2026-03-02T15:04:00Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "user06"
+  },
+  {
+    "event_id": "SP07",
+    "timestamp": "2026-03-02T15:04:40Z",
+    "source": "auth",
+    "asset_id": "LAB-02",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "user07"
+  },
+  {
+    "event_id": "DS00",
+    "timestamp": "2026-03-01T09:00:00Z",
+    "source": "auth",
+    "asset_id": "LAB-11",
+    "event_type": "login_failed",
+    "severity": 2,
+    "actor": "spray00"
+  },
+  {
+    "event_id": "DEMO-BAD-01",
+    "timestamp": "not-a-timestamp",
+    "source": "app",
+    "asset_id": "LAB-99",
+    "event_type": "error",
+    "severity": 9,
+    "actor": "svc"
+  }
+]

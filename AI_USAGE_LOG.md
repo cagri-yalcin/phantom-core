@@ -11,6 +11,31 @@ doğrulama proje sahibine aittir.
 Kayıt alanları: tarih/faz · görev · prompt özeti · öneri · karar · gerekçe ·
 test komutu ve gerçek sonuç · commit.
 
+## Özet
+
+| Kayıt | Konu | Karar | Nasıl yakalandı |
+|---|---|---|---|
+| AIL-001 | Rehberin asgarisi puan tablosunun hangi kalemlerini karşılamaz | Kabul | Puan tablosuyla kalem kalem eşleme |
+| AIL-002 | Zenodo setini birincil girdi yapmak | **Ret** | Lisans (CC BY-NC-SA), boyut, sözleşme uyumsuzluğu |
+| AIL-003 | Puanı `min(S, 100)` ile kliplemek | **Ret** | Sıralamayı yok ettiği için tasarım tezine aykırı |
+| AIL-004 | İki mimari alternatif karşılaştırması | Kabul | Karar Faz 02'ye bırakıldı |
+| AIL-005 | "Doygunluk asla 100'e ulaşmaz" iddiası | **Kısmi ret** | Betik çalıştırıldı: float64'te S≈1685'ten sonra 100.0 |
+| AIL-006 | Celery + Redis | **Ret** | Kurulum şartı (NFR-4) ve kapsam dışı |
+| AIL-007 | Taban çizgisini her çalıştırmada güncellemek | **Ret, yeniden tasarım** | AC-6 testi: aynı veriyle farklı puan |
+| AIL-008 | Aynı kuralın korelatör ve eklentide iki kez üretilmesi | **Düzeltme** | Kod incelemesi; sınır testiyle sabitlendi |
+| AIL-009 | Pencere kümelerinin `+1` ile birleştirilmesi | **Düzeltme** | `test_separate_bursts_stay_separate` kırıldı |
+| AIL-010 | Takma adın kaybolmasına ilişkin ilk hipotez | **Hipotez reddedildi** | Çağrı izlendi: `INSERT OR REPLACE` cascade siliyor |
+| AIL-011 | Kuyrukta çift `task_done()` | **Düzeltme** | API testleri kapanışta çöktü |
+| AIL-012 | Ölçüm düzeneğinin ilk F1 = 1.000 sonucu | **Geçersiz sayıldı** | Kendini doğrulayan ölçüm; zor senaryolarla 0.824 |
+| AIL-013 | Yerelde geçen testlerin CI'da toplanamaması | **Düzeltme** | İlk CI çalıştırması |
+| AIL-014 | Senaryoları olduğu gibi birleştiren demo veri seti | **Ret** | Var olmayan bir saldırıyı "tespit etti" |
+| AIL-015 | `tomllib` ile sürüm testi | **Düzeltme** | Python 3.10'da yok; CI'a gitmeden fark edildi |
+
+**15 kayıt: 2 kabul, 13 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
+13 düzeltmenin 9'u yalnızca çalıştırarak bulundu — test, betik, CI ya da
+izleme. Kod incelemesi tek başına bunları göstermiyordu.
+
 ---
 
 ## AIL-001 · 2026-12-21 · Faz 01 · Rehberin asgarisi ile puan tablosunun farkı
@@ -463,3 +488,71 @@ test sayısı da kapsam da yanıltıcıdır. İlk CI çalıştırması bu yüzde
 dokuz saatlik geliştirmenin görmediğini ilk iki dakikada gösterdi.
 
 **Commit.** `fix(ci): tests paketini PYTHONPATH'ten bagimsiz cozulebilir yap`
+
+---
+
+## AIL-014 · 2026-12-21 · Faz 06 · Demo veri setinin uydurduğu bulgu
+
+**Görev.** Panelde gösterilecek zengin bir örnek veri seti üret.
+
+**Prompt özeti.** "Etiketli senaryoların hepsini tek bir olay akışında birleştir,
+bir tekrar ve bir hatalı kayıt ekle."
+
+**Öneri.** AI senaryoların olaylarını olduğu gibi tek dosyada birleştirdi.
+
+**Karar.** **Reddedildi / düzeltildi.**
+
+**Gerekçe.** Birleştirilmiş veri analiz edildiğinde en üstte şu bulgu çıktı:
+*"Fleet-wide password spraying: 30 actors across 11 assets within 360s"*. Böyle
+bir senaryo yok. Bütün senaryolar aynı başlangıç saatini kullandığı için farklı
+saldırıların başarısız girişleri zamanda üst üste bindi ve korelatör bunları —
+**doğru olarak** — tek bir filo çapında püskürtme gibi okudu. Yani hata
+detektörde değil, veri setindeydi: birleştirme, var olmayan bir saldırı
+uydurmuştu. Demoda bu bulguyu göstermek, sistemin ne yaptığını yanlış anlatmak
+olurdu.
+
+**Düzeltme.** Her senaryo bir öncekinden 3 saat sonra başlayacak şekilde zamanda
+kaydırıldı; bu, korelasyon penceresinin (5 dk) ve P-6 penceresinin (2 sa)
+üzerinde.
+
+**Gerçek sonuç — önce.**
+```
+74.93 high  P-7  Fleet-wide password spraying: 30 actors across 11 assets within 360s
+```
+**Gerçek sonuç — sonra.** 9 bulgu, her biri etiketli bir senaryoya karşılık
+geliyor; paylaşılan terminal senaryosu sessiz kalıyor; en üstte beklendiği gibi
+tam ele geçirme zinciri (P-4, 72.75).
+
+**Ders.** Sentetik veri birleştirmek tarafsız bir işlem değil; zaman ekseni
+paylaşıldığında senaryolar birbirinin bağlamı olur. Bir demo, ölçülmüş
+davranışı göstermeli, birleştirmenin yan etkisini değil.
+
+**Commit.** `faz06: web paneli, kaynak izin listesi ve demo veri seti`
+
+---
+
+## AIL-015 · 2026-12-21 · Faz 06 · Sürüm numarası sapması
+
+**Görev.** Panelin üst çubuğunda kod sürümünü göster.
+
+**Bulgu.** Panel `v0.2.0` gösterdi. Yayımlanmış sürüm `v0.4.0`, `pyproject.toml`
+ise `0.1.0` diyordu: üç yerde üç farklı sürüm. Bu kozmetik değil, çünkü
+`CODE_VERSION` çalıştırma parmak izine giriyor; yanlış sürüm her çalıştırmayı
+yanlış etiketliyor.
+
+**Karar.** İki değer 0.5.0'a hizalandı ve eşitliği zorlayan bir test eklendi.
+
+**AI önerisinin düzeltilmesi.** AI'ın ilk yazdığı test `tomllib` kullanıyordu.
+`tomllib` Python 3.11 ile geldi; CI 3.10'da da koşuyor ve test orada
+`ModuleNotFoundError` ile düşerdi. CI'a gitmeden fark edildi ve test, sürüm
+satırını düz okuyacak şekilde yeniden yazıldı.
+
+**Test komutu ve gerçek sonuç.**
+```
+$ phantom-core --version
+phantom-core 0.5.0
+$ pytest tests/unit/test_config_and_logging.py -q
+15 passed
+```
+
+**Commit.** `faz06: web paneli, kaynak izin listesi ve demo veri seti`

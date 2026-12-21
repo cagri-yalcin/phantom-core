@@ -1,6 +1,6 @@
 # SECURITY — Phantom Core
 
-**Sürüm:** 0.4.0 · Faz 05 çıktısı
+**Sürüm:** 0.5.0
 **Tarih:** 2026-12-21
 
 ---
@@ -97,6 +97,27 @@ yüzeyi budur.
 | Girdi hacmi | Docker'da örnek veri `:ro` bağlanır; platform girdisine yazmaz |
 | Log içeriği | Yapılandırılmış log `run_id`, sayımlar ve eklenti adları taşır; olay içeriği loglanmaz |
 
+### 4.1 Web paneli (v0.5.0)
+
+Panel eklenmesi saldırı yüzeyini değiştirdi; aşağıdakiler bu yüzden eklendi.
+
+| Tehdit | Önlem | Test |
+|---|---|---|
+| Sunucudaki keyfi dosyayı okutmak | API yalnızca `api.allowed_source_dirs` altındaki dosyaları okur. Yol **önce çözümlenir**, sonra kontrol edilir; `../` ve dışarı işaret eden sembolik bağlar reddedilir (`SOURCE_FORBIDDEN`, 403). Hata mesajı sunucu dizin yapısını göstermez | `test_traversal_out_of_an_allowed_directory_is_refused`, `test_a_symlink_pointing_outward_is_refused`, `test_a_path_outside_the_allow_list_is_forbidden` |
+| Olay alanı üzerinden XSS (ör. `actor` = `<img onerror=…>`) | Panel API verisini **yalnızca `textContent`** ile basar. `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` ve `eval` kullanımı testle yasaklı | `test_panel_script_never_parses_data_as_html`, `test_hostile_event_fields_come_back_as_inert_json` |
+| Enjekte edilmiş betik çalışması | Sıkı CSP: `default-src 'self'; script-src 'self'`, `unsafe-inline` yok; panel betiği ve stili ayrı dosyalar | `test_security_headers_are_present` |
+| Clickjacking | `X-Frame-Options: DENY` ve `frame-ancestors 'none'` | aynı test |
+| MIME karıştırma | `X-Content-Type-Options: nosniff` | aynı test |
+| Üçüncü taraf kaynak | Panel hiçbir harici origin'den dosya yüklemez (CDN yok, font yok) | `test_panel_loads_nothing_from_another_origin` |
+
+**Bilinçli istisna:** FastAPI'nin `/docs` sayfası betiklerini bir CDN'den
+yükler, bu yüzden sıkı CSP'den muaf tutuldu. Kapatmak isteyen için doğru yol
+`/docs`'u üretimde devre dışı bırakmaktır.
+
+**Hâlâ kapsam dışı:** kimlik doğrulama. Allow-list neyin okunabileceğini
+sınırlar, **kimin** analiz başlatabileceğini sınırlamaz. Panel yerel ağ dışına
+açılmamalıdır.
+
 ---
 
 ## 5. Tekrarlanabilirlik bir güvenlik özelliğidir
@@ -129,10 +150,10 @@ Teslim raporunda da açıkça belirtilenler:
    değeri, kütüphanenin tavanıdır, gerçekliğin değil. Senaryoları da tespit
    mantığını da aynı kişi yazdı; bu yüzden kütüphaneye kasıtlı olarak üç
    zorlayıcı senaryo eklendi (bkz. `TEST_REPORT.md` bölüm 5).
-5. **Dosya yolu güveni.** API, isteğinde verilen dosya yolunu okur. Bu kabul
-   edilebilir çünkü API yerel ve kimlik doğrulamasızdır — yani zaten güvenilen bir
-   ortamda çalışması gerekir. Platform güvenilmeyen bir ağa açılacaksa, yol
-   kısıtlaması (izinli dizin listesi) **eklenmelidir**.
+5. ~~**Dosya yolu güveni.**~~ v0.5.0'da kapatıldı, bkz. bölüm 4.1. v0.4.0'a kadar
+   API, isteğinde verilen herhangi bir yolu okuyordu. Web paneli eklenince bu
+   kabul edilemez hale geldi: analistin açık tuttuğu herhangi bir sayfa artık
+   formu tetikleyebilir.
 
 ---
 

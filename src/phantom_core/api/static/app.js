@@ -1,0 +1,456 @@
+// Phantom Core panel.
+//
+// Every value that comes from the API reaches the page through textContent or
+// an attribute set by property, never through innerHTML. Event fields are
+// attacker-influenced in a real deployment (an actor name is whatever the log
+// said it was), so the panel treats them as text, always. A test enforces this
+// by refusing any innerHTML/outerHTML/insertAdjacentHTML/document.write here.
+
+"use strict";
+
+const API = "/api/v1";
+const POLL_MS = 400;
+const POLL_LIMIT = 150;
+
+const CONTRIBUTION_LABELS = {
+  severity_base: "Temel şiddet",
+  volume: "Hacim",
+  velocity: "Hız",
+  asset_criticality: "Varlık kritikliği",
+  chain_depth: "Zincir derinliği",
+  baseline_deviation: "Taban çizgisinden sapma",
+  recency_decay: "Tazelik azalması",
+};
+
+const LEVEL_LABELS = {
+  info: "bilgi",
+  low: "düşük",
+  medium: "orta",
+  high: "yüksek",
+  critical: "kritik",
+};
+
+const STAGE_LABELS = {
+  recon_access: "deneme",
+  access: "erişim",
+  post_access: "erişim sonrası",
+  other: "diğer",
+};
+
+const state = { runs: [], current: null, findings: [], selected: null };
+
+// ------------------------------------------------------------------ helpers
+
+function el(tag, options = {}, children = []) {
+  const node = document.createElement(tag);
+  if (options.text !== undefined) node.textContent = String(options.text);
+  if (options.cls) node.className = options.cls;
+  if (options.title) node.title = String(options.title);
+  for (const child of children) {
+    if (child !== null && child !== undefined) node.appendChild(child);
+  }
+  return node;
+}
+
+function clear(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+async function api(path, init) {
+  const response = await fetch(API + path, init);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const code = body && body.error_code ? body.error_code : "HTTP_" + response.status;
+    const message = body && body.message ? body.message : response.statusText;
+    throw new Error(code + ": " + message);
+  }
+  return body;
+}
+
+function formatTime(iso) {
+  if (!iso) return "-";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString("tr-TR");
+}
+
+function setStatus(text, kind) {
+  const node = $("run-status");
+  node.textContent = text;
+  node.className = "status" + (kind ? " " + kind : "");
+}
+
+// ------------------------------------------------------------------ sources
+
+async function loadSources() {
+  const select = $("source-select");
+  clear(select);
+  try {
+    const { sources } = await api("/sources");
+    if (!sources.length) {
+      select.appendChild(el("option", { text: "izinli dizinde dosya yok" }));
+      $("run-button").disabled = true;
+      return;
+    }
+    for (const source of sources) {
+      const option = el("option", { text: source.path });
+      option.value = source.path;
+      option.dataset.format = source.format;
+      select.appendChild(option);
+    }
+  } catch (error) {
+    select.appendChild(el("option", { text: "kaynaklar okunamadı" }));
+    setStatus(error.message, "error");
+  }
+}
+
+async function startAnalysis() {
+  const select = $("source-select");
+  const option = select.options[select.selectedIndex];
+  if (!option || !option.value) return;
+  const button = $("run-button");
+  button.disabled = true;
+  setStatus("kuyruğa alındı…");
+  try {
+    const accepted = await api("/analyses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: { type: option.dataset.format, path: option.value } }),
+    });
+    const run = await pollUntilDone(accepted.run_id);
+    if (run.status === "completed") {
+      setStatus("tamamlandı", "ok");
+      await loadRuns();
+      await selectRun(run.run_id);
+    } else {
+      setStatus("başarısız: " + (run.error_message || run.error_code || "bilinmiyor"), "error");
+      await loadRuns();
+    }
+  } catch (error) {
+    setStatus(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function pollUntilDone(runId) {
+  for (let attempt = 0; attempt < POLL_LIMIT; attempt += 1) {
+    try {
+      const run = await api("/analyses/" + encodeURIComponent(runId));
+      if (run.status === "completed" || run.status === "failed") return run;
+      setStatus(run.status === "running" ? "çalışıyor…" : "kuyrukta…");
+    } catch (error) {
+      // The run row appears once the worker starts; a 404 before that is expected.
+      if (!String(error.message).startsWith("RUN_NOT_FOUND")) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+  throw new Error("zaman aşımı: analiz bitmedi");
+}
+
+// --------------------------------------------------------------------- runs
+
+async function loadRuns() {
+  const { runs } = await api("/runs?limit=50");
+  state.runs = runs;
+  const list = $("run-list");
+  clear(list);
+  if (!runs.length) {
+    list.appendChild(el("li", { cls: "muted", text: "henüz çalıştırma yok" }));
+  }
+  for (const run of runs) {
+    const item = el("li", { cls: "run-item" + (state.current === run.run_id ? " active" : "") }, [
+      el("span", { cls: "run-id", text: run.run_id }),
+      el("span", { cls: "badge " + run.status, text: run.status }),
+      el("span", {
+        cls: "run-counts muted",
+        text: `${run.counts.valid} geçerli · ${run.counts.duplicate} tekrar · ${run.counts.invalid} hatalı`,
+      }),
+    ]);
+    item.tabIndex = 0;
+    item.addEventListener("click", () => selectRun(run.run_id));
+    item.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") selectRun(run.run_id);
+    });
+    list.appendChild(item);
+  }
+  fillDiffSelects(runs);
+}
+
+function fillDiffSelects(runs) {
+  for (const id of ["diff-a", "diff-b"]) {
+    const select = $(id);
+    const previous = select.value;
+    clear(select);
+    for (const run of runs) {
+      const option = el("option", { text: `${run.run_id} (${formatTime(run.created_at)})` });
+      option.value = run.run_id;
+      select.appendChild(option);
+    }
+    if (previous) select.value = previous;
+  }
+  if (runs.length > 1 && !$("diff-a").dataset.touched) {
+    $("diff-a").value = runs[1].run_id;
+    $("diff-b").value = runs[0].run_id;
+  }
+}
+
+async function selectRun(runId) {
+  const [run, findings, incidents, report] = await Promise.all([
+    api("/analyses/" + encodeURIComponent(runId)),
+    api("/analyses/" + encodeURIComponent(runId) + "/findings"),
+    api("/analyses/" + encodeURIComponent(runId) + "/incidents"),
+    api("/analyses/" + encodeURIComponent(runId) + "/report?format=json"),
+  ]);
+  state.current = run.run_id;
+  state.findings = findings.findings;
+  state.selected = null;
+
+  $("empty-state").hidden = true;
+  $("diff-view").hidden = true;
+  $("run-view").hidden = false;
+
+  renderRun(run, report);
+  renderFindings();
+  renderIncidents(incidents.incidents);
+  renderRejected(report.rejected_records || []);
+  renderDetail(null);
+  await loadRuns();
+  if (state.findings.length) selectFinding(state.findings[0].finding_id);
+}
+
+function renderRun(run, report) {
+  $("run-title").textContent = run.run_id;
+  $("run-subtitle").textContent =
+    `${formatTime(run.created_at)} · referans zaman ${formatTime(run.reference_time)}`;
+
+  const base = API + "/analyses/" + encodeURIComponent(run.run_id) + "/report";
+  $("download-json").href = base + "?format=json";
+  $("download-csv").href = base + "?format=csv";
+
+  const summary = report.summary || {};
+  const stats = $("stats");
+  clear(stats);
+  const cards = [
+    ["Toplam kayıt", summary.total_records],
+    ["Geçerli", summary.valid_events],
+    ["Tekrar", summary.duplicate_records],
+    ["Hatalı", summary.invalid_records],
+    ["Olay zinciri", summary.incidents],
+    ["Bulgu", summary.findings],
+  ];
+  for (const [label, value] of cards) {
+    stats.appendChild(
+      el("div", { cls: "stat" }, [
+        el("span", { cls: "stat-value", text: value === undefined ? "-" : value }),
+        el("span", { cls: "stat-label", text: label }),
+      ]),
+    );
+  }
+
+  const fingerprint = $("fingerprint");
+  clear(fingerprint);
+  const parts = [
+    ["Değer", run.fingerprint.value],
+    ["Veri", run.fingerprint.data_hash],
+    ["Konfigürasyon", run.fingerprint.config_hash],
+    ["Kural seti", run.fingerprint.ruleset_version],
+    ["Kod", run.fingerprint.code_version],
+    ["Taban çizgisi", run.fingerprint.baseline_state],
+  ];
+  for (const [label, value] of parts) {
+    fingerprint.appendChild(el("dt", { text: label }));
+    fingerprint.appendChild(el("dd", { text: value }));
+  }
+}
+
+// ----------------------------------------------------------------- findings
+
+function renderFindings() {
+  const body = $("finding-rows");
+  clear(body);
+  $("finding-count").textContent = String(state.findings.length);
+  if (!state.findings.length) {
+    const row = el("tr", {}, [el("td", { cls: "muted", text: "Bu çalıştırmada bulgu yok." })]);
+    row.firstChild.colSpan = 4;
+    body.appendChild(row);
+    return;
+  }
+  for (const finding of state.findings) {
+    const bar = el("span", { cls: "score-bar" }, [el("span", { cls: "score-fill " + finding.level })]);
+    bar.firstChild.style.width = Math.max(2, Math.min(100, finding.score)) + "%";
+    const row = el("tr", { cls: state.selected === finding.finding_id ? "selected" : "" }, [
+      el("td", { cls: "score-cell" }, [el("span", { cls: "score-number", text: finding.score.toFixed(2) }), bar]),
+      el("td", {}, [el("span", { cls: "level " + finding.level, text: LEVEL_LABELS[finding.level] || finding.level })]),
+      el("td", { cls: "mono", text: finding.rule_id }),
+      el("td", { text: finding.title }),
+    ]);
+    row.tabIndex = 0;
+    row.addEventListener("click", () => selectFinding(finding.finding_id));
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") selectFinding(finding.finding_id);
+    });
+    body.appendChild(row);
+  }
+}
+
+function selectFinding(findingId) {
+  state.selected = findingId;
+  renderFindings();
+  renderDetail(state.findings.find((f) => f.finding_id === findingId) || null);
+}
+
+function renderDetail(finding) {
+  $("detail-empty").hidden = Boolean(finding);
+  $("detail-body").hidden = !finding;
+  if (!finding) return;
+
+  $("detail-title").textContent = finding.title;
+  $("detail-score").textContent = finding.score.toFixed(2);
+  const raw = finding.contributions.reduce((sum, c) => sum + c.value, 0);
+  $("detail-formula").textContent =
+    `S = ${raw.toFixed(2)} → puan = 100 · (1 − e^(−S/τ)) · ${LEVEL_LABELS[finding.level] || finding.level}`;
+
+  const container = $("contributions");
+  clear(container);
+  const peak = Math.max(1, ...finding.contributions.map((c) => Math.abs(c.value)));
+  for (const contribution of finding.contributions) {
+    const width = (Math.abs(contribution.value) / peak) * 50;
+    const fill = el("span", { cls: "contrib-fill " + (contribution.value < 0 ? "negative" : "positive") });
+    fill.style.width = width + "%";
+    if (contribution.value < 0) fill.style.right = "50%";
+    else fill.style.left = "50%";
+
+    container.appendChild(
+      el("div", { cls: "contrib" }, [
+        el("div", { cls: "contrib-head" }, [
+          el("span", { cls: "contrib-name", text: CONTRIBUTION_LABELS[contribution.name] || contribution.name }),
+          el("span", {
+            cls: "contrib-value " + (contribution.value < 0 ? "negative" : contribution.value > 0 ? "positive" : "zero"),
+            text: (contribution.value > 0 ? "+" : "") + contribution.value.toFixed(2),
+          }),
+        ]),
+        el("div", { cls: "contrib-track" }, [el("span", { cls: "contrib-axis" }), fill]),
+        el("p", { cls: "contrib-reason", text: contribution.reason }),
+      ]),
+    );
+  }
+
+  const evidence = $("evidence");
+  clear(evidence);
+  for (const eventId of finding.evidence) {
+    evidence.appendChild(el("span", { cls: "chip mono", text: eventId }));
+  }
+}
+
+// ---------------------------------------------------------------- incidents
+
+function renderIncidents(incidents) {
+  const container = $("incidents");
+  clear(container);
+  $("incident-count").textContent = String(incidents.length);
+  for (const incident of incidents) {
+    const stages = el(
+      "div",
+      { cls: "chips" },
+      incident.stages.map((stage) => el("span", { cls: "chip stage " + stage, text: STAGE_LABELS[stage] || stage })),
+    );
+    container.appendChild(
+      el("div", { cls: "incident" }, [
+        el("div", { cls: "incident-head" }, [
+          el("span", { cls: "mono", text: incident.incident_id }),
+          el("span", { cls: "muted", text: `${formatTime(incident.started_at)} → ${formatTime(incident.ended_at)}` }),
+        ]),
+        el("p", {
+          text: `aktör: ${incident.actors.join(", ")} · varlık: ${incident.assets.join(", ")} · ${incident.event_ids.length} olay`,
+        }),
+        stages,
+      ]),
+    );
+  }
+}
+
+function renderRejected(records) {
+  $("rejected-panel").hidden = !records.length;
+  const list = $("rejected");
+  clear(list);
+  for (const record of records) {
+    list.appendChild(
+      el("li", {}, [
+        el("span", { cls: "mono", text: `satır ${record.line_no}` }),
+        el("span", { text: " — " + record.reasons.join("; ") }),
+      ]),
+    );
+  }
+}
+
+// --------------------------------------------------------------------- diff
+
+const DIFF_CAUSES = {
+  data_hash: "veri",
+  config_hash: "konfigürasyon",
+  ruleset_version: "kural seti",
+  code_version: "kod sürümü",
+  baseline_state: "taban çizgisi",
+};
+
+async function showDiff() {
+  const a = $("diff-a").value;
+  const b = $("diff-b").value;
+  if (!a || !b) return;
+  const diff = await api(`/runs/diff?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+
+  $("empty-state").hidden = true;
+  $("run-view").hidden = true;
+  $("diff-view").hidden = false;
+
+  const causes = diff.fingerprint_differs_in.map((key) => DIFF_CAUSES[key] || key);
+  $("diff-cause").textContent = causes.length
+    ? `Parmak izi şu bileşenlerde farklı: ${causes.join(", ")}.`
+    : "Parmak izleri aynı: iki çalıştırma aynı analiz.";
+
+  const body = $("diff-body");
+  clear(body);
+  const groups = [
+    ["Yeni bulgular", diff.added, "added"],
+    ["Kaybolan bulgular", diff.removed, "removed"],
+  ];
+  for (const [title, ids, cls] of groups) {
+    body.appendChild(el("h3", { text: `${title} (${ids.length})` }));
+    body.appendChild(el("div", { cls: "chips" }, ids.map((id) => el("span", { cls: "chip mono " + cls, text: id }))));
+  }
+  body.appendChild(el("h3", { text: `Puanı değişenler (${diff.changed.length})` }));
+  for (const change of diff.changed) {
+    body.appendChild(
+      el("p", {
+        cls: "mono",
+        text: `${change.rule_id} ${change.finding_id}: ${change.score_before.toFixed(2)} → ${change.score_after.toFixed(2)}`,
+      }),
+    );
+  }
+}
+
+// -------------------------------------------------------------------- start
+
+async function loadHealth() {
+  try {
+    const health = await api("/health");
+    $("health").textContent = `v${health.code_version} · şema ${health.schema_version}`;
+  } catch (error) {
+    $("health").textContent = "API'ye ulaşılamıyor";
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  $("run-button").addEventListener("click", startAnalysis);
+  $("diff-button").addEventListener("click", () => showDiff().catch((e) => setStatus(e.message, "error")));
+  for (const id of ["diff-a", "diff-b"]) {
+    $(id).addEventListener("change", () => { $("diff-a").dataset.touched = "1"; });
+  }
+  await Promise.all([loadHealth(), loadSources()]);
+  await loadRuns();
+  if (state.runs.length) await selectRun(state.runs[0].run_id);
+});

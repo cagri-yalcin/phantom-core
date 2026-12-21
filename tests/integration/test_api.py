@@ -17,8 +17,11 @@ POLL_TIMEOUT_SECONDS = 15.0
 
 
 @pytest.fixture
-def client(settings: dict[str, Any], database: Path) -> Any:
-    with TestClient(create_app(settings, database)) as test_client:
+def client(settings: dict[str, Any], database: Path, tmp_path: Path) -> Any:
+    from tests.conftest import SAMPLES
+
+    app = create_app(settings, database, allowed_source_dirs=[SAMPLES, tmp_path])
+    with TestClient(app) as test_client:
         yield test_client
 
 
