@@ -1,48 +1,50 @@
 # Phantom Core
 
 Modüler güvenlik olay analiz platformu: sentetik güvenlik olaylarını içe aktarır,
-eklentilerle analiz eder, ilişkili bulguları birleştirir, **açıklanabilir ve
-tekrarlanabilir** bir risk puanı üretir ve sonuçları REST API ile sunar.
+eklentilerle analiz eder, ilişkili bulguları olay zincirlerinde birleştirir,
+**açıklanabilir ve tekrarlanabilir** bir risk puanı üretir ve sonuçları REST API
+ile sunar.
 
-> Operation Phantom / Challenge 002 — "AI writes the code. You engineer the system."
+> Operation Phantom / Challenge 002 — *"AI writes the code. You engineer the system."*
 
-**Durum:** Faz 01 tamamlandı (gereksinimler ve plan). Geliştirme devam ediyor —
-güncel durum için [ROADMAP.md](ROADMAP.md).
+![tests](https://github.com/cagri-yalcin/phantom-core/actions/workflows/tests.yml/badge.svg)
 
----
-
-## Neden bu proje farklı
-
-Bir risk puanı, gerekçesi okunamıyorsa ve tekrar üretilemiyorsa karar desteği
-değil, gürültüdür. Phantom Core bu tez üzerine kurulu:
-
-- **Katkı bazlı risk.** Her puan, adlandırılmış ve gerekçeli katkıların toplamıdır;
-  tek bir sayı değildir.
-- **Doygunluk, klipleme değil.** 10 ile 500 başarısız giriş aynı puana oturmaz;
-  öncelik sırası korunur.
-- **Grafik tabanlı korelasyon.** Olaylar aktör ve varlık üzerinden bağlanır;
-  yatay hareket ve parola püskürtme tek boyutlu gruplamanın göremediği yerde yakalanır.
-- **Çalıştırma parmak izi.** Her analiz; veri, konfigürasyon, kural seti ve kod
-  sürümünden türeyen bir parmak izi taşır. İki çalıştırma karşılaştırılabilir ve
-  farkın kaynağı söylenebilir.
-- **Ölçülen tespit kalitesi.** Testin geçmesi yetmez; etiketli senaryolarda
-  precision/recall/F1 ölçülür ve CI'da eşik olarak zorlanır.
-
----
-
-## Veri sözleşmesi
-
-| Alan | Tür |
+| | |
 |---|---|
-| `event_id` | benzersiz metin kimliği |
-| `timestamp` | ISO 8601, UTC |
-| `source` | `auth`, `app`, `file` … |
-| `asset_id` | varlık kimliği (örn. `LAB-01`) |
-| `event_type` | `login_failed`, `login_success`, `file_changed` … |
-| `severity` | tam sayı, 0-4 |
-| `actor` | kullanıcı/işlem kimliği |
+| **Test** | 168 geçiyor · satır kapsamı %90 |
+| **Tespit kalitesi** | precision 1.000 · recall 1.000 · F1 1.000 (11 etiketli senaryo) |
+| **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
+| **CI** | Ubuntu + Windows × Python 3.10 / 3.13 |
 
-Yalnızca yerel/sentetik veri işlenir. Ayrıntı: [SECURITY.md](SECURITY.md).
+---
+
+## Tasarım tezi
+
+> Bir risk puanı, gerekçesi okunamıyorsa ve tekrar üretilemiyorsa karar desteği
+> değil, gürültüdür.
+
+Platformun tamamı bu cümlenin sonuçlarından ibaret:
+
+**Katkı bazlı risk.** Puan tek bir sayı değil; yedi adlandırılmış, imzalı
+katkının toplamı. Her katkı hangi girdiden hesaplandığını ve puanı neden
+oynattığını taşıyor.
+
+**Doygunluk, klipleme değil.** `min(toplam, 100)` on başarısız girişle beş yüz
+başarısız girişi aynı puana oturtur ve analistin öncelik sırasını yok eder.
+Doygunluk fonksiyonu aynı aralığı sıralamayı kaybetmeden verir.
+
+**Grafik tabanlı korelasyon.** Olaylar hem aktör hem varlık üzerinden bağlanıyor.
+Aktöre göre gruplamak parola püskürtmesini aktör başına gürültüye böler; varlığa
+göre gruplamak yatay hareketi ilgisiz bulgulara böler. Grafik ikisini de tek
+yapıda gösteriyor.
+
+**Çalıştırma parmak izi.** Her analiz; veri, konfigürasyon, kural seti, kod ve
+taban çizgisi durumundan türeyen bir parmak izi taşıyor. "Bu puan neden
+değişti?" sorusunun cevabı tahmin değil, kayıt.
+
+**Ölçülen tespit kalitesi.** Testin geçmesi kodun çalıştığını söyler, ne kadar
+iyi tespit ettiğini söylemez. Etiketli senaryolarda precision/recall/F1 ölçülüyor
+ve CI'da eşik olarak zorlanıyor.
 
 ---
 
@@ -55,16 +57,226 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e ".[dev]"
 ```
 
-## Çalıştırma
+Üç komut. Harici servis, broker veya veritabanı sunucusu gerekmez.
 
-> Not: CLI ve API Faz 03-04'te devreye girecek. Bu bölüm her fazda gerçek
-> çıktıyla güncellenir; çalıştırılmamış komut bu dosyada tutulmaz.
+---
+
+## Hızlı başlangıç
+
+```bash
+phantom-core --db phantom.db analyze data/samples/acceptance.csv
+```
+
+Rehberin 7 satırlık örneği için gerçek çıktı:
+
+```
+SUMMARY: {"valid_events": 5, "duplicate_records": 1, "invalid_records": 1,
+          "total_records": 7, "incidents": 2, "findings": 1}
+FINDING: P-1  55.46  medium  |  3 failed logins for 'u1' on LAB-01 within 120s
+```
+
+Puanın gerekçesi, raporun içinde:
+
+| Katkı | Değer | Gerekçe |
+|---|---:|---|
+| `severity_base` | +12.50 | En yüksek şiddet 2/4 |
+| `volume` | +5.78 | 3 olay, eşik 3; logaritmik |
+| `velocity` | +2.25 | 1.50 olay/dk, otomasyon referansı 10/dk |
+| `asset_criticality` | +6.00 | LAB-01 kritikliği 0.80 |
+| `chain_depth` | +10.00 | 3 aşamanın 2'si |
+| `baseline_deviation` | +0.00 | Taban çizgisi yok (ilan edilmiş sıfır) |
+| `recency_decay` | −0.13 | Kanıt 0.97 saat eski |
+| **Puan** | **55.46** | `100 · (1 − e^(−36.40/45))` → `medium` |
+
+### Diğer komutlar
+
+```bash
+phantom-core plugins                              # keşfedilen kuralları listele
+phantom-core --db phantom.db runs                 # çalıştırma geçmişi
+phantom-core --db phantom.db diff RUN_A RUN_B     # iki çalıştırmayı karşılaştır
+phantom-core --db phantom.db serve                # REST API'yi başlat
+
+# CSV rapor, dosyaya
+phantom-core --db phantom.db analyze olaylar.json --report csv --out rapor.csv
+
+# Ayarı geçici olarak ez (parmak izine yansır, yani iz bırakır)
+phantom-core --db phantom.db analyze olaylar.csv --set correlation.window_seconds=600
+
+# Referans zamanı sabitle — puanlama asla duvar saatine bakmaz
+phantom-core --db phantom.db analyze olaylar.csv --now 2026-06-01T00:00:00Z
+
+# Boru hattında kapı olarak kullan: medium ve üzeri bulguda çıkış kodu 1
+phantom-core --db phantom.db analyze olaylar.csv --fail-on medium
+```
+
+---
+
+## REST API
+
+```bash
+phantom-core --db phantom.db serve        # http://127.0.0.1:8000
+```
+
+| Yöntem | Uç | Açıklama |
+|---|---|---|
+| `GET` | `/api/v1/health` | Sağlık, şema ve kod sürümü |
+| `POST` | `/api/v1/analyses` | Analiz başlatır → `202` + `run_id` |
+| `GET` | `/api/v1/analyses/{run_id}` | Durum, sayımlar, parmak izi |
+| `GET` | `/api/v1/analyses/{run_id}/findings` | Bulgular (`min_score`, `level` filtreleri) |
+| `GET` | `/api/v1/analyses/{run_id}/incidents` | Olay zincirleri |
+| `GET` | `/api/v1/analyses/{run_id}/report` | `?format=json\|csv` |
+| `GET` | `/api/v1/runs` | Çalıştırma geçmişi |
+| `GET` | `/api/v1/runs/diff` | `?a=&b=` — fark ve farkın kaynağı |
+| `GET` | `/api/v1/plugins` | Keşfedilen kurallar |
+
+Analiz işi isteği bloklamaz; durum veritabanında tutulur, süreç yeniden başlasa
+da kaybolmaz.
+
+```bash
+curl -X POST localhost:8000/api/v1/analyses \
+  -H 'content-type: application/json' \
+  -d '{"source":{"type":"csv","path":"data/samples/acceptance.csv"}}'
+# {"run_id":"job-...","status":"queued"}
+
+curl localhost:8000/api/v1/analyses/job-.../findings
+```
+
+Etkileşimli dokümantasyon: `http://127.0.0.1:8000/docs`.
+
+### Hata sözleşmesi
+
+```json
+{ "error_code": "SOURCE_UNREADABLE", "message": "...", "details": null }
+```
+
+`VALIDATION_ERROR` 400 · `RUN_NOT_FOUND` 404 · `UNSUPPORTED_FORMAT` 415 ·
+`SOURCE_UNREADABLE` / `CONFIGURATION_ERROR` 422 · `STORAGE_ERROR` 503.
+
+**Eklenti hatası HTTP hatası değildir.** Analiz tamamlanır, hatalı eklenti
+`plugin_runs` altında `failed` görünür. Tek bir kuralın çökmesi, diğer kuralların
+bulgularını görünmez yapmamalı.
+
+---
+
+## Docker
+
+```bash
+docker compose up --build
+curl localhost:8000/api/v1/health
+```
+
+İmaj çok aşamalı; çalışma zamanında derleme aracı yok ve `phantom` adlı root
+olmayan kullanıcı ile çalışıyor.
+
+---
+
+## Veri sözleşmesi
+
+| Alan | Tür |
+|---|---|
+| `event_id` | benzersiz metin kimliği; tekrarlar yönetilir |
+| `timestamp` | ISO 8601, UTC — zaman dilimsiz damga **reddedilir** |
+| `source` | `auth`, `app`, `file` … |
+| `asset_id` | varlık kimliği (örn. `LAB-01`) |
+| `event_type` | `login_failed`, `login_success`, `file_changed` … |
+| `severity` | tam sayı, 0-4 |
+| `actor` | kurgusal kullanıcı/işlem kimliği |
+
+CSV ve JSON (dizi veya JSON Lines) desteklenir. Aynı olay kümesi iki biçimde de
+**aynı parmak izine** düşer: `data_hash` dosya adından ve satır sırasından
+bağımsız.
+
+Yalnızca yerel/sentetik veri işlenir — ayrıntı: [SECURITY.md](SECURITY.md).
+
+---
+
+## Tespit kuralları
+
+| Kural | Nerede | Ne yakalar |
+|---|---|---|
+| **P-1** | `failed_login_threshold` eklentisi | Aynı actor+asset, 5 dk içinde ≥3 `login_failed` — *sözleşmenin asgari kuralı* |
+| **P-2** | Korelatör | Yatay hareket: bir aktör ≥2 varlıkta kimlik doğruluyor |
+| **P-3** | Korelatör | Parola püskürtme: bir varlıkta ≥5 farklı aktör başarısız |
+| **P-4** | Korelatör | Ele geçirme zinciri: başarısız girişler → başarılı giriş → erişim sonrası etkinlik |
+| **P-5** | `post_access_activity` eklentisi | Erişim sonrası etkinlik yığılması (≥1 olay şiddet ≥3) |
+| **P-6** | `sustained_pressure` eklentisi | Uzun pencereli süreklilik: 2 saatte ≥15 başarısız giriş |
+| **P-7** | Korelatör | Filo çapında püskürtme: ≥8 aktör, ≥2 varlık |
+
+Hiçbir eşik kodda sabit değil; tümü [`config/default.yaml`](config/default.yaml)
+içinde ve konfigürasyon parmak izine giriyor.
+
+### Yeni kural eklemek
+
+Bir dosya ve bir konfig satırı. P-6 eklenirken çekirdekte değişen satır sayısı:
+**sıfır**.
+
+```python
+# src/phantom_core/plugins/builtin/my_rule.py
+from phantom_core.domain.models import Event, Finding
+from phantom_core.plugins.base import BasePlugin
+from phantom_core.ports import AnalysisContext
+
+
+class MyRulePlugin(BasePlugin):
+    plugin_id = "my_rule"
+    rule_ids = ("R-100",)
+    version = "1.0.0"
+
+    def analyze(self, events, ctx):
+        ...
+```
+
+```yaml
+# config/default.yaml
+plugins:
+  enabled: [failed_login_threshold, post_access_activity, sustained_pressure, my_rule]
+```
+
+Eklenti, uyum test takımını geçmek zorunda — determinizm, girdiyi değiştirmeme,
+kanıt bütünlüğü, boş girdi ve izolasyon:
+
+```bash
+pytest tests/unit/test_plugin_contract.py
+```
+
+Takım, keşfedilen her eklenti üzerinde otomatik parametrelenir; yeni kural için
+test yazmayı hatırlamak gerekmez.
+
+---
+
+## Mimari
+
+```
+            ┌──────────── adaptörler ────────────┐
+   CSV/JSON │                                     │ FastAPI
+   SQLite   │   ports (Protocol) ← core → domain  │ JSON/CSV rapor
+            └─────────────────────────────────────┘
+```
+
+Bağımlılık **içeri** akar. `domain` ve `core` hiçbir adaptör modülü import etmez;
+bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan bir
+kural.
+
+Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve yedi mimari
+karar (ADR) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+---
 
 ## Testler
 
 ```bash
-pytest
+pytest                                      # 168 test
+pytest -m unit                              # 113
+pytest -m integration                       # 44
+pytest -m e2e                               # 7  (AC-1 … AC-6)
+pytest -m quality -s                        # 4  (tespit kalitesi ölçümü)
+pytest --cov=phantom_core --cov-fail-under=85
+mypy && ruff check src tests scripts
+python scripts/risk_scale_check.py          # risk ölçeği doğrulaması
 ```
+
+Gerçek çıktılar, karşılanmayan maddeler ve geliştirme sırasında testlerin
+yakaladığı beş hata: [TEST_REPORT.md](TEST_REPORT.md).
 
 ---
 
@@ -73,13 +285,33 @@ pytest
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, ADR-1 … ADR-7 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | Promptlar, kararlar, reddedilen öneriler |
-| ARCHITECTURE.md | Faz 02'de eklenecek |
-| TEST_REPORT.md | Faz 05'te eklenecek |
-| SECURITY.md | Faz 05'te eklenecek |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | 12 kayıt; **7 reddedilen veya düzeltilen AI önerisi** |
+| [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
+| [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |
+
+---
+
+## Bilinen sınırlamalar
+
+Teslim raporunda da açıkça yazılı:
+
+1. Kimlik doğrulama ve yetkilendirme yok — API yalnızca yerel ağda çalıştırılmalı.
+2. Taban çizgisi öğrenmesi varsayılan kapalı; açıkken tekrarlanabilirlik parmak
+   izi üzerinden korunuyor ama öğrenme sonrası çalıştırma yeni bir çalıştırma
+   sayılıyor (ADR-7).
+3. Tek süreç; yatay ölçekleme kapsam dışı (ADR-3).
+4. **F1 = 1.000, senaryo kütüphanesinin tavanıdır, gerçekliğin değil.**
+   Kütüphaneyi de tespit mantığını da aynı kişi yazdı. İlk ölçüm 0.824'tü;
+   bilerek zorlayıcı senaryolar eklendikten sonra üç boşluk bulunup kapatıldı.
+   Ayrıntı: TEST_REPORT bölüm 5.
+5. NFR-3 (100k olay < 60 sn) henüz ölçülmedi.
+6. Ham log adaptörü (EK-6) uygulanmadı; zorunlu işlevler önceliklendirildi.
+
+---
 
 ## Lisans
 
