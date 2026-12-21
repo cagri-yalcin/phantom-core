@@ -16,9 +16,16 @@ from phantom_core.domain.models import Event
 
 
 def _merge_spans(spans: Sequence[tuple[int, int]]) -> list[list[int]]:
+    """Merge spans that genuinely overlap in index space.
+
+    Overlap, not adjacency: two bursts an hour apart can land on neighbouring
+    indices, and merging them would report one impossible 60-minute burst
+    instead of two real ones. Continuity is already covered by overlap, because
+    a sliding window that keeps qualifying produces spans that share indices.
+    """
     merged: list[list[int]] = []
     for start, end in spans:
-        if merged and start <= merged[-1][1] + 1:
+        if merged and start <= merged[-1][1]:
             merged[-1][1] = max(merged[-1][1], end)
         else:
             merged.append([start, end])

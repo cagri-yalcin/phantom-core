@@ -1,0 +1,121 @@
+{
+  "name": "brute_force",
+  "description": "12 failed logins for one actor on one asset within 3 minutes",
+  "events": [
+    {
+      "event_id": "BF00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF01",
+      "timestamp": "2026-03-01T09:00:15Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF02",
+      "timestamp": "2026-03-01T09:00:30Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF03",
+      "timestamp": "2026-03-01T09:00:45Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF04",
+      "timestamp": "2026-03-01T09:01:00Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF05",
+      "timestamp": "2026-03-01T09:01:15Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF06",
+      "timestamp": "2026-03-01T09:01:30Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF07",
+      "timestamp": "2026-03-01T09:01:45Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF08",
+      "timestamp": "2026-03-01T09:02:00Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF09",
+      "timestamp": "2026-03-01T09:02:15Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF10",
+      "timestamp": "2026-03-01T09:02:30Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    },
+    {
+      "event_id": "BF11",
+      "timestamp": "2026-03-01T09:02:45Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_backup"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-1",
+      "actor": "svc_backup",
+      "asset_id": "LAB-01"
+    }
+  ]
+}

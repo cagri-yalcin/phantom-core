@@ -113,14 +113,20 @@ class AnalysisEngine:
             baseline_state=baseline_state,
         )
 
+        # An identical fingerprint means an identical analysis, so the run row is
+        # reused instead of duplicated (FR-5.3). A caller-supplied id is treated
+        # as a preference, not an override: honouring it would create a second row
+        # for the same analysis and break AC-6. The supplied id is kept as an
+        # alias so a queued job can still be polled by the id it was given.
         existing = self._repository.find_run_by_fingerprint(fingerprint.value)
-        resolved_run_id = run_id or (existing.run_id if existing else f"run-{uuid.uuid4().hex[:12]}")
         if existing is not None:
+            resolved_run_id = existing.run_id
             self._logger.info(
                 "reusing run for identical fingerprint",
                 extra={"run_id": resolved_run_id, "fingerprint": fingerprint.value},
             )
-
+        else:
+            resolved_run_id = run_id or f"run-{uuid.uuid4().hex[:12]}"
         run = RunMeta(
             run_id=resolved_run_id,
             fingerprint=fingerprint,
@@ -132,6 +138,13 @@ class AnalysisEngine:
             invalid_count=ingest.invalid_count,
         )
         self._repository.create_run(run)
+
+        # Recorded after the run row exists, so the alias never points at a
+        # missing row and is never collected by a cascade.
+        if run_id and run_id != resolved_run_id:
+            alias = getattr(self._repository, "add_run_alias", None)
+            if callable(alias):
+                alias(run_id, resolved_run_id)
 
         try:
             result = self._analyse(run, ingest, plugins, settings, reference)

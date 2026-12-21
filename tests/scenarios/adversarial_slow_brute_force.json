@@ -1,0 +1,194 @@
+{
+  "name": "adversarial_slow_brute_force",
+  "description": "20 failures at 6-minute intervals; evades a 5-minute window",
+  "events": [
+    {
+      "event_id": "SB00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB01",
+      "timestamp": "2026-03-01T09:06:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB02",
+      "timestamp": "2026-03-01T09:12:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB03",
+      "timestamp": "2026-03-01T09:18:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB04",
+      "timestamp": "2026-03-01T09:24:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB05",
+      "timestamp": "2026-03-01T09:30:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB06",
+      "timestamp": "2026-03-01T09:36:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB07",
+      "timestamp": "2026-03-01T09:42:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB08",
+      "timestamp": "2026-03-01T09:48:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB09",
+      "timestamp": "2026-03-01T09:54:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB10",
+      "timestamp": "2026-03-01T10:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB11",
+      "timestamp": "2026-03-01T10:06:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB12",
+      "timestamp": "2026-03-01T10:12:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB13",
+      "timestamp": "2026-03-01T10:18:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB14",
+      "timestamp": "2026-03-01T10:24:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB15",
+      "timestamp": "2026-03-01T10:30:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB16",
+      "timestamp": "2026-03-01T10:36:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB17",
+      "timestamp": "2026-03-01T10:42:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB18",
+      "timestamp": "2026-03-01T10:48:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    },
+    {
+      "event_id": "SB19",
+      "timestamp": "2026-03-01T10:54:00Z",
+      "source": "auth",
+      "asset_id": "LAB-10",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "svc_deploy"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-1",
+      "actor": "svc_deploy",
+      "asset_id": "LAB-10"
+    }
+  ],
+  "known_limitation": "P-1 is a strict 5-minute window; low-and-slow evades it"
+}

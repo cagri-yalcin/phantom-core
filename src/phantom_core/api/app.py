@@ -1,0 +1,310 @@
+"""FastAPI application.
+
+The API is a thin adapter: it validates the request, hands work to the queue and
+reads results back through the repository port. No detection logic lives here.
+
+Error mapping is deliberate. A plugin failure is *not* an HTTP error: the
+analysis completed, and one broken rule must not hide the findings of every
+other rule. It appears in the response body under ``plugin_runs``.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import uuid
+from collections.abc import AsyncIterator, Mapping
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import JSONResponse, PlainTextResponse
+
+from phantom_core import CODE_VERSION
+from phantom_core.api.jobs import AsyncioJobQueue
+from phantom_core.api.schemas import AnalysisAccepted, AnalysisRequest
+from phantom_core.config import apply_overrides
+from phantom_core.core.engine import AnalysisEngine
+from phantom_core.domain.errors import (
+    PhantomCoreError,
+    RunNotFoundError,
+    SourceUnreadableError,
+)
+from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus
+from phantom_core.ingest.readers import source_for
+from phantom_core.observability.logging import get_logger
+from phantom_core.persist.sqlite import SCHEMA_VERSION, SqliteAnalysisRepository
+from phantom_core.report.writers import writer_for
+
+_logger = get_logger(__name__)
+
+_STATUS_FOR_ERROR = {
+    "VALIDATION_ERROR": 400,
+    "RUN_NOT_FOUND": 404,
+    "UNSUPPORTED_FORMAT": 415,
+    "SOURCE_UNREADABLE": 422,
+    "CONFIGURATION_ERROR": 422,
+    "STORAGE_ERROR": 503,
+    "PLUGIN_ERROR": 500,
+    "INTERNAL_ERROR": 500,
+}
+
+
+def create_app(
+    settings: Mapping[str, Any],
+    database: Path | str = "phantom_core.db",
+) -> FastAPI:
+    repository = SqliteAnalysisRepository(database)
+    repository.initialise()
+
+    def handle(run_id: str, payload: Mapping[str, Any]) -> None:
+        effective = apply_overrides(settings, payload.get("config_overrides") or {})
+        reference_raw = payload.get("reference_time")
+        reference = (
+            datetime.fromisoformat(str(reference_raw).replace("Z", "+00:00")).astimezone(
+                timezone.utc
+            )
+            if reference_raw
+            else None
+        )
+        source = source_for(str(payload["format"]), str(payload["path"]))
+        AnalysisEngine(repository).run(
+            source, effective, reference_time=reference, run_id=run_id
+        )
+
+    api_cfg = settings.get("api", {})
+    max_workers = int(api_cfg.get("max_workers", 2)) if isinstance(api_cfg, Mapping) else 2
+    queue = AsyncioJobQueue(repository, handle, max_workers=max_workers)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        await queue.recover_orphans()
+        await queue.start()
+        try:
+            yield
+        finally:
+            await queue.stop()
+
+    app = FastAPI(
+        title="Phantom Core",
+        version=CODE_VERSION,
+        description="Explainable, reproducible security event analysis.",
+        lifespan=lifespan,
+    )
+    app.state.repository = repository
+    app.state.queue = queue
+    app.state.settings = settings
+
+    @app.exception_handler(PhantomCoreError)
+    async def _domain_error(_: Request, exc: PhantomCoreError) -> JSONResponse:
+        return JSONResponse(
+            status_code=_STATUS_FOR_ERROR.get(exc.error_code, 500),
+            content={"error_code": exc.error_code, "message": str(exc), "details": None},
+        )
+
+    @app.get("/api/v1/health")
+    async def health() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "schema_version": SCHEMA_VERSION,
+            "code_version": CODE_VERSION,
+        }
+
+    @app.post("/api/v1/analyses", status_code=202, response_model=AnalysisAccepted)
+    async def start_analysis(request: AnalysisRequest) -> AnalysisAccepted:
+        path = Path(request.source.path)
+        if not path.exists():
+            raise SourceUnreadableError(f"source file not found: {path}")
+
+        run_id = f"job-{uuid.uuid4().hex[:12]}"
+        await queue.submit(
+            run_id,
+            {
+                "path": str(path),
+                "format": request.source.type,
+                "config_overrides": request.config_overrides,
+                "reference_time": request.reference_time,
+            },
+        )
+        _logger.info("analysis queued", extra={"run_id": run_id, "path": str(path)})
+        return AnalysisAccepted(run_id=run_id, status=RunStatus.QUEUED.value)
+
+    @app.get("/api/v1/analyses/{run_id}")
+    async def get_analysis(run_id: str) -> dict[str, Any]:
+        run = _require_run(repository, run_id)
+        return _run_payload(run)
+
+    @app.get("/api/v1/analyses/{run_id}/findings")
+    async def get_findings(
+        run_id: str,
+        min_score: float = Query(default=0.0, ge=0.0, le=100.0),
+        level: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        _require_run(repository, run_id)
+        run_id = repository.resolve_run_id(run_id)
+        findings = repository.get_findings(run_id)
+        selected = [
+            f
+            for f in findings
+            if f.risk
+            and f.risk.score >= min_score
+            and (level is None or f.risk.level.value == level)
+        ]
+        return {
+            "run_id": run_id,
+            "count": len(selected),
+            "findings": [
+                {
+                    "finding_id": f.finding_id,
+                    "rule_id": f.rule_id,
+                    "plugin": f.plugin,
+                    "title": f.title,
+                    "incident_id": f.incident_id,
+                    "evidence": list(f.evidence),
+                    "score": f.risk.score if f.risk else None,
+                    "level": f.risk.level.value if f.risk else None,
+                    "contributions": [
+                        {
+                            "name": c.name,
+                            "value": c.value,
+                            "weight": c.weight,
+                            "inputs": dict(c.inputs),
+                            "reason": c.reason,
+                        }
+                        for c in (f.risk.contributions if f.risk else ())
+                    ],
+                }
+                for f in selected
+            ],
+        }
+
+    @app.get("/api/v1/analyses/{run_id}/incidents")
+    async def get_incidents(run_id: str) -> dict[str, Any]:
+        _require_run(repository, run_id)
+        run_id = repository.resolve_run_id(run_id)
+        incidents = repository.get_incidents(run_id)
+        return {
+            "run_id": run_id,
+            "count": len(incidents),
+            "incidents": [
+                {
+                    "incident_id": i.incident_id,
+                    "actors": sorted(i.actors),
+                    "assets": sorted(i.assets),
+                    "started_at": i.started_at.isoformat(),
+                    "ended_at": i.ended_at.isoformat(),
+                    "stages": [s.value for s in i.stages],
+                    "event_ids": list(i.event_ids),
+                }
+                for i in incidents
+            ],
+        }
+
+    @app.get("/api/v1/analyses/{run_id}/report")
+    async def get_report(run_id: str, format: str = Query(default="json")) -> Any:
+        run = _require_run(repository, run_id)
+        run_id = repository.resolve_run_id(run_id)
+        result = AnalysisResult(
+            run=run,
+            ingest=repository.get_ingest_summary(run_id)
+            or _empty_ingest(),
+            incidents=repository.get_incidents(run_id),
+            findings=repository.get_findings(run_id),
+            plugin_runs=repository.get_plugin_runs(run_id),
+        )
+        body = writer_for(format).write(result)
+        if format.lower() == "csv":
+            return PlainTextResponse(body, media_type="text/csv")
+        return JSONResponse(content=_as_json(body))
+
+    @app.get("/api/v1/runs")
+    async def list_runs(limit: int = Query(default=20, ge=1, le=500)) -> dict[str, Any]:
+        return {"runs": [_run_payload(r) for r in repository.list_runs(limit)]}
+
+    @app.get("/api/v1/runs/diff")
+    async def diff_runs(a: str, b: str) -> dict[str, Any]:
+        run_a = _require_run(repository, a)
+        run_b = _require_run(repository, b)
+        findings_a = {f.finding_id: f for f in repository.get_findings(run_a.run_id)}
+        findings_b = {f.finding_id: f for f in repository.get_findings(run_b.run_id)}
+        changed = [
+            {
+                "finding_id": fid,
+                "rule_id": findings_b[fid].rule_id,
+                "score_before": findings_a[fid].risk.score if findings_a[fid].risk else None,
+                "score_after": findings_b[fid].risk.score if findings_b[fid].risk else None,
+            }
+            for fid in sorted(set(findings_a) & set(findings_b))
+            if findings_a[fid].risk
+            and findings_b[fid].risk
+            and findings_a[fid].risk.score != findings_b[fid].risk.score
+        ]
+        return {
+            "run_a": a,
+            "run_b": b,
+            "fingerprint_differs_in": list(run_a.fingerprint.differences(run_b.fingerprint)),
+            "added": sorted(set(findings_b) - set(findings_a)),
+            "removed": sorted(set(findings_a) - set(findings_b)),
+            "changed": changed,
+        }
+
+    @app.get("/api/v1/plugins")
+    async def list_plugins() -> dict[str, Any]:
+        from phantom_core.plugins.manager import discover_plugins
+
+        registry = discover_plugins()
+        return {
+            "plugins": [
+                {
+                    "plugin_id": plugin_id,
+                    "version": getattr(factory, "version", "?"),
+                    "rule_ids": list(getattr(factory, "rule_ids", ())),
+                }
+                for plugin_id, factory in sorted(registry.items())
+            ]
+        }
+
+    return app
+
+
+def _require_run(repository: SqliteAnalysisRepository, run_id: str) -> RunMeta:
+    run = repository.get_run(run_id)
+    if run is None:
+        raise RunNotFoundError(f"no run with id '{run_id}'")
+    return run
+
+
+def _run_payload(run: RunMeta) -> dict[str, Any]:
+    return {
+        "run_id": run.run_id,
+        "status": run.status.value,
+        "created_at": run.created_at.isoformat(),
+        "reference_time": run.reference_time.isoformat() if run.reference_time else None,
+        "counts": {
+            "valid": run.valid_count,
+            "duplicate": run.duplicate_count,
+            "invalid": run.invalid_count,
+        },
+        "fingerprint": {
+            "value": run.fingerprint.value,
+            "data_hash": run.fingerprint.data_hash,
+            "config_hash": run.fingerprint.config_hash,
+            "ruleset_version": run.fingerprint.ruleset_version,
+            "code_version": run.fingerprint.code_version,
+            "baseline_state": run.fingerprint.baseline_state,
+        },
+        "error_code": run.error_code,
+        "error_message": run.error_message,
+    }
+
+
+def _empty_ingest() -> Any:
+    from phantom_core.domain.models import IngestResult
+
+    return IngestResult(events=(), duplicates=(), rejected=(), total_records=0)
+
+
+def _as_json(body: str) -> Any:
+    import json
+
+    return json.loads(body)

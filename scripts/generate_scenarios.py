@@ -1,0 +1,306 @@
+"""Generate labelled synthetic scenarios for the detection-quality harness.
+
+Each scenario holds synthetic events plus the findings a correct detector should
+produce. Passing tests say the code runs; these say how *well* it detects, which
+is a different question and the one that matters for a detection platform.
+
+All data is synthetic and generated here. Nothing is derived from a real log.
+
+Usage:  python scripts/generate_scenarios.py
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+OUTPUT_DIR = Path(__file__).resolve().parents[1] / "tests" / "scenarios"
+BASE = datetime(2026, 3, 1, 9, 0, tzinfo=timezone.utc)
+
+
+def event(
+    event_id: str,
+    offset_seconds: float,
+    *,
+    source: str = "auth",
+    asset_id: str = "LAB-01",
+    event_type: str = "login_failed",
+    severity: int = 2,
+    actor: str = "u1",
+) -> dict[str, Any]:
+    return {
+        "event_id": event_id,
+        "timestamp": (BASE + timedelta(seconds=offset_seconds))
+        .isoformat()
+        .replace("+00:00", "Z"),
+        "source": source,
+        "asset_id": asset_id,
+        "event_type": event_type,
+        "severity": severity,
+        "actor": actor,
+    }
+
+
+def scenario_brute_force() -> dict[str, Any]:
+    """Twelve failures in three minutes: unambiguous automation."""
+    events = [event(f"BF{i:02d}", i * 15, actor="svc_backup") for i in range(12)]
+    return {
+        "name": "brute_force",
+        "description": "12 failed logins for one actor on one asset within 3 minutes",
+        "events": events,
+        "expected": [{"rule_id": "P-1", "actor": "svc_backup", "asset_id": "LAB-01"}],
+    }
+
+
+def scenario_password_spraying() -> dict[str, Any]:
+    """Eight actors, one failure each: below any per-actor threshold."""
+    events = [
+        event(f"SP{i:02d}", i * 40, asset_id="LAB-02", actor=f"user{i:02d}")
+        for i in range(8)
+    ]
+    return {
+        "name": "password_spraying",
+        "description": "8 distinct actors fail once each on one asset within 5 minutes",
+        "events": events,
+        "expected": [{"rule_id": "P-3", "asset_id": "LAB-02"}],
+    }
+
+
+def scenario_lateral_movement() -> dict[str, Any]:
+    """One actor authenticating across three assets."""
+    events = [
+        event("LM01", 0, event_type="login_success", severity=1, asset_id="LAB-01", actor="adm"),
+        event("LM02", 90, event_type="login_success", severity=1, asset_id="LAB-02", actor="adm"),
+        event("LM03", 180, event_type="login_success", severity=1, asset_id="LAB-03", actor="adm"),
+    ]
+    return {
+        "name": "lateral_movement",
+        "description": "One actor authenticates on three assets in sequence",
+        "events": events,
+        "expected": [{"rule_id": "P-2", "actor": "adm"}],
+    }
+
+
+def scenario_compromise_chain() -> dict[str, Any]:
+    """Failures, then a success, then file activity: the full three stages."""
+    events = [
+        *[event(f"CC{i:02d}", i * 20, actor="jdoe", asset_id="LAB-04") for i in range(5)],
+        event("CC10", 140, event_type="login_success", severity=1, actor="jdoe",
+              asset_id="LAB-04"),
+        event("CC11", 200, source="file", event_type="file_changed", severity=3,
+              actor="jdoe", asset_id="LAB-04"),
+        event("CC12", 230, source="file", event_type="file_changed", severity=3,
+              actor="jdoe", asset_id="LAB-04"),
+        event("CC13", 260, source="file", event_type="privilege_change", severity=4,
+              actor="jdoe", asset_id="LAB-04"),
+    ]
+    return {
+        "name": "compromise_chain",
+        "description": "5 failures, a success, then post-access file and privilege activity",
+        "events": events,
+        "expected": [
+            {"rule_id": "P-1", "actor": "jdoe", "asset_id": "LAB-04"},
+            {"rule_id": "P-4", "actor": "jdoe", "asset_id": "LAB-04"},
+            {"rule_id": "P-5", "actor": "jdoe", "asset_id": "LAB-04"},
+        ],
+    }
+
+
+def scenario_benign_forgotten_password() -> dict[str, Any]:
+    """Two failures then a success: the most common false-positive trap."""
+    events = [
+        event("FP01", 0, actor="mgonzalez", asset_id="LAB-05"),
+        event("FP02", 45, actor="mgonzalez", asset_id="LAB-05"),
+        event("FP03", 70, event_type="login_success", severity=1, actor="mgonzalez",
+              asset_id="LAB-05"),
+    ]
+    return {
+        "name": "benign_forgotten_password",
+        "description": "Two failures below threshold followed by a success; must stay silent",
+        "events": events,
+        "expected": [],
+    }
+
+
+def scenario_benign_slow_retries() -> dict[str, Any]:
+    """Four failures spread over forty minutes: never three inside one window."""
+    events = [
+        event(f"SR{i:02d}", i * 600, actor="rsingh", asset_id="LAB-06") for i in range(4)
+    ]
+    return {
+        "name": "benign_slow_retries",
+        "description": "4 failures 10 minutes apart; no 5-minute window holds 3",
+        "events": events,
+        "expected": [],
+    }
+
+
+def scenario_benign_file_churn() -> dict[str, Any]:
+    """Routine low-severity file activity: volume alone must not fire P-5."""
+    events = [
+        event(f"FC{i:02d}", i * 30, source="file", event_type="file_changed", severity=1,
+              actor="build_agent", asset_id="LAB-07")
+        for i in range(8)
+    ]
+    return {
+        "name": "benign_file_churn",
+        "description": "8 low-severity file changes by a build agent; must stay silent",
+        "events": events,
+        "expected": [],
+    }
+
+
+def scenario_mixed_traffic() -> dict[str, Any]:
+    """Real detections buried in benign noise, which is where precision is won or lost."""
+    events = [
+        *[event(f"MX{i:02d}", i * 18, actor="attacker", asset_id="LAB-08") for i in range(10)],
+        event("MX20", 300, event_type="login_success", severity=1, actor="alice",
+              asset_id="LAB-09"),
+        event("MX21", 420, source="app", event_type="error", severity=1, actor="alice",
+              asset_id="LAB-09"),
+        event("MX22", 600, actor="bob", asset_id="LAB-09"),
+        event("MX23", 660, event_type="login_success", severity=1, actor="bob",
+              asset_id="LAB-09"),
+        event("MX24", 900, source="file", event_type="file_changed", severity=1,
+              actor="alice", asset_id="LAB-09"),
+    ]
+    return {
+        "name": "mixed_traffic",
+        "description": "One real brute-force burst inside ordinary benign activity",
+        "events": events,
+        "expected": [{"rule_id": "P-1", "actor": "attacker", "asset_id": "LAB-08"}],
+    }
+
+
+
+
+# ---------------------------------------------------------------------------
+# Adversarial scenarios.
+#
+# A harness whose labels were written by the same person as the detector will
+# score 1.0 and measure nothing. These scenarios encode cases a real attacker or
+# a real office produces, including ones the current rules are known to get
+# wrong. They are labelled by what a correct detector *should* do, not by what
+# this detector does, so the reported numbers stay honest and the gap is visible
+# in TEST_REPORT.md as a known limitation rather than hidden.
+# ---------------------------------------------------------------------------
+
+
+def scenario_slow_brute_force() -> dict[str, Any]:
+    """Twenty failures at six-minute intervals: deliberate window evasion.
+
+    No five-minute window ever holds three, so P-1 as written cannot see this.
+    A correct detector should: twenty failures against one account is an attack
+    by any reasonable reading. Labelled as expected, and currently missed.
+    """
+    events = [
+        event(f"SB{i:02d}", i * 360, actor="svc_deploy", asset_id="LAB-10")
+        for i in range(20)
+    ]
+    return {
+        "name": "adversarial_slow_brute_force",
+        "description": "20 failures at 6-minute intervals; evades a 5-minute window",
+        "events": events,
+        "expected": [{"rule_id": "P-1", "actor": "svc_deploy", "asset_id": "LAB-10"}],
+        "known_limitation": "P-1 is a strict 5-minute window; low-and-slow evades it",
+    }
+
+
+def scenario_distributed_spraying() -> dict[str, Any]:
+    """Ten actors split across three assets: under the per-asset threshold everywhere.
+
+    Each asset sees three or four distinct actors, below the configured five, so
+    P-3 stays silent. Spraying across a fleet is the normal shape of the attack,
+    so a correct detector should raise something.
+    """
+    events = []
+    index = 0
+    for asset_number, actor_count in (("LAB-11", 4), ("LAB-12", 3), ("LAB-13", 3)):
+        for actor_index in range(actor_count):
+            events.append(
+                event(
+                    f"DS{index:02d}",
+                    index * 25,
+                    asset_id=asset_number,
+                    actor=f"spray{index:02d}",
+                )
+            )
+            index += 1
+    return {
+        "name": "adversarial_distributed_spraying",
+        "description": "10 actors sprayed across 3 assets, each below the per-asset threshold",
+        "events": events,
+        "expected": [{"rule_id": "P-3"}],
+        "known_limitation": "P-3 counts distinct actors per asset, not across the fleet",
+    }
+
+
+def scenario_shared_terminal_monday_morning() -> dict[str, Any]:
+    """Six people mistyping on one shared terminal: the classic false positive.
+
+    Indistinguishable from spraying by actor count alone. A correct detector
+    should stay silent; whether this one does is exactly what the measurement is
+    for.
+    """
+    events = [
+        event(f"ST{i:02d}", i * 45, asset_id="LAB-14", actor=f"staff{i:02d}", severity=1)
+        for i in range(6)
+    ]
+    events.extend(
+        event(
+            f"ST1{i}",
+            300 + i * 40,
+            asset_id="LAB-14",
+            actor=f"staff{i:02d}",
+            event_type="login_success",
+            severity=1,
+        )
+        for i in range(6)
+    )
+    return {
+        "name": "adversarial_shared_terminal",
+        "description": "6 staff mistype once each on a shared terminal, then all succeed",
+        "events": events,
+        "expected": [],
+        "known_limitation": "Actor count alone cannot separate a shared terminal from spraying",
+    }
+
+
+SCENARIOS = (
+    scenario_brute_force,
+    scenario_password_spraying,
+    scenario_lateral_movement,
+    scenario_compromise_chain,
+    scenario_benign_forgotten_password,
+    scenario_benign_slow_retries,
+    scenario_benign_file_churn,
+    scenario_mixed_traffic,
+    scenario_slow_brute_force,
+    scenario_distributed_spraying,
+    scenario_shared_terminal_monday_morning,
+)
+
+
+def main() -> None:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    total_events = 0
+    total_expected = 0
+    for factory in SCENARIOS:
+        payload = factory()
+        path = OUTPUT_DIR / f"{payload['name']}.json"
+        path.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        total_events += len(payload["events"])
+        total_expected += len(payload["expected"])
+        print(
+            f"{payload['name']:28s} {len(payload['events']):3d} events, "
+            f"{len(payload['expected'])} expected finding(s)"
+        )
+    print(f"\n{len(SCENARIOS)} scenarios, {total_events} events, {total_expected} labels")
+
+
+if __name__ == "__main__":
+    main()

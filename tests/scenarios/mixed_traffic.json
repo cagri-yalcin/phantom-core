@@ -1,0 +1,148 @@
+{
+  "name": "mixed_traffic",
+  "description": "One real brute-force burst inside ordinary benign activity",
+  "events": [
+    {
+      "event_id": "MX00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX01",
+      "timestamp": "2026-03-01T09:00:18Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX02",
+      "timestamp": "2026-03-01T09:00:36Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX03",
+      "timestamp": "2026-03-01T09:00:54Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX04",
+      "timestamp": "2026-03-01T09:01:12Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX05",
+      "timestamp": "2026-03-01T09:01:30Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX06",
+      "timestamp": "2026-03-01T09:01:48Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX07",
+      "timestamp": "2026-03-01T09:02:06Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX08",
+      "timestamp": "2026-03-01T09:02:24Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX09",
+      "timestamp": "2026-03-01T09:02:42Z",
+      "source": "auth",
+      "asset_id": "LAB-08",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "attacker"
+    },
+    {
+      "event_id": "MX20",
+      "timestamp": "2026-03-01T09:05:00Z",
+      "source": "auth",
+      "asset_id": "LAB-09",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "alice"
+    },
+    {
+      "event_id": "MX21",
+      "timestamp": "2026-03-01T09:07:00Z",
+      "source": "app",
+      "asset_id": "LAB-09",
+      "event_type": "error",
+      "severity": 1,
+      "actor": "alice"
+    },
+    {
+      "event_id": "MX22",
+      "timestamp": "2026-03-01T09:10:00Z",
+      "source": "auth",
+      "asset_id": "LAB-09",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "bob"
+    },
+    {
+      "event_id": "MX23",
+      "timestamp": "2026-03-01T09:11:00Z",
+      "source": "auth",
+      "asset_id": "LAB-09",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "bob"
+    },
+    {
+      "event_id": "MX24",
+      "timestamp": "2026-03-01T09:15:00Z",
+      "source": "file",
+      "asset_id": "LAB-09",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "alice"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-1",
+      "actor": "attacker",
+      "asset_id": "LAB-08"
+    }
+  ]
+}

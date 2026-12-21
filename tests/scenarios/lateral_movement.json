@@ -1,0 +1,39 @@
+{
+  "name": "lateral_movement",
+  "description": "One actor authenticates on three assets in sequence",
+  "events": [
+    {
+      "event_id": "LM01",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-01",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "adm"
+    },
+    {
+      "event_id": "LM02",
+      "timestamp": "2026-03-01T09:01:30Z",
+      "source": "auth",
+      "asset_id": "LAB-02",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "adm"
+    },
+    {
+      "event_id": "LM03",
+      "timestamp": "2026-03-01T09:03:00Z",
+      "source": "auth",
+      "asset_id": "LAB-03",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "adm"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-2",
+      "actor": "adm"
+    }
+  ]
+}

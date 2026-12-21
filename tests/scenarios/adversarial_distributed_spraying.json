@@ -1,0 +1,102 @@
+{
+  "name": "adversarial_distributed_spraying",
+  "description": "10 actors sprayed across 3 assets, each below the per-asset threshold",
+  "events": [
+    {
+      "event_id": "DS00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-11",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray00"
+    },
+    {
+      "event_id": "DS01",
+      "timestamp": "2026-03-01T09:00:25Z",
+      "source": "auth",
+      "asset_id": "LAB-11",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray01"
+    },
+    {
+      "event_id": "DS02",
+      "timestamp": "2026-03-01T09:00:50Z",
+      "source": "auth",
+      "asset_id": "LAB-11",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray02"
+    },
+    {
+      "event_id": "DS03",
+      "timestamp": "2026-03-01T09:01:15Z",
+      "source": "auth",
+      "asset_id": "LAB-11",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray03"
+    },
+    {
+      "event_id": "DS04",
+      "timestamp": "2026-03-01T09:01:40Z",
+      "source": "auth",
+      "asset_id": "LAB-12",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray04"
+    },
+    {
+      "event_id": "DS05",
+      "timestamp": "2026-03-01T09:02:05Z",
+      "source": "auth",
+      "asset_id": "LAB-12",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray05"
+    },
+    {
+      "event_id": "DS06",
+      "timestamp": "2026-03-01T09:02:30Z",
+      "source": "auth",
+      "asset_id": "LAB-12",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray06"
+    },
+    {
+      "event_id": "DS07",
+      "timestamp": "2026-03-01T09:02:55Z",
+      "source": "auth",
+      "asset_id": "LAB-13",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray07"
+    },
+    {
+      "event_id": "DS08",
+      "timestamp": "2026-03-01T09:03:20Z",
+      "source": "auth",
+      "asset_id": "LAB-13",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray08"
+    },
+    {
+      "event_id": "DS09",
+      "timestamp": "2026-03-01T09:03:45Z",
+      "source": "auth",
+      "asset_id": "LAB-13",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "spray09"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-3"
+    }
+  ],
+  "known_limitation": "P-3 counts distinct actors per asset, not across the fleet"
+}

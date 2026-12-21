@@ -1,0 +1,79 @@
+{
+  "name": "benign_file_churn",
+  "description": "8 low-severity file changes by a build agent; must stay silent",
+  "events": [
+    {
+      "event_id": "FC00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "file",
+      "asset_id": "LAB-07",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "build_agent"
+    },
+    {
+      "event_id": "FC01",
+      "timestamp": "2026-03-01T09:00:30Z",
+      "source": "file",
+      "asset_id": "LAB-07",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "build_agent"
+    },
+    {
+      "event_id": "FC02",
+      "timestamp": "2026-03-01T09:01:00Z",
+      "source": "file",
+      "asset_id": "LAB-07",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "build_agent"
+    },
+    {
+      "event_id": "FC03",
+      "timestamp": "2026-03-01T09:01:30Z",
+      "source": "file",
+      "asset_id": "LAB-07",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "build_agent"
+    },
+    {
+      "event_id": "FC04",
+      "timestamp": "2026-03-01T09:02:00Z",
+      "source": "file",
+      "asset_id": "LAB-07",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "build_agent"
+    },
+    {
+      "event_id": "FC05",
+      "timestamp": "2026-03-01T09:02:30Z",
+      "source": "file",
+      "asset_id": "LAB-07",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "build_agent"
+    },
+    {
+      "event_id": "FC06",
+      "timestamp": "2026-03-01T09:03:00Z",
+      "source": "file",
+      "asset_id": "LAB-07",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "build_agent"
+    },
+    {
+      "event_id": "FC07",
+      "timestamp": "2026-03-01T09:03:30Z",
+      "source": "file",
+      "asset_id": "LAB-07",
+      "event_type": "file_changed",
+      "severity": 1,
+      "actor": "build_agent"
+    }
+  ],
+  "expected": []
+}

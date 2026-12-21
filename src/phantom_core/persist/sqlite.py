@@ -151,6 +151,14 @@ CREATE TABLE IF NOT EXISTS plugin_runs (
     PRIMARY KEY (run_id, plugin)
 );
 
+-- A queued job gets an id before its fingerprint is known. When the engine
+-- resolves that fingerprint to an existing run, the queued id is kept here so
+-- the API can still answer GET /analyses/{queued_id} (see ADR-8).
+CREATE TABLE IF NOT EXISTS run_aliases (
+    alias_id TEXT PRIMARY KEY,
+    run_id   TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS baselines (
     scope   TEXT NOT NULL,
     key     TEXT NOT NULL,
@@ -217,14 +225,32 @@ class SqliteAnalysisRepository:
 
     def create_run(self, run: RunMeta) -> None:
         with self._transaction() as connection:
+            # Upsert, never INSERT OR REPLACE. On a primary-key conflict SQLite
+            # implements REPLACE as DELETE followed by INSERT, which fires
+            # ON DELETE CASCADE and silently removes this run's aliases, events
+            # and findings. ON CONFLICT ... DO UPDATE leaves the row in place.
             connection.execute(
                 """
-                INSERT OR REPLACE INTO runs (
+                INSERT INTO runs (
                     run_id, fingerprint, created_at, status, data_hash, config_hash,
                     ruleset_version, code_version, baseline_state, reference_time,
                     valid_count, duplicate_count, invalid_count, total_records,
                     error_code, error_message
                 ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(run_id) DO UPDATE SET
+                    fingerprint     = excluded.fingerprint,
+                    status          = excluded.status,
+                    data_hash       = excluded.data_hash,
+                    config_hash     = excluded.config_hash,
+                    ruleset_version = excluded.ruleset_version,
+                    code_version    = excluded.code_version,
+                    baseline_state  = excluded.baseline_state,
+                    reference_time  = excluded.reference_time,
+                    valid_count     = excluded.valid_count,
+                    duplicate_count = excluded.duplicate_count,
+                    invalid_count   = excluded.invalid_count,
+                    error_code      = excluded.error_code,
+                    error_message   = excluded.error_message
                 """,
                 (
                     run.run_id,
@@ -261,9 +287,40 @@ class SqliteAnalysisRepository:
             )
 
     def get_run(self, run_id: str) -> RunMeta | None:
+        """Look up a run by its id, or by an alias a queued job was given."""
         with self._connect() as connection:
             row = connection.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+            if row is None:
+                alias = connection.execute(
+                    "SELECT run_id FROM run_aliases WHERE alias_id = ?", (run_id,)
+                ).fetchone()
+                if alias is not None:
+                    row = connection.execute(
+                        "SELECT * FROM runs WHERE run_id = ?", (alias["run_id"],)
+                    ).fetchone()
         return _run_from_row(row) if row else None
+
+    def resolve_run_id(self, run_id: str) -> str:
+        """Return the canonical run id for an id that may be an alias."""
+        with self._connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM runs WHERE run_id = ?", (run_id,)
+            ).fetchone()
+            if exists is not None:
+                return run_id
+            alias = connection.execute(
+                "SELECT run_id FROM run_aliases WHERE alias_id = ?", (run_id,)
+            ).fetchone()
+        return str(alias["run_id"]) if alias else run_id
+
+    def add_run_alias(self, alias_id: str, run_id: str) -> None:
+        if alias_id == run_id:
+            return
+        with self._transaction() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO run_aliases (alias_id, run_id) VALUES (?, ?)",
+                (alias_id, run_id),
+            )
 
     def list_runs(self, limit: int = 50) -> tuple[RunMeta, ...]:
         with self._connect() as connection:

@@ -1,0 +1,116 @@
+{
+  "name": "adversarial_shared_terminal",
+  "description": "6 staff mistype once each on a shared terminal, then all succeed",
+  "events": [
+    {
+      "event_id": "ST00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "staff00"
+    },
+    {
+      "event_id": "ST01",
+      "timestamp": "2026-03-01T09:00:45Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "staff01"
+    },
+    {
+      "event_id": "ST02",
+      "timestamp": "2026-03-01T09:01:30Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "staff02"
+    },
+    {
+      "event_id": "ST03",
+      "timestamp": "2026-03-01T09:02:15Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "staff03"
+    },
+    {
+      "event_id": "ST04",
+      "timestamp": "2026-03-01T09:03:00Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "staff04"
+    },
+    {
+      "event_id": "ST05",
+      "timestamp": "2026-03-01T09:03:45Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "staff05"
+    },
+    {
+      "event_id": "ST10",
+      "timestamp": "2026-03-01T09:05:00Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "staff00"
+    },
+    {
+      "event_id": "ST11",
+      "timestamp": "2026-03-01T09:05:40Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "staff01"
+    },
+    {
+      "event_id": "ST12",
+      "timestamp": "2026-03-01T09:06:20Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "staff02"
+    },
+    {
+      "event_id": "ST13",
+      "timestamp": "2026-03-01T09:07:00Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "staff03"
+    },
+    {
+      "event_id": "ST14",
+      "timestamp": "2026-03-01T09:07:40Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "staff04"
+    },
+    {
+      "event_id": "ST15",
+      "timestamp": "2026-03-01T09:08:20Z",
+      "source": "auth",
+      "asset_id": "LAB-14",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "staff05"
+    }
+  ],
+  "expected": [],
+  "known_limitation": "Actor count alone cannot separate a shared terminal from spraying"
+}

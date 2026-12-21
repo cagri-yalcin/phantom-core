@@ -1,0 +1,43 @@
+{
+  "name": "benign_slow_retries",
+  "description": "4 failures 10 minutes apart; no 5-minute window holds 3",
+  "events": [
+    {
+      "event_id": "SR00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-06",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "rsingh"
+    },
+    {
+      "event_id": "SR01",
+      "timestamp": "2026-03-01T09:10:00Z",
+      "source": "auth",
+      "asset_id": "LAB-06",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "rsingh"
+    },
+    {
+      "event_id": "SR02",
+      "timestamp": "2026-03-01T09:20:00Z",
+      "source": "auth",
+      "asset_id": "LAB-06",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "rsingh"
+    },
+    {
+      "event_id": "SR03",
+      "timestamp": "2026-03-01T09:30:00Z",
+      "source": "auth",
+      "asset_id": "LAB-06",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "rsingh"
+    }
+  ],
+  "expected": []
+}
