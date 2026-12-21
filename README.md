@@ -13,7 +13,7 @@ ile sunar.
 |---|---|
 | **Test** | 287 geçiyor · satır kapsamı %91 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
-| **Tespit kalitesi** | precision 1.000 · recall 1.000 · F1 1.000 (11 etiketli senaryo) |
+| **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 11 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
 | **CI** | Ubuntu + Windows × Python 3.10 / 3.13 |
 

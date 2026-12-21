@@ -158,3 +158,30 @@ def test_architecture_config_excerpt_matches_the_real_config() -> None:
             assert sub == full, f"ARCHITECTURE quotes {path} = {sub!r}, config has {full!r}"
 
     assert_subset(quoted, real, "config")
+
+
+def test_headline_precision_matches_the_benchmark_table() -> None:
+    """The README headline quotes the scale benchmark, not only the scenario ceiling.
+
+    The benchmark takes about 30 s for five seeds, so it is not re-run here; the
+    headline is checked against the per-seed table in TEST_REPORT, which is the
+    benchmark's recorded output.
+    """
+    report = (ROOT / "TEST_REPORT.md").read_text(encoding="utf-8")
+    section = report.split("### 9.1", 1)[1].split("###", 1)[0]
+    rows = re.findall(
+        r"^\| (\d+) \| [\d.]+ \| [\d.]+ \| (\d+) \| (\d+) \| ([\d.]+) \|", section, re.MULTILINE
+    )
+    assert len(rows) == 5, "TEST_REPORT 9.1 should list five seeds"
+    precisions = [float(p) for *_, p in rows]
+
+    headline = re.search(r"^\| \*\*Tespit kalitesi\*\* \|(.+)\|$", README, re.MULTILINE)
+    assert headline is not None
+    text = headline.group(1)
+    mean = re.search(r"precision ortalama (\d),(\d+) \((\d),(\d+)-(\d),(\d+)\)", text)
+    assert mean is not None, "headline must quote the benchmark precision"
+    claimed_mean = float(f"{mean.group(1)}.{mean.group(2)}")
+    assert claimed_mean == round(sum(precisions) / len(precisions), 2)
+    assert float(f"{mean.group(3)}.{mean.group(4)}") == min(precisions)
+    assert float(f"{mean.group(5)}.{mean.group(6)}") == max(precisions)
+    assert "tavan" in text, "the scenario F1 must be labelled as the library's ceiling"
