@@ -109,7 +109,7 @@ decision has a written reason. → **Met.**
 | AI_USAGE_LOG.md: prompts, decisions, rejected suggestions, verification | 🟦 |
 | CHANGELOG.md current | 🟦 |
 | Technical PDF report of 2-3 pages | 🟦 `docs/TECHNICAL_REPORT.pdf` exists; written again for v1.0.0 |
-| Demo recording of 3-5 minutes | 🟦 `docs/DEMO.mp4`, 4 min 35 s; renewed for v1.0.0 |
+| Demo recording of 3-5 minutes | 🟦 `docs/DEMO.mp4`, 4 min 53 s, v0.18.0; renewed for v1.0.0 |
 | Version tag `v1.0.0` | ⬜ |
 | Installation from nothing (clean environment) | 🟦 with v0.15.0: new clone from GitHub + new venv, 516 tests passed; repeated for v1.0.0 |
 

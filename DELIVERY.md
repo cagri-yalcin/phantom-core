@@ -7,7 +7,7 @@ Every item the challenge guide asks for, and where its evidence is. **İbrahim �
 | Repository | https://github.com/cagri-yalcin/phantom-core | ✅ |
 | Version tag | [Releases](https://github.com/cagri-yalcin/phantom-core/releases) | 🟦 pre-releases are out, `v1.0.0` on delivery |
 | Technical report (2-3 pages) | [docs/TECHNICAL_REPORT.pdf](docs/TECHNICAL_REPORT.pdf) | ✅ 3 pages, renewed for `v1.0.0` |
-| Demo (3-5 minutes) | [docs/DEMO.mp4](docs/DEMO.mp4) | ✅ 4 min 35 s, silent with captions, renewed for `v1.0.0` |
+| Demo (3-5 minutes) | [docs/DEMO.mp4](docs/DEMO.mp4) | ✅ 4 min 53 s, silent with captions, renewed for `v1.0.0` |
 | Installation from nothing | [README.md](README.md) | 🟦 v0.15.0 was tried in a fresh clone; repeated for `v1.0.0` |
 
 To try it in five minutes:

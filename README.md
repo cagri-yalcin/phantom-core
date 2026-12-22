@@ -644,7 +644,7 @@ development: [TEST_REPORT.md](TEST_REPORT.md).
 | [TEST_REPORT.md](TEST_REPORT.md) | Commands, environment, real results, limits |
 | [SECURITY.md](SECURITY.md) | Scope, data policy, input safety |
 | [CHANGELOG.md](CHANGELOG.md) | Versions and changes |
-| [docs/DEMO.mp4](docs/DEMO.mp4) | The demo, 4 min 35 s, silent with captions; in the AI scene a scripted stand-in plays the local model |
+| [docs/DEMO.mp4](docs/DEMO.mp4) | The demo, 4 min 53 s, silent with captions; in the AI scene a scripted stand-in plays the local model |
 | [docs/TECHNICAL_REPORT.pdf](docs/TECHNICAL_REPORT.pdf) | 3 pages: architecture, algorithm, tests, use of AI, limits. `scripts/build_report.py` generates it from code, and the example score table is computed by running the engine |
 
 ---

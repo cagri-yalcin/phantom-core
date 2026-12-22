@@ -12,7 +12,12 @@ All notable changes to this project are recorded here. The format follows
   label. `docker-compose.monitoring.yml` adds Prometheus with six tested alerts and Grafana with a dashboard
   of 12 panels; CI starts all of it and runs every query
 
+### Fixed
+- A file of which no record could be read gave "0 findings" and exit code 0, so `--fail-on` let it pass. The
+  CLI says that nothing was analysed, and with `--fail-on` it ends with exit code 2 (AIL-042)
+
 ### Changed
+- `docs/DEMO.mp4` was recorded again with this version (4 min 53 s)
 - **The project speaks English:** panel, command line, PDF report, AI explanation and all documents. The
   README keeps a short summary in Turkish. `TESLIM.md` is now `DELIVERY.md`, `docs/ESIKLER.md` is
   `docs/THRESHOLDS.md` and `docs/TEKNIK_RAPOR.pdf` is `docs/TECHNICAL_REPORT.pdf`
