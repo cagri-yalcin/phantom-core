@@ -39,7 +39,7 @@ def test_default_is_among_the_best_and_the_setting_is_measured(
         workspace = tmp_path / str(value)
         workspace.mkdir()
         config = apply_overrides(settings, {f"correlation.{name}": value})
-        f1[value] = measure_all(config, workspace)[0].f1
+        f1[value] = measure_all(config, workspace, store=False)[0].f1
 
     at = values.index(current)
     assert f1[current] == max(f1.values()), "another value detects better"

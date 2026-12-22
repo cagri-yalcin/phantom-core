@@ -110,7 +110,7 @@ def main() -> None:
             for value in values:
                 config = apply_overrides(settings, {f"correlation.{name}": value})
                 with tempfile.TemporaryDirectory(dir=work) as scenario_dir:
-                    m, _ = measure_all(config, Path(scenario_dir))
+                    m, _ = measure_all(config, Path(scenario_dir), store=False)
                 scores.append(m.f1)
                 rules, false_alarms = at_scale(config)
                 mark = f"**{value:g}** ←" if value == current else f"{value:g}"

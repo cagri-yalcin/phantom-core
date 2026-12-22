@@ -42,7 +42,7 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-471 passed in 42.63s
+471 passed in 26.93s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |

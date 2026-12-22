@@ -21,6 +21,7 @@ from typing import Any
 
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.domain.models import Finding
+from phantom_core.ingest.collector import DataCollector
 from phantom_core.ingest.readers import source_for
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
 
@@ -97,15 +98,23 @@ def _matches(finding: Finding, label: Mapping[str, str]) -> bool:
 
 
 def measure_scenario(
-    scenario: Scenario, settings: Mapping[str, Any], workspace: Path
+    scenario: Scenario, settings: Mapping[str, Any], workspace: Path, *, store: bool = True
 ) -> tuple[Measurement, tuple[Finding, ...]]:
-    """Run one scenario through the real pipeline and score the output."""
+    """Run one scenario through the real pipeline and score the output.
+
+    ``store=False`` skips the database, which matters when the same library is
+    measured dozens of times: file writes made that take 12 minutes on Windows.
+    """
     events_path = workspace / f"{scenario.name}.json"
     events_path.write_text(json.dumps(list(scenario.events)), encoding="utf-8")
 
     repository = SqliteAnalysisRepository(workspace / f"{scenario.name}.db")
-    repository.initialise()
-    result = AnalysisEngine(repository).run(source_for("json", events_path), settings)
+    engine, source = AnalysisEngine(repository), source_for("json", events_path)
+    if store:
+        repository.initialise()
+        result = engine.run(source, settings)
+    else:
+        result = engine.evaluate(DataCollector().collect(source), settings)
 
     unmatched = list(result.findings)
     matched_labels = 0
@@ -128,11 +137,13 @@ def measure_all(
     settings: Mapping[str, Any],
     workspace: Path,
     scenarios: Iterable[Scenario] | None = None,
+    *,
+    store: bool = True,
 ) -> tuple[Measurement, dict[str, Measurement]]:
     per_scenario: dict[str, Measurement] = {}
     total = Measurement(0, 0, 0)
     for scenario in scenarios if scenarios is not None else load_scenarios():
-        measurement, _ = measure_scenario(scenario, settings, workspace)
+        measurement, _ = measure_scenario(scenario, settings, workspace, store=store)
         per_scenario[scenario.name] = measurement
         total = total + measurement
     return total, per_scenario
