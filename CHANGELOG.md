@@ -6,6 +6,11 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+### Security
+- CI: bütün işlerde salt okunur token, GitHub eylemleri commit kimliğine sabit,
+  checkout token'ı diskte bırakılmıyor. Eksik `permissions` bloğunu CIWarden buldu;
+  aynı araç artık her push'ta iş akışlarını denetliyor
+
 ## [0.17.0] — 2026-12-22
 
 ### Fixed

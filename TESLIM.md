@@ -43,7 +43,7 @@ pytest
 | Asenkron çalışma | [api](src/phantom_core/api) | [test_jobs.py](tests/integration/test_jobs.py) |
 | Hata yönetimi / log | [observability](src/phantom_core/observability) | [TEST_REPORT.md](TEST_REPORT.md), sınır durumları tablosu |
 | Pytest | [tests](tests) | birim, entegrasyon, uçtan uca, kalite |
-| Docker / CI | [Dockerfile](Dockerfile), [tests.yml](.github/workflows/tests.yml) | [Actions](https://github.com/cagri-yalcin/phantom-core/actions): 8 iş |
+| Docker / CI | [Dockerfile](Dockerfile), [tests.yml](.github/workflows/tests.yml) | [Actions](https://github.com/cagri-yalcin/phantom-core/actions): 9 iş |
 
 Dokuz modülün kod karşılığı [ARCHITECTURE.md](ARCHITECTURE.md) bölüm 3.1'de.
 
