@@ -43,6 +43,15 @@ class AsyncioJobQueue:
         self._max_workers = max(1, max_workers)
         self._queue: asyncio.Queue[tuple[str, Mapping[str, Any]]] = asyncio.Queue()
         self._workers: list[asyncio.Task[None]] = []
+        self._running = 0
+
+    @property
+    def waiting(self) -> int:
+        return self._queue.qsize()
+
+    @property
+    def running(self) -> int:
+        return self._running
 
     async def start(self) -> None:
         if self._workers:
@@ -90,6 +99,7 @@ class AsyncioJobQueue:
     async def _worker(self, index: int) -> None:
         while True:
             run_id, payload = await self._queue.get()
+            self._running += 1
             try:
                 # The handler is synchronous and CPU-bound; a thread keeps
                 # the event loop answering status polls while it runs.
@@ -110,6 +120,7 @@ class AsyncioJobQueue:
                 _logger.exception("analysis job crashed", extra={"run_id": run_id})
                 self._fail(run_id, "INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
             finally:
+                self._running -= 1
                 self._queue.task_done()
 
     def _fail(self, run_id: str, error_code: str, message: str) -> None:

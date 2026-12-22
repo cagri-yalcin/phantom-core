@@ -40,6 +40,7 @@ pdf = ["reportlab>=4.0"]
 # `--db postgresql://...` (ADR-18). LGPL-3.0, used unmodified as a dependency.
 postgres = ["psycopg[binary]>=3.1"]
 dev = [
+    "prometheus-client>=0.20",  # its parser checks /metrics in the tests
     "pytest>=8.0",
     "pytest-cov>=4.1",
     "pytest-asyncio>=0.23",

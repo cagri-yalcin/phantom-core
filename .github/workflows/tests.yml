@@ -231,3 +231,15 @@ jobs:
           test "$found" = "P-1"
           if $compose logs api | grep -q "ci-only"; then echo "password in the log"; exit 1; fi
           $compose down -v
+      - name: Prometheus and Grafana beside it
+        run: |
+          compose="docker compose -f docker-compose.yml -f docker-compose.monitoring.yml"
+          $compose up -d --no-build --wait
+          $compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v3.17.0 \
+            test rules /m/alerts_test.yml
+          curl -fsS -X POST http://127.0.0.1:8000/api/v1/analyses \
+            -H 'content-type: application/json' \
+            -d '{"source":{"type":"csv","path":"data/samples/acceptance.csv"}}'
+          python3 scripts/check_monitoring.py
+          $compose down -v

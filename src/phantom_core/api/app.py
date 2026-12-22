@@ -11,6 +11,7 @@ other rule. It appears in the response body under ``plugin_runs``.
 from __future__ import annotations
 
 import contextlib
+import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from datetime import datetime, timezone
@@ -45,6 +46,7 @@ from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus, Verdi
 from phantom_core.domain.triage import decision_dict
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import get_logger
+from phantom_core.observability.metrics import CONTENT_TYPE, Metrics
 from phantom_core.persist import SCHEMA_VERSION, SqlAnalysisRepository, open_repository
 from phantom_core.report.attack import techniques_for
 from phantom_core.report.hints import hints_for
@@ -66,6 +68,8 @@ _STATUS_FOR_ERROR = {
     "INTERNAL_ERROR": 500,
 }
 
+
+_KNOWN_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -147,7 +151,30 @@ def create_app(
         settings,
     )
 
+    metrics = Metrics(CODE_VERSION)
+
     def handle(run_id: str, payload: Mapping[str, Any]) -> None:
+        started = time.perf_counter()
+        error_code = "INTERNAL_ERROR"
+        try:
+            result = analyse(run_id, payload)
+            error_code = ""
+        except PhantomCoreError as exc:
+            error_code = exc.error_code
+            raise
+        finally:
+            metrics.jobs.inc(status="failed" if error_code else "completed", error_code=error_code)
+            metrics.job_seconds.observe(time.perf_counter() - started)
+        run = result.run
+        metrics.events.inc(run.valid_count, result="valid")
+        metrics.events.inc(run.duplicate_count, result="duplicate")
+        metrics.events.inc(run.invalid_count, result="invalid")
+        for finding in result.findings:
+            metrics.findings.inc(
+                rule=finding.rule_id, level=finding.risk.level.value if finding.risk else "none"
+            )
+
+    def analyse(run_id: str, payload: Mapping[str, Any]) -> AnalysisResult:
         effective = apply_overrides(settings, payload.get("config_overrides") or {})
         reference_raw = payload.get("reference_time")
         reference = (
@@ -163,13 +190,26 @@ def create_app(
             year=payload.get("year"),
             tz=payload.get("tz"),
         )
-        AnalysisEngine(repository).run(
-            source, effective, reference_time=reference, run_id=run_id
-        )
+        return AnalysisEngine(
+            repository,
+            on_stage=lambda stage, seconds: metrics.stage_seconds.observe(seconds, stage=stage),
+        ).run(source, effective, reference_time=reference, run_id=run_id)
 
     api_cfg = settings.get("api", {})
     max_workers = int(api_cfg.get("max_workers", 2)) if isinstance(api_cfg, Mapping) else 2
     queue = AsyncioJobQueue(repository, handle, max_workers=max_workers)
+
+    def database_up() -> float:
+        try:
+            repository.list_runs(1)
+        except PhantomCoreError:
+            return 0.0
+        return 1.0
+
+    metrics.gauge("phantom_core_jobs_waiting", "Jobs in the queue.", lambda: queue.waiting)
+    metrics.gauge("phantom_core_jobs_running", "Jobs being worked on.", lambda: queue.running)
+    metrics.gauge("phantom_core_job_workers", "Size of the worker pool.", lambda: max_workers)
+    metrics.gauge("phantom_core_database_up", "1 when the database answers.", database_up)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -286,6 +326,25 @@ def create_app(
                 response.headers.setdefault(header, value)
         return response
 
+    # Outermost, so that refused requests are counted as well.
+    @app.middleware("http")
+    async def _measure(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        started = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            # The template ("/api/v1/analyses/{run_id}"), never the asked path: a
+            # scanner trying thousands of addresses must not create as many series.
+            route = getattr(request.scope.get("route"), "path", "") or "unmatched"
+            method = request.method if request.method in _KNOWN_METHODS else "other"
+            metrics.requests.inc(method=method, route=route, status=str(status))
+            metrics.request_seconds.observe(time.perf_counter() - started, route=route)
+
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
@@ -317,6 +376,12 @@ def create_app(
             # Tells the panel whether to ask for a key. Says nothing about keys.
             "auth": "api_key" if use_auth else "none",
         }
+
+    # A plain function, so Starlette runs it in a thread: it asks the database.
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus() -> Response:
+        """Numbers about the service (ADR-19). Needs a key like every other result."""
+        return Response(content=metrics.render(), headers={"Content-Type": CONTENT_TYPE})
 
     @app.get("/api/v1/whoami")
     async def whoami(http: Request) -> dict[str, Any]:

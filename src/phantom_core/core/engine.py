@@ -14,8 +14,10 @@ Failure policy, in one place so it is auditable:
 
 from __future__ import annotations
 
+import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from phantom_core import CODE_VERSION
@@ -57,6 +59,7 @@ class AnalysisEngine:
         correlator: Correlator | None = None,
         risk_model: RiskModel | None = None,
         collector: DataCollector | None = None,
+        on_stage: Callable[[str, float], None] | None = None,
     ) -> None:
         self._repository = repository
         self._plugins = plugin_manager or PluginManager()
@@ -65,6 +68,7 @@ class AnalysisEngine:
         self._risk: RiskModel = risk_model or ExplainableRiskModel()
         self._collector = collector
         self._logger = _logger
+        self._on_stage = on_stage
 
     # ------------------------------------------------------------------ api
 
@@ -98,7 +102,8 @@ class AnalysisEngine:
             _baseline_state(self._repository) if baseline_enabled else "disabled"
         )
 
-        ingest = collector.collect(source)
+        with self._timed("ingest"):
+            ingest = collector.collect(source)
         reference = reference_time or (
             reference_time_of(ingest.events)
             if ingest.events
@@ -165,7 +170,8 @@ class AnalysisEngine:
             )
             raise
 
-        self._repository.save_result(result)
+        with self._timed("save"):
+            self._repository.save_result(result)
         if baseline_enabled:
             self._update_baselines(result)
         self._logger.info(
@@ -222,6 +228,16 @@ class AnalysisEngine:
 
     # -------------------------------------------------------------- internals
 
+    @contextmanager
+    def _timed(self, stage: str) -> Iterator[None]:
+        """Tell the observer how long a stage took. Never part of the result."""
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            if self._on_stage is not None:
+                self._on_stage(stage, time.perf_counter() - started)
+
     def _analyse(
         self,
         run: RunMeta,
@@ -235,17 +251,20 @@ class AnalysisEngine:
             run_id=run.run_id, reference_time=reference, settings=settings
         )
 
-        incidents, correlation_findings = self._correlator.correlate(events, base_ctx)
+        with self._timed("correlate"):
+            incidents, correlation_findings = self._correlator.correlate(events, base_ctx)
         ctx = AnalysisContext(
             run_id=run.run_id,
             reference_time=reference,
             settings=settings,
             incidents=incidents,
         )
-        plugin_findings, plugin_runs = self._plugins.run_all(plugins, events, ctx)  # type: ignore[arg-type]
+        with self._timed("rules"):
+            plugin_findings, plugin_runs = self._plugins.run_all(plugins, events, ctx)  # type: ignore[arg-type]
 
-        merged = self._merge(plugin_findings, correlation_findings)
-        scored = self._score_all(merged, events, incidents, ctx)
+        with self._timed("score"):
+            merged = self._merge(plugin_findings, correlation_findings)
+            scored = self._score_all(merged, events, incidents, ctx)
 
         return AnalysisResult(
             run=RunMeta(

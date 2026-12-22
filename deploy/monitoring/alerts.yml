@@ -1,0 +1,64 @@
+# Every alert says what is wrong for the people using the service, not only
+# which number moved. alerts_test.yml proves when each one fires and stays quiet.
+groups:
+  - name: phantom-core
+    rules:
+      - alert: PhantomCoreDown
+        expr: up{job="phantom-core"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: Phantom Core does not answer
+          description: No new analysis can be started and no result can be read.
+
+      - alert: PhantomCoreDatabaseDown
+        expr: phantom_core_database_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: Phantom Core cannot reach its database
+          description: The service runs, but every request that needs a result fails.
+
+      - alert: PhantomCoreAnalysesFailing
+        # A share, not a count: one bad file in a busy hour is not an incident.
+        expr: |
+          sum(increase(phantom_core_analysis_jobs_total{status="failed"}[15m]))
+            / sum(increase(phantom_core_analysis_jobs_total[15m])) > 0.2
+          and sum(increase(phantom_core_analysis_jobs_total{status="failed"}[15m])) >= 3
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: More than one in five analyses fails
+          description: Look at error_code in phantom_core_analysis_jobs_total and at the log line with the run_id.
+
+      - alert: PhantomCoreQueueStuck
+        # Waiting work while nothing finishes; a long queue that moves is fine.
+        expr: |
+          phantom_core_jobs_waiting > 0
+          and on() sum(increase(phantom_core_analysis_jobs_total[10m])) == 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: Analyses are waiting and none finishes
+          description: Every worker is blocked. A restart marks the interrupted runs as failed.
+
+      - alert: PhantomCoreAnalysesSlow
+        expr: |
+          histogram_quantile(0.9, sum by (le) (rate(phantom_core_analysis_duration_seconds_bucket[30m]))) > 60
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: One analysis in ten takes longer than the 60 second limit
+          description: The stage panel of the dashboard shows whether reading, rules or saving is slow.
+
+      - alert: PhantomCoreInputRejected
+        # A log source that changed its format does not raise an error; it only
+        # stops producing findings. This is the earliest sign of it.
+        expr: |
+          sum(increase(phantom_core_events_total{result="invalid"}[30m]))
+            / sum(increase(phantom_core_events_total[30m])) > 0.25
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: More than a quarter of the input records is rejected
+          description: A source probably changed its format. Detection is blind for the rejected part.

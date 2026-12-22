@@ -1,0 +1,107 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: a healthy service raises nothing
+    interval: 1m
+    input_series:
+      - { series: 'up{job="phantom-core"}', values: "1x60" }
+      - { series: "phantom_core_database_up", values: "1x60" }
+      - { series: "phantom_core_jobs_waiting", values: "3x60" }
+      - { series: 'phantom_core_analysis_jobs_total{status="completed",error_code=""}', values: "0+2x60" }
+      - { series: 'phantom_core_analysis_jobs_total{status="failed",error_code="SOURCE_UNREADABLE"}', values: "0 1x59" }
+      - { series: 'phantom_core_events_total{result="valid"}', values: "0+1000x60" }
+      - { series: 'phantom_core_events_total{result="invalid"}', values: "0+20x60" }
+      - { series: 'phantom_core_analysis_duration_seconds_bucket{le="10.0"}', values: "0+2x60" }
+      - { series: 'phantom_core_analysis_duration_seconds_bucket{le="60.0"}', values: "0+2x60" }
+      - { series: 'phantom_core_analysis_duration_seconds_bucket{le="120.0"}', values: "0+2x60" }
+      - { series: 'phantom_core_analysis_duration_seconds_bucket{le="+Inf"}', values: "0+2x60" }
+    alert_rule_test:
+      - { eval_time: 50m, alertname: PhantomCoreDown }
+      - { eval_time: 50m, alertname: PhantomCoreDatabaseDown }
+      - { eval_time: 10m, alertname: PhantomCoreAnalysesFailing }
+      - { eval_time: 50m, alertname: PhantomCoreQueueStuck }
+      - { eval_time: 50m, alertname: PhantomCoreAnalysesSlow }
+      - { eval_time: 50m, alertname: PhantomCoreInputRejected }
+
+  - name: an idle service raises nothing
+    interval: 1m
+    input_series:
+      - { series: 'up{job="phantom-core"}', values: "1x60" }
+      - { series: "phantom_core_database_up", values: "1x60" }
+      - { series: "phantom_core_jobs_waiting", values: "0x60" }
+      - { series: 'phantom_core_analysis_jobs_total{status="completed",error_code=""}', values: "7x60" }
+    alert_rule_test:
+      - { eval_time: 50m, alertname: PhantomCoreAnalysesFailing }
+      - { eval_time: 50m, alertname: PhantomCoreQueueStuck }
+      - { eval_time: 50m, alertname: PhantomCoreInputRejected }
+
+  - name: the service and its database go away
+    interval: 1m
+    input_series:
+      - { series: 'up{job="phantom-core"}', values: "1x10 0x20" }
+      - { series: "phantom_core_database_up", values: "1x10 0x20" }
+    alert_rule_test:
+      - { eval_time: 12m, alertname: PhantomCoreDown }
+      - eval_time: 14m
+        alertname: PhantomCoreDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: phantom-core }
+            exp_annotations:
+              summary: Phantom Core does not answer
+              description: No new analysis can be started and no result can be read.
+      - eval_time: 14m
+        alertname: PhantomCoreDatabaseDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: Phantom Core cannot reach its database
+              description: The service runs, but every request that needs a result fails.
+
+  - name: analyses fail, the queue stands still, input is rejected
+    interval: 1m
+    input_series:
+      - { series: 'phantom_core_analysis_jobs_total{status="completed",error_code=""}', values: "0+1x60" }
+      - { series: 'phantom_core_analysis_jobs_total{status="failed",error_code="STORAGE_ERROR"}', values: "0+1x60" }
+      - { series: 'phantom_core_events_total{result="valid"}', values: "0+100x60" }
+      - { series: 'phantom_core_events_total{result="invalid"}', values: "0+100x60" }
+      - { series: 'phantom_core_analysis_duration_seconds_bucket{le="60.0"}', values: "0+1x60" }
+      - { series: 'phantom_core_analysis_duration_seconds_bucket{le="120.0"}', values: "0+2x60" }
+      - { series: 'phantom_core_analysis_duration_seconds_bucket{le="+Inf"}', values: "0+2x60" }
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: PhantomCoreAnalysesFailing
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: More than one in five analyses fails
+              description: Look at error_code in phantom_core_analysis_jobs_total and at the log line with the run_id.
+      - eval_time: 45m
+        alertname: PhantomCoreInputRejected
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: More than a quarter of the input records is rejected
+              description: A source probably changed its format. Detection is blind for the rejected part.
+      - eval_time: 45m
+        alertname: PhantomCoreAnalysesSlow
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: One analysis in ten takes longer than the 60 second limit
+              description: The stage panel of the dashboard shows whether reading, rules or saving is slow.
+
+  - name: work is waiting and nothing finishes
+    interval: 1m
+    input_series:
+      - { series: "phantom_core_jobs_waiting", values: "2x60" }
+      - { series: 'phantom_core_analysis_jobs_total{status="completed",error_code=""}', values: "5x60" }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PhantomCoreQueueStuck
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: Analyses are waiting and none finishes
+              description: Every worker is blocked. A restart marks the interrupted runs as failed.
