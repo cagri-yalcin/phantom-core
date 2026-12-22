@@ -218,4 +218,4 @@ def test_explain_prints_the_top_finding(
     capsys.readouterr()
     assert _run("explain", run_id, database=database) == 0
     out = capsys.readouterr().out
-    assert "55.46" in out and "kaynak: template (kural tabanlı)" in out
+    assert "55.46" in out and "source: template (rule-based)" in out

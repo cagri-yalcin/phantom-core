@@ -70,7 +70,7 @@ phantom_core = [
     "api/static/*.html",
     "api/static/*.js",
     "api/static/*.css",
-    # Bundled for the PDF report: the PDF base fonts cannot draw ğ, ş, ı, İ.
+    # Bundled for the PDF report: the PDF base fonts cover Western European letters only.
     "report/fonts/*.ttf",
     "report/fonts/LICENSE-DejaVu.txt",
 ]

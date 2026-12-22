@@ -56,7 +56,8 @@ def hints_for(findings: Iterable[Finding]) -> dict[str, Hint]:
             continue
         hints[f.finding_id] = Hint(
             LOGIN_BETWEEN_FAILURES,
-            f"Yazım hatası olabilir: hataların arasında {logins} başarılı giriş var, "
-            f"arka arkaya en çok {longest} hata.",
+            f"Possibly a typing mistake: {logins} successful login"
+            f"{'' if logins == 1 else 's'} between the failures, never more than "
+            f"{longest} in a row.",
         )
     return hints

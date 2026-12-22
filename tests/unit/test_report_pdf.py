@@ -41,9 +41,9 @@ def test_acceptance_report_carries_the_worked_example(
     assert data.startswith(b"%PDF")
     text = _text(data)
     assert "55.46" in text
-    assert "orta" in text
+    assert "medium" in text
     # Bundled fonts: the PDF base fonts cannot draw these.
-    assert "Tazelik azalması" in text and "Varlık kritikliği" in text
+    assert "Age of the evidence" in text and "Asset criticality" in text
     assert "T1110.001" in text
 
 
@@ -59,7 +59,7 @@ def test_a_run_without_findings_still_renders(tmp_path: Path, settings: dict[str
         "E1,2026-01-01T10:00:00Z,auth,LAB-01,login_success,1,u1\n",
         encoding="utf-8",
     )
-    assert "Bu çalıştırmada bulgu yok." in _text(render_pdf(_run(tmp_path, settings, quiet)))
+    assert "This run has no findings." in _text(render_pdf(_run(tmp_path, settings, quiet)))
 
 
 HOSTILE_ACTOR = (
@@ -102,7 +102,7 @@ def test_detail_pages_are_capped_with_a_note(
     monkeypatch.setattr(pdf_module, "MAX_DETAILED_FINDINGS", 2)
     result = _run(tmp_path, settings, SAMPLES / "demo.json", "json")
     assert len(result.findings) > 2
-    assert "en yüksek puanlı 2 bulgu" in _text(render_pdf(result))
+    assert "the 2 highest-scoring findings" in _text(render_pdf(result))
 
 
 def test_cli_writes_a_pdf_and_refuses_stdout(tmp_path: Path) -> None:

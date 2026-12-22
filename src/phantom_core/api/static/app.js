@@ -13,35 +13,27 @@ const POLL_MS = 400;
 const POLL_LIMIT = 150;
 
 const CONTRIBUTION_LABELS = {
-  severity_base: "Temel şiddet",
-  rule_prior: "Örüntü önceliği",
-  volume: "Hacim",
-  velocity: "Hız",
-  asset_criticality: "Varlık kritikliği",
-  chain_depth: "Zincir derinliği",
-  baseline_deviation: "Taban çizgisinden sapma",
-  recency_decay: "Tazelik azalması",
-};
-
-const LEVEL_LABELS = {
-  info: "bilgi",
-  low: "düşük",
-  medium: "orta",
-  high: "yüksek",
-  critical: "kritik",
+  severity_base: "Base severity",
+  rule_prior: "Pattern prior",
+  volume: "Volume",
+  velocity: "Velocity",
+  asset_criticality: "Asset criticality",
+  chain_depth: "Chain depth",
+  baseline_deviation: "Deviation from baseline",
+  recency_decay: "Age of the evidence",
 };
 
 const VERDICT_LABELS = {
-  open: "açık",
-  confirmed: "gerçek tehdit",
-  false_positive: "yanlış alarm",
+  open: "open",
+  confirmed: "real threat",
+  false_positive: "false alarm",
 };
 
 const STAGE_LABELS = {
-  recon_access: "deneme",
-  access: "erişim",
-  post_access: "erişim sonrası",
-  other: "diğer",
+  recon_access: "attempt",
+  access: "access",
+  post_access: "after access",
+  other: "other",
 };
 
 const state = { runs: [], current: null, findings: [], selected: null, key: "", readOnly: false };
@@ -100,7 +92,7 @@ async function api(path, init) {
   if (response.status === 401) {
     storeKey("");
     showKeyForm(true);
-    throw new AuthError("AUTH_REQUIRED: API anahtarı gerekli ya da geçersiz");
+    throw new AuthError("AUTH_REQUIRED: an API key is needed, or this one is not valid");
   }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
@@ -114,7 +106,7 @@ async function api(path, init) {
 function formatTime(iso) {
   if (!iso) return "-";
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString("tr-TR");
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString("en-GB");
 }
 
 function setStatus(text, kind) {
@@ -131,7 +123,7 @@ async function loadSources() {
   try {
     const { sources } = await api("/sources");
     if (!sources.length) {
-      select.appendChild(el("option", { text: "izinli dizinde dosya yok" }));
+      select.appendChild(el("option", { text: "no file in the allowed folder" }));
       $("run-button").disabled = true;
       return;
     }
@@ -142,7 +134,7 @@ async function loadSources() {
       select.appendChild(option);
     }
   } catch (error) {
-    select.appendChild(el("option", { text: "kaynaklar okunamadı" }));
+    select.appendChild(el("option", { text: "sources could not be read" }));
     setStatus(error.message, "error");
   }
 }
@@ -153,7 +145,7 @@ async function startAnalysis() {
   if (!option || !option.value) return;
   const button = $("run-button");
   button.disabled = true;
-  setStatus("kuyruğa alındı…");
+  setStatus("queued…");
   try {
     const accepted = await api("/analyses", {
       method: "POST",
@@ -162,11 +154,11 @@ async function startAnalysis() {
     });
     const run = await pollUntilDone(accepted.run_id);
     if (run.status === "completed") {
-      setStatus("tamamlandı", "ok");
+      setStatus("completed", "ok");
       await loadRuns();
       await selectRun(run.run_id);
     } else {
-      setStatus("başarısız: " + (run.error_message || run.error_code || "bilinmiyor"), "error");
+      setStatus("failed: " + (run.error_message || run.error_code || "unknown"), "error");
       await loadRuns();
     }
   } catch (error) {
@@ -181,7 +173,7 @@ async function pollUntilDone(runId) {
     try {
       const run = await api("/analyses/" + encodeURIComponent(runId));
       if (run.status === "completed" || run.status === "failed") return run;
-      setStatus(run.status === "running" ? "çalışıyor…" : "kuyrukta…");
+      setStatus(run.status === "running" ? "running…" : "queued…");
     } catch (error) {
       // Jobs are visible from submission (AIL-028); tolerate a 404 anyway so an
       // older server keeps working with this panel.
@@ -189,7 +181,7 @@ async function pollUntilDone(runId) {
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
-  throw new Error("zaman aşımı: analiz bitmedi");
+  throw new Error("timed out: the analysis did not finish");
 }
 
 // --------------------------------------------------------------------- runs
@@ -200,7 +192,7 @@ async function loadRuns() {
   const list = $("run-list");
   clear(list);
   if (!runs.length) {
-    list.appendChild(el("li", { cls: "muted", text: "henüz çalıştırma yok" }));
+    list.appendChild(el("li", { cls: "muted", text: "no runs yet" }));
   }
   for (const run of runs) {
     const item = el("li", { cls: "run-item" + (state.current === run.run_id ? " active" : "") }, [
@@ -208,7 +200,7 @@ async function loadRuns() {
       el("span", { cls: "badge " + run.status, text: run.status }),
       el("span", {
         cls: "run-counts muted",
-        text: `${run.counts.valid} geçerli · ${run.counts.duplicate} tekrar · ${run.counts.invalid} hatalı`,
+        text: `${run.counts.valid} valid · ${run.counts.duplicate} duplicate · ${run.counts.invalid} invalid`,
       }),
     ]);
     item.tabIndex = 0;
@@ -266,7 +258,7 @@ async function selectRun(runId) {
 function renderRun(run, report) {
   $("run-title").textContent = run.run_id;
   $("run-subtitle").textContent =
-    `${formatTime(run.created_at)} · referans zaman ${formatTime(run.reference_time)}`;
+    `${formatTime(run.created_at)} · reference time ${formatTime(run.reference_time)}`;
 
   const base = API + "/analyses/" + encodeURIComponent(run.run_id) + "/report";
   $("download-json").href = base + "?format=json";
@@ -280,12 +272,12 @@ function renderRun(run, report) {
   const stats = $("stats");
   clear(stats);
   const cards = [
-    ["Toplam kayıt", summary.total_records],
-    ["Geçerli", summary.valid_events],
-    ["Tekrar", summary.duplicate_records],
-    ["Hatalı", summary.invalid_records],
-    ["Olay zinciri", summary.incidents],
-    ["Bulgu", summary.findings],
+    ["Records", summary.total_records],
+    ["Valid", summary.valid_events],
+    ["Duplicate", summary.duplicate_records],
+    ["Invalid", summary.invalid_records],
+    ["Incidents", summary.incidents],
+    ["Findings", summary.findings],
   ];
   for (const [label, value] of cards) {
     stats.appendChild(
@@ -299,12 +291,12 @@ function renderRun(run, report) {
   const fingerprint = $("fingerprint");
   clear(fingerprint);
   const parts = [
-    ["Değer", run.fingerprint.value],
-    ["Veri", run.fingerprint.data_hash],
-    ["Konfigürasyon", run.fingerprint.config_hash],
-    ["Kural seti", run.fingerprint.ruleset_version],
-    ["Kod", run.fingerprint.code_version],
-    ["Taban çizgisi", run.fingerprint.baseline_state],
+    ["Value", run.fingerprint.value],
+    ["Data", run.fingerprint.data_hash],
+    ["Configuration", run.fingerprint.config_hash],
+    ["Rule set", run.fingerprint.ruleset_version],
+    ["Code", run.fingerprint.code_version],
+    ["Baseline", run.fingerprint.baseline_state],
   ];
   for (const [label, value] of parts) {
     fingerprint.appendChild(el("dt", { text: label }));
@@ -320,7 +312,7 @@ function renderFindings() {
   $("finding-count").textContent = String(state.findings.length);
   if (!state.findings.length) {
     $("hint-filter").hidden = true;
-    const row = el("tr", {}, [el("td", { cls: "muted", text: "Bu çalıştırmada bulgu yok." })]);
+    const row = el("tr", {}, [el("td", { cls: "muted", text: "This run has no findings." })]);
     row.firstChild.colSpan = 4;
     body.appendChild(row);
     return;
@@ -335,14 +327,14 @@ function renderFindings() {
     bar.firstChild.style.width = Math.max(2, Math.min(100, finding.score)) + "%";
     const row = el("tr", { cls: state.selected === finding.finding_id ? "selected" : "" }, [
       el("td", { cls: "score-cell" }, [el("span", { cls: "score-number", text: finding.score.toFixed(2) }), bar]),
-      el("td", {}, [el("span", { cls: "level " + finding.level, text: LEVEL_LABELS[finding.level] || finding.level })]),
+      el("td", {}, [el("span", { cls: "level " + finding.level, text: finding.level })]),
       el("td", { cls: "mono", text: finding.rule_id }),
       el("td", {}, [
         el("span", { text: finding.title }),
         verdictOf(finding) === "open"
           ? null
           : el("span", { cls: "verdict " + verdictOf(finding), text: VERDICT_LABELS[verdictOf(finding)] }),
-        finding.hint ? el("span", { cls: "hint-tag", text: "yazım hatası?" }) : null,
+        finding.hint ? el("span", { cls: "hint-tag", text: "typing mistake?" }) : null,
       ]),
     ]);
     row.tabIndex = 0;
@@ -373,7 +365,7 @@ function renderDecision(finding) {
   $("triage-current").textContent = decision
     ? `${VERDICT_LABELS[decision.verdict]} · ${decision.decided_by} · ${formatTime(decision.decided_at)}` +
       (decision.note ? ` · ${decision.note}` : "")
-    : "Henüz karar verilmedi. Karar puanı değiştirmez.";
+    : "No decision yet. A decision does not change the score.";
   for (const button of triageButtons()) {
     button.disabled = state.readOnly || button.dataset.verdict === verdictOf(finding);
   }
@@ -406,15 +398,15 @@ async function explainSelected() {
   if (!finding || !state.current) return;
   const button = $("explain-button");
   button.disabled = true;
-  button.textContent = "Açıklanıyor…";
+  button.textContent = "Explaining…";
   try {
     const path = "/analyses/" + encodeURIComponent(state.current) + "/findings/" +
       encodeURIComponent(finding.finding_id) + "/explanation";
     const result = await api(path);
     if (state.selected !== finding.finding_id) return;
     $("explain-text").textContent = result.text;
-    const parts = [result.source.startsWith("llm:") ? "Kaynak: yerel model " + result.source.slice(4) : "Kaynak: kural tabanlı"];
-    if (!result.verified) parts.push("Doğrulanamayan: " + result.unverified.join(", "));
+    const parts = [result.source.startsWith("llm:") ? "Source: local model " + result.source.slice(4) : "Source: rule-based"];
+    if (!result.verified) parts.push("Not verified: " + result.unverified.join(", "));
     for (const note of result.notes || []) parts.push(note);
     parts.push(result.disclaimer);
     $("explain-meta").textContent = parts.join(" · ");
@@ -424,7 +416,7 @@ async function explainSelected() {
     if (!(error instanceof AuthError)) setStatus(error.message, "error");
   } finally {
     button.disabled = false;
-    button.textContent = "Açıkla";
+    button.textContent = "Explain";
   }
 }
 
@@ -443,12 +435,12 @@ function renderDetail(finding) {
     : "";
   $("detail-hint").hidden = !finding.hint;
   $("detail-hint").textContent = finding.hint
-    ? `Ön değerlendirme: ${finding.hint.text} Puanı değiştirmez; karar senin.`
+    ? `Triage hint: ${finding.hint.text} It does not change the score; the decision is yours.`
     : "";
   $("detail-score").textContent = finding.score.toFixed(2);
   const raw = finding.contributions.reduce((sum, c) => sum + c.value, 0);
   $("detail-formula").textContent =
-    `S = ${raw.toFixed(2)} → puan = 100 · (1 − e^(−S/τ)) · ${LEVEL_LABELS[finding.level] || finding.level}`;
+    `S = ${raw.toFixed(2)} → score = 100 · (1 − e^(−S/τ)) · ${finding.level}`;
 
   const container = $("contributions");
   clear(container);
@@ -483,15 +475,15 @@ function renderDetail(finding) {
 const MAX_LANES = 10;
 
 function elapsed(seconds) {
-  if (seconds < 60) return `+${Math.round(seconds)} sn`;
-  if (seconds < 3600) return `+${Math.floor(seconds / 60)} dk ${Math.round(seconds % 60)} sn`;
-  return `+${Math.floor(seconds / 3600)} sa ${Math.floor((seconds % 3600) / 60)} dk`;
+  if (seconds < 60) return `+${Math.round(seconds)} s`;
+  if (seconds < 3600) return `+${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
+  return `+${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`;
 }
 
 async function loadEvidence(finding) {
   clear($("evidence"));
   clear($("timeline"));
-  $("evidence-note").textContent = "yükleniyor…";
+  $("evidence-note").textContent = "loading…";
   try {
     const path = "/analyses/" + encodeURIComponent(state.current) + "/findings/" +
       encodeURIComponent(finding.finding_id) + "/evidence";
@@ -540,9 +532,9 @@ function renderEvidence({ events, total, truncated }) {
     }
     timeline.appendChild(el("div", { cls: "lane" }, [el("span", { cls: "lane-name mono", text: asset, title: asset }), track]));
   }
-  const notes = [`${total} olay, ${elapsed(span / 1000).slice(1)} içinde`];
-  if (truncated) notes.push(`ilk ${events.length} tanesi gösteriliyor`);
-  if (lanes.size > MAX_LANES) notes.push(`${lanes.size} varlığın ilk ${MAX_LANES} tanesi çizildi`);
+  const notes = [`${total} events within ${elapsed(span / 1000).slice(1)}`];
+  if (truncated) notes.push(`showing the first ${events.length}`);
+  if (lanes.size > MAX_LANES) notes.push(`first ${MAX_LANES} of ${lanes.size} assets drawn`);
   $("evidence-note").textContent = notes.join(" · ");
 }
 
@@ -565,7 +557,7 @@ function renderIncidents(incidents) {
           el("span", { cls: "muted", text: `${formatTime(incident.started_at)} → ${formatTime(incident.ended_at)}` }),
         ]),
         el("p", {
-          text: `aktör: ${incident.actors.join(", ")} · varlık: ${incident.assets.join(", ")} · ${incident.event_ids.length} olay`,
+          text: `actors: ${incident.actors.join(", ")} · assets: ${incident.assets.join(", ")} · ${incident.event_ids.length} events`,
         }),
         stages,
       ]),
@@ -580,7 +572,7 @@ function renderRejected(records) {
   for (const record of records) {
     list.appendChild(
       el("li", {}, [
-        el("span", { cls: "mono", text: `satır ${record.line_no}` }),
+        el("span", { cls: "mono", text: `line ${record.line_no}` }),
         el("span", { text: " — " + record.reasons.join("; ") }),
       ]),
     );
@@ -590,11 +582,11 @@ function renderRejected(records) {
 // --------------------------------------------------------------------- diff
 
 const DIFF_CAUSES = {
-  data_hash: "veri",
-  config_hash: "konfigürasyon",
-  ruleset_version: "kural seti",
-  code_version: "kod sürümü",
-  baseline_state: "taban çizgisi",
+  data_hash: "data",
+  config_hash: "configuration",
+  ruleset_version: "rule set",
+  code_version: "code version",
+  baseline_state: "baseline",
 };
 
 async function showDiff() {
@@ -609,20 +601,20 @@ async function showDiff() {
 
   const causes = diff.fingerprint_differs_in.map((key) => DIFF_CAUSES[key] || key);
   $("diff-cause").textContent = causes.length
-    ? `Parmak izi şu bileşenlerde farklı: ${causes.join(", ")}.`
-    : "Parmak izleri aynı: iki çalıştırma aynı analiz.";
+    ? `The fingerprints differ in: ${causes.join(", ")}.`
+    : "Same fingerprint: both runs are the same analysis.";
 
   const body = $("diff-body");
   clear(body);
   const groups = [
-    ["Yeni bulgular", diff.added, "added"],
-    ["Kaybolan bulgular", diff.removed, "removed"],
+    ["New findings", diff.added, "added"],
+    ["Findings that disappeared", diff.removed, "removed"],
   ];
   for (const [title, ids, cls] of groups) {
     body.appendChild(el("h3", { text: `${title} (${ids.length})` }));
     body.appendChild(el("div", { cls: "chips" }, ids.map((id) => el("span", { cls: "chip mono " + cls, text: id }))));
   }
-  body.appendChild(el("h3", { text: `Puanı değişenler (${diff.changed.length})` }));
+  body.appendChild(el("h3", { text: `Changed scores (${diff.changed.length})` }));
   for (const change of diff.changed) {
     body.appendChild(
       el("p", {
@@ -638,10 +630,10 @@ async function showDiff() {
 async function loadHealth() {
   try {
     const health = await api("/health");
-    $("health").textContent = `v${health.code_version} · şema ${health.schema_version}`;
+    $("health").textContent = `v${health.code_version} · schema ${health.schema_version}`;
     return health;
   } catch (error) {
-    $("health").textContent = "API'ye ulaşılamıyor";
+    $("health").textContent = "The API does not answer";
     return null;
   }
 }
@@ -660,7 +652,7 @@ async function loadIdentity() {
   // The server enforces roles; this only avoids offering a button that would fail.
   state.readOnly = me.role === "viewer";
   $("run-button").disabled = me.role === "viewer";
-  $("run-button").title = me.role === "viewer" ? "viewer rolü analiz başlatamaz" : "";
+  $("run-button").title = me.role === "viewer" ? "a viewer key cannot start an analysis" : "";
 }
 
 // With a key, a plain link cannot carry the Authorization header, so reports

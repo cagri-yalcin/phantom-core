@@ -14,7 +14,7 @@ event file could make the report embed a file from the analyst's machine.
 
 reportlab is an optional dependency: ``pip install "phantom-core[pdf]"``. The
 fonts are bundled (DejaVu, see ``fonts/LICENSE-DejaVu.txt``) because the PDF
-base fonts cannot draw ğ, ş, ı or İ.
+base fonts cover Western European letters only, and an actor name may hold any.
 """
 
 from __future__ import annotations
@@ -42,21 +42,14 @@ MAX_TABLE_ROWS = 500
 MAX_EVIDENCE_SHOWN = 12
 
 CONTRIBUTION_LABELS = {
-    "severity_base": "Temel şiddet",
-    "rule_prior": "Örüntü önceliği",
-    "volume": "Hacim",
-    "velocity": "Hız",
-    "asset_criticality": "Varlık kritikliği",
-    "chain_depth": "Zincir derinliği",
-    "baseline_deviation": "Taban çizgisinden sapma",
-    "recency_decay": "Tazelik azalması",
-}
-LEVEL_LABELS = {
-    RiskLevel.INFO: "bilgi",
-    RiskLevel.LOW: "düşük",
-    RiskLevel.MEDIUM: "orta",
-    RiskLevel.HIGH: "yüksek",
-    RiskLevel.CRITICAL: "kritik",
+    "severity_base": "Base severity",
+    "rule_prior": "Pattern prior",
+    "volume": "Volume",
+    "velocity": "Velocity",
+    "asset_criticality": "Asset criticality",
+    "chain_depth": "Chain depth",
+    "baseline_deviation": "Deviation from baseline",
+    "recency_decay": "Age of the evidence",
 }
 LEVEL_COLOURS = {
     RiskLevel.INFO: "#6b7785",
@@ -138,7 +131,7 @@ def render_pdf(result: AnalysisResult) -> bytes:
         rightMargin=16 * mm,
         topMargin=14 * mm,
         bottomMargin=16 * mm,
-        title=f"Phantom Core rapor {result.run.run_id}",
+        title=f"Phantom Core report {result.run.run_id}",
         author="Phantom Core",
         subject=f"fingerprint {result.run.fingerprint.value}",
         creator=f"Phantom Core {CODE_VERSION}",
@@ -178,7 +171,7 @@ def render_pdf(result: AnalysisResult) -> bytes:
         if finding.risk is None:
             return "-"
         lvl = finding.risk.level
-        return f"<font color='{LEVEL_COLOURS[lvl]}'><b>{LEVEL_LABELS[lvl]}</b></font>"
+        return f"<font color='{LEVEL_COLOURS[lvl]}'><b>{lvl.value}</b></font>"
 
     def bars(contributions: Sequence[Contribution]) -> Drawing:
         """One bar per contribution, left of zero when it lowers the score."""
@@ -217,10 +210,10 @@ def render_pdf(result: AnalysisResult) -> bytes:
     )
     levels = Counter(f.risk.level for f in findings if f.risk)
     story: list[Any] = [
-        p("Phantom Core — Analiz raporu", title),
+        p("Phantom Core — Analysis report", title),
         p(
-            f"Çalıştırma <font name='PCMono'>{safe(run.run_id)}</font> · "
-            f"{run.created_at.isoformat(timespec='seconds')} · referans zaman "
+            f"Run <font name='PCMono'>{safe(run.run_id)}</font> · "
+            f"{run.created_at.isoformat(timespec='seconds')} · reference time "
             f"{run.reference_time.isoformat(timespec='seconds') if run.reference_time else '-'}",
             small,
         ),
@@ -229,12 +222,12 @@ def render_pdf(result: AnalysisResult) -> bytes:
 
     ingest = result.ingest
     tiles = [
-        ("Toplam kayıt", ingest.total_records),
-        ("Geçerli", ingest.valid_count),
-        ("Tekrar", ingest.duplicate_count),
-        ("Hatalı", ingest.invalid_count),
-        ("Olay zinciri", len(result.incidents)),
-        ("Bulgu", len(findings)),
+        ("Records", ingest.total_records),
+        ("Valid", ingest.valid_count),
+        ("Duplicate", ingest.duplicate_count),
+        ("Invalid", ingest.invalid_count),
+        ("Incidents", len(result.incidents)),
+        ("Findings", len(findings)),
     ]
     tile_style = ParagraphStyle(
         "tile", parent=body, fontName="PCSans-Bold", fontSize=14, leading=17
@@ -255,39 +248,39 @@ def render_pdf(result: AnalysisResult) -> bytes:
     )
     story += [tile_table, Spacer(1, 4)]
     level_text = " · ".join(
-        f"<font color='{LEVEL_COLOURS[lvl]}'>{LEVEL_LABELS[lvl]} {levels[lvl]}</font>"
+        f"<font color='{LEVEL_COLOURS[lvl]}'>{lvl.value} {levels[lvl]}</font>"
         for lvl in reversed(RiskLevel)
         if levels[lvl]
     )
-    story.append(p(f"Seviye dağılımı: {level_text or 'bulgu yok'}", body))
+    story.append(p(f"Levels: {level_text or 'no findings'}", body))
 
     story += [
-        p("Tekrar üretilebilirlik", h1),
+        p("Reproducibility", h1),
         p(
-            "Aynı veri, aynı konfigürasyon ve aynı kod sürümü aynı bulguları ve aynı puanları "
-            "verir. Bu rapor, aşağıdaki parmak izine sahip çalıştırmanın çıktısıdır.",
+            "The same data, configuration and code version give the same findings and the same "
+            "scores. This report is the output of the run with the fingerprint below.",
             body,
         ),
         Spacer(1, 3),
         table(
             [
-                ["Parça", "Değer"],
-                ["Parmak izi", p(safe(fp.value), mono)],
-                ["Veri özeti", p(safe(fp.data_hash), mono)],
-                ["Konfigürasyon özeti", p(safe(fp.config_hash), mono)],
-                ["Kural seti", p(safe(fp.ruleset_version), mono)],
-                ["Kod sürümü", p(safe(fp.code_version), mono)],
-                ["Taban çizgisi", p(safe(fp.baseline_state), mono)],
+                ["Part", "Value"],
+                ["Fingerprint", p(safe(fp.value), mono)],
+                ["Data digest", p(safe(fp.data_hash), mono)],
+                ["Configuration digest", p(safe(fp.config_hash), mono)],
+                ["Rule set", p(safe(fp.ruleset_version), mono)],
+                ["Code version", p(safe(fp.code_version), mono)],
+                ["Baseline", p(safe(fp.baseline_state), mono)],
             ],
             [width * 0.22, width * 0.78],
         ),
     ]
 
-    story.append(p("Bulgular (puana göre)", h1))
+    story.append(p("Findings by score", h1))
     if not findings:
-        story.append(p("Bu çalıştırmada bulgu yok.", body))
+        story.append(p("This run has no findings.", body))
     else:
-        rows: list[list[Any]] = [["#", "Puan", "Seviye", "Kural", "Başlık", "ATT&amp;CK"]]
+        rows: list[list[Any]] = [["#", "Score", "Level", "Rule", "Title", "ATT&amp;CK"]]
         for i, f in enumerate(findings[:MAX_TABLE_ROWS], start=1):
             rows.append(
                 [
@@ -309,20 +302,20 @@ def render_pdf(result: AnalysisResult) -> bytes:
         if len(findings) > MAX_TABLE_ROWS:
             story.append(
                 p(
-                    f"İlk {MAX_TABLE_ROWS} bulgu gösterildi; tamamı ({len(findings)}) JSON ve "
-                    "CSV raporlarında.",
+                    f"The first {MAX_TABLE_ROWS} findings are listed; "
+                    f"all {len(findings)} are in the JSON and CSV reports.",
                     small,
                 )
             )
 
     detailed = findings[:MAX_DETAILED_FINDINGS]
     if detailed:
-        story += [PageBreak(), p("Puanın gerekçesi", h1)]
+        story += [PageBreak(), p("Why these scores", h1)]
         story.append(
             p(
-                "Her puan isimli katkıların toplamı S'nin doygunluk fonksiyonudur: "
-                "<font name='PCMono'>puan = 100 · (1 − e<super>−S/τ</super>)</font>. "
-                "Sıfırın sağındaki çubuklar puanı artırır, solundakiler düşürür.",
+                "Every score is a saturating function of S, the sum of its named contributions: "
+                "<font name='PCMono'>score = 100 · (1 − e<super>−S/τ</super>)</font>. "
+                "Bars right of zero raise the score, bars left of it lower it.",
                 body,
             )
         )
@@ -334,7 +327,7 @@ def render_pdf(result: AnalysisResult) -> bytes:
             block.append(
                 p(f"{rank}. {safe(f.title)} — <b>{score}</b> {level_tag(f)}", h2)
             )
-            meta = [f"kural {safe(f.rule_id)}", f"eklenti {safe(f.plugin)}"]
+            meta = [f"rule {safe(f.rule_id)}", f"plugin {safe(f.plugin)}"]
             tech = techniques_for(f.rule_id)
             if tech:
                 meta.append(
@@ -343,7 +336,7 @@ def render_pdf(result: AnalysisResult) -> bytes:
                 )
             block.append(p(" · ".join(meta), small))
             if f.finding_id in hints:
-                block.append(p(f"Ön değerlendirme: {safe(hints[f.finding_id].text)}", small))
+                block.append(p(f"Triage hint: {safe(hints[f.finding_id].text)}", small))
             if f.risk:
                 block.append(Spacer(1, 3))
                 block.append(bars(f.risk.contributions))
@@ -357,24 +350,26 @@ def render_pdf(result: AnalysisResult) -> bytes:
                     [CONTRIBUTION_LABELS.get(c.name, c.name), safe(c.reason)]
                     for c in f.risk.contributions
                 ]
-                block.append(table([["Katkı", "Gerekçe"], *reasons], [width * 0.22, width * 0.78]))
+                block.append(
+                    table([["Contribution", "Reason"], *reasons], [width * 0.22, width * 0.78])
+                )
             evidence = list(f.evidence)
             shown = ", ".join(safe(e) for e in evidence[:MAX_EVIDENCE_SHOWN])
             more = (
-                f" ve {len(evidence) - MAX_EVIDENCE_SHOWN} tane daha"
+                f" and {len(evidence) - MAX_EVIDENCE_SHOWN} more"
                 if len(evidence) > MAX_EVIDENCE_SHOWN
                 else ""
             )
-            block.append(p(f"Kanıt olayları ({len(evidence)}): {shown}{more}", small))
+            block.append(p(f"Evidence ({len(evidence)}): {shown}{more}", small))
             incident = incidents.get(f.incident_id or "")
             if incident:
                 block.append(
                     p(
-                        f"Olay zinciri {safe(incident.incident_id)}: "
+                        f"Incident {safe(incident.incident_id)}: "
                         f"{incident.started_at.isoformat(timespec='seconds')} → "
                         f"{incident.ended_at.isoformat(timespec='seconds')}, "
-                        f"aktörler {safe(', '.join(sorted(incident.actors))[:200])}, "
-                        f"varlıklar {safe(', '.join(sorted(incident.assets))[:200])}",
+                        f"actors {safe(', '.join(sorted(incident.actors))[:200])}, "
+                        f"assets {safe(', '.join(sorted(incident.assets))[:200])}",
                         small,
                     )
                 )
@@ -382,17 +377,17 @@ def render_pdf(result: AnalysisResult) -> bytes:
         if len(findings) > MAX_DETAILED_FINDINGS:
             story.append(
                 p(
-                    f"Gerekçesi yazılan: en yüksek puanlı {MAX_DETAILED_FINDINGS} bulgu. "
-                    "Diğerlerinin gerekçesi JSON raporunda ve panelde.",
+                    f"Reasons are printed for the {MAX_DETAILED_FINDINGS} highest-scoring findings;"
+                    " the others are in the JSON report and in the panel.",
                     small,
                 )
             )
 
     if result.plugin_runs:
-        story.append(p("Eklentiler", h1))
+        story.append(p("Plugins", h1))
         story.append(
             table(
-                [["Eklenti", "Durum", "Süre (ms)", "Bulgu", "Hata"]]
+                [["Plugin", "Status", "Time (ms)", "Findings", "Error"]]
                 + [
                     [
                         safe(r.plugin),
@@ -413,7 +408,7 @@ def render_pdf(result: AnalysisResult) -> bytes:
         canvas.setFont("PCSans", 6.8)
         canvas.setFillColor(muted)
         canvas.drawString(
-            16 * mm, 9 * mm, f"Phantom Core {CODE_VERSION} · parmak izi {fp.value[:16]}"
+            16 * mm, 9 * mm, f"Phantom Core {CODE_VERSION} · fingerprint {fp.value[:16]}"
         )
         canvas.drawRightString(A4[0] - 16 * mm, 9 * mm, str(canvas.getPageNumber()))
         canvas.restoreState()

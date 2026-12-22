@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,44 +16,44 @@
     </div>
     <div class="topbar-right">
       <form id="key-form" class="key-form" hidden>
-        <label for="key-input" class="muted">API anahtarı</label>
+        <label for="key-input" class="muted">API key</label>
         <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="pck_…">
-        <button type="submit">Bağlan</button>
+        <button type="submit">Connect</button>
       </form>
       <span class="topbar-meta" id="whoami"></span>
-      <div class="topbar-meta" id="health">bağlanıyor…</div>
+      <div class="topbar-meta" id="health">connecting…</div>
     </div>
   </header>
 
   <div class="layout">
     <aside class="sidebar">
       <section class="panel">
-        <h2>Yeni analiz</h2>
-        <label for="source-select">Olay dosyası</label>
+        <h2>New analysis</h2>
+        <label for="source-select">Event file</label>
         <select id="source-select"></select>
-        <button id="run-button" type="button">Analizi başlat</button>
+        <button id="run-button" type="button">Start analysis</button>
         <p class="status" id="run-status" aria-live="polite"></p>
       </section>
 
       <section class="panel grow">
-        <h2>Çalıştırmalar</h2>
+        <h2>Runs</h2>
         <ul class="run-list" id="run-list"></ul>
       </section>
 
       <section class="panel">
-        <h2>Karşılaştır</h2>
-        <label for="diff-a">Önce</label>
+        <h2>Compare</h2>
+        <label for="diff-a">Before</label>
         <select id="diff-a"></select>
-        <label for="diff-b">Sonra</label>
+        <label for="diff-b">After</label>
         <select id="diff-b"></select>
-        <button id="diff-button" type="button" class="secondary">Farkı göster</button>
+        <button id="diff-button" type="button" class="secondary">Show difference</button>
       </section>
     </aside>
 
     <main class="content">
       <section id="empty-state" class="empty">
-        <h1>Bir çalıştırma seç ya da yeni analiz başlat</h1>
-        <p>Her puan, adlandırılmış katkıların toplamıdır. Bir bulguya tıkla, puanın neden o olduğunu gör.</p>
+        <h1>Pick a run or start a new analysis</h1>
+        <p>Every score is built from named contributions. Click a finding to see why it scored what it did.</p>
       </section>
 
       <section id="run-view" hidden>
@@ -63,37 +63,37 @@
             <p class="muted" id="run-subtitle"></p>
           </div>
           <div class="downloads">
-            <a id="download-json" class="button-link" href="#">JSON rapor</a>
-            <a id="download-csv" class="button-link" href="#">CSV rapor</a>
-            <a id="download-pdf" class="button-link" href="#">PDF rapor</a>
+            <a id="download-json" class="button-link" href="#">JSON report</a>
+            <a id="download-csv" class="button-link" href="#">CSV report</a>
+            <a id="download-pdf" class="button-link" href="#">PDF report</a>
           </div>
         </div>
 
         <div class="stats" id="stats"></div>
 
         <details class="fingerprint">
-          <summary>Parmak izi</summary>
+          <summary>Fingerprint</summary>
           <dl id="fingerprint"></dl>
         </details>
 
         <div class="split">
           <section class="panel">
-            <h2>Bulgular <span class="count" id="finding-count"></span></h2>
+            <h2>Findings <span class="count" id="finding-count"></span></h2>
             <label class="hint-filter muted" id="hint-filter" hidden>
               <input type="checkbox" id="hide-hinted">
-              <span>Yazım hatası olabilecekleri gizle (<span id="hint-count"></span>)</span>
+              <span>Hide likely typing mistakes (<span id="hint-count"></span>)</span>
             </label>
             <table class="findings">
               <thead>
-                <tr><th>Puan</th><th>Seviye</th><th>Kural</th><th>Başlık</th></tr>
+                <tr><th>Score</th><th>Level</th><th>Rule</th><th>Title</th></tr>
               </thead>
               <tbody id="finding-rows"></tbody>
             </table>
           </section>
 
           <section class="panel" id="detail">
-            <h2>Puanın gerekçesi</h2>
-            <p class="muted" id="detail-empty">Soldan bir bulgu seç.</p>
+            <h2>Why this score</h2>
+            <p class="muted" id="detail-empty">Pick a finding on the left.</p>
             <div id="detail-body" hidden>
               <p class="detail-title" id="detail-title"></p>
               <p class="muted detail-attack" id="detail-attack"></p>
@@ -104,30 +104,30 @@
               </div>
               <div class="contributions" id="contributions"></div>
               <div class="explain">
-                <button id="explain-button" type="button" class="secondary">Açıkla</button>
+                <button id="explain-button" type="button" class="secondary">Explain</button>
                 <div id="explain-box" class="explain-box" hidden>
                   <p id="explain-text"></p>
                   <p class="muted explain-meta" id="explain-meta"></p>
                 </div>
               </div>
-              <h3>Kanıt olayları</h3>
+              <h3>Evidence</h3>
               <div id="timeline" class="timeline"></div>
               <div class="table-scroll">
                 <table class="evidence-table">
-                  <thead><tr><th>Zaman</th><th>Olay</th><th>Aktör</th><th>Varlık</th><th>Kimlik</th></tr></thead>
+                  <thead><tr><th>Time</th><th>Event</th><th>Actor</th><th>Asset</th><th>Id</th></tr></thead>
                   <tbody id="evidence"></tbody>
                 </table>
               </div>
               <p class="muted" id="evidence-note"></p>
               <div class="triage">
-                <h3>Analist kararı</h3>
+                <h3>Analyst decision</h3>
                 <p id="triage-current" class="muted"></p>
-                <label for="triage-note" class="muted">Gerekçe (isteğe bağlı)</label>
+                <label for="triage-note" class="muted">Reason (optional)</label>
                 <input id="triage-note" type="text" maxlength="1000" autocomplete="off">
                 <div class="triage-buttons">
-                  <button type="button" class="secondary" data-verdict="confirmed">Gerçek tehdit</button>
-                  <button type="button" class="secondary" data-verdict="false_positive">Yanlış alarm</button>
-                  <button type="button" class="secondary" data-verdict="open">Yeniden aç</button>
+                  <button type="button" class="secondary" data-verdict="confirmed">Real threat</button>
+                  <button type="button" class="secondary" data-verdict="false_positive">False alarm</button>
+                  <button type="button" class="secondary" data-verdict="open">Reopen</button>
                 </div>
               </div>
             </div>
@@ -135,18 +135,18 @@
         </div>
 
         <section class="panel">
-          <h2>Olay zincirleri <span class="count" id="incident-count"></span></h2>
+          <h2>Incidents <span class="count" id="incident-count"></span></h2>
           <div class="incidents" id="incidents"></div>
         </section>
 
         <section class="panel" id="rejected-panel" hidden>
-          <h2>Reddedilen kayıtlar</h2>
+          <h2>Rejected records</h2>
           <ul class="rejected" id="rejected"></ul>
         </section>
       </section>
 
       <section id="diff-view" class="panel" hidden>
-        <h2>Fark</h2>
+        <h2>Difference</h2>
         <p id="diff-cause"></p>
         <div id="diff-body"></div>
       </section>

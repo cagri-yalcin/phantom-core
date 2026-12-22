@@ -184,9 +184,9 @@ def test_cli(
         return code, captured.out + captured.err
 
     assert "no decisions recorded" in cli("summary")[1]
-    assert cli("set", run_id, finding_id, "confirmed", "--note", "gerçek")[0] == 0
+    assert cli("set", run_id, finding_id, "confirmed", "--note", "real threat")[0] == 0
     assert "confirmed" in cli("list", run_id)[1]
-    assert "gerçek" in cli("history", run_id, finding_id)[1]
+    assert "real threat" in cli("history", run_id, finding_id)[1]
     assert "1.00" in cli("summary")[1]
     code, output = cli("set", run_id, finding_id, "open", "--note", "\x1b[31m")
     assert code == 2 and "VALIDATION_ERROR" in output
@@ -228,4 +228,4 @@ def test_hint_reaches_the_api_and_the_cli_after_a_round_trip_through_storage(
     assert hinted["mehmet"] is None
 
     assert main(["--db", str(database), "triage", "list", result.run.run_id]) == 0
-    assert capsys.readouterr().out.count("Yazım hatası olabilir") == 1
+    assert capsys.readouterr().out.count("Possibly a typing mistake") == 1

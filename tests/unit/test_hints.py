@@ -61,8 +61,8 @@ def test_typing_mistakes_keep_the_finding_and_gain_a_hint(tmp_path: Path) -> Non
     result = _run(tmp_path, _rows("FSFSFS"))
     [finding] = [f for f in result.findings if f.rule_id == "P-1"]
     hint = hints_for(result.findings)[finding.finding_id]
-    assert "2 başarılı giriş" in hint.text
-    assert "en çok 1 hata" in hint.text
+    assert "2 successful logins" in hint.text
+    assert "never more than 1 in a row" in hint.text
 
 
 @pytest.mark.parametrize("pattern", ["FFF", "FFFS", "SFFF", "FSFFF", "FFFSF", "FFFFFFSFF"])
@@ -118,4 +118,4 @@ def test_the_hint_changes_no_score_and_reaches_both_reports(tmp_path: Path) -> N
         "login_between_failures"
     ]
     header, row = list(csv.reader(io.StringIO(writer_for("csv").write(typed))))[:2]
-    assert "Yazım hatası olabilir" in row[header.index("hint")]
+    assert "Possibly a typing mistake" in row[header.index("hint")]

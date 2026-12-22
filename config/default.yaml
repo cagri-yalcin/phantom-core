@@ -1,12 +1,12 @@
-# Phantom Core — varsayılan yapılandırma
-# Hiçbir eşik kodda sabit değildir (REQUIREMENTS FR-3.5).
-# Bu dosyanın kanonik hash'i çalıştırma parmak izine girer (ARCHITECTURE §11);
-# api, logging, storage ve explain bölümleri hariç: onlar analizi değiştirmez.
+# Phantom Core - default configuration
+# No threshold is fixed in code (REQUIREMENTS FR-3.5).
+# The canonical hash of this file is part of the run fingerprint (ARCHITECTURE,
+# section 11), except api, logging, storage and explain: they change no result.
 
 ruleset_version: "1.0.0"
 
 ingest:
-  # Sözleşme dışı event_type reddedilmez; 'unknown' olarak işlenir (Q-3).
+  # An event_type outside the contract is kept, not rejected (Q-3).
   reject_unknown_event_type: false
   timestamp_formats: ["%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ"]
 

@@ -390,13 +390,13 @@ def _cmd_explain(args: argparse.Namespace, settings: dict[str, object]) -> int:
     for line in result.text.splitlines():
         _say(line)
     _say()
-    label = "AI (yerel model)" if result.source.startswith("llm:") else "kural tabanlı"
-    verified = "evet" if result.verified else "HAYIR"
-    _say(f"kaynak: {result.source} ({label}); doğrulandı: {verified}")
+    label = "AI, local model" if result.source.startswith("llm:") else "rule-based"
+    verified = "yes" if result.verified else "NO"
+    _say(f"source: {result.source} ({label}); verified: {verified}")
     if result.unverified:
-        _say(f"bulguda olmayan: {', '.join(result.unverified)}")
+        _say(f"not in the finding: {', '.join(result.unverified)}")
     for note in result.notes:
-        _say(f"not: {note}")
+        _say(f"note: {note}")
     return EXIT_OK
 
 
