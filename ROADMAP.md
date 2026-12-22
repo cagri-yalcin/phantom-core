@@ -115,7 +115,7 @@ geçiyor. → **Karşılandı.**
 | AI_USAGE_LOG.md — promptlar, kararlar, reddedilen öneriler, doğrulama | 🟦 |
 | CHANGELOG.md güncel | 🟦 |
 | 2-3 sayfalık teknik PDF rapor | 🟦 `docs/TEKNIK_RAPOR.pdf` var; v1.0.0'da yeniden üretilecek |
-| 3-5 dakikalık demo kaydı | ⬜ |
+| 3-5 dakikalık demo kaydı | 🟦 `docs/DEMO.mp4`, 4 dk 35 sn, v0.16.0; v1.0.0'da yenilenecek |
 | `v1.0.0` sürüm etiketi | ⬜ |
 | Sıfırdan kurulum doğrulaması (temiz ortam) | 🟦 v0.15.0'da GitHub'dan yeni klon + yeni venv: 516 test geçti; v1.0.0'da yinelenecek |
 

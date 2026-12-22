@@ -209,3 +209,14 @@ def test_every_ai_log_entry_names_its_real_commit() -> None:
     assert len(waiting) <= 6, "fill in the commits of earlier entries"
     for n in range(19, max(entries) + 1):
         assert re.search(r"`pytest [^`]+` → \d+ passed", entries[n]), f"AIL-{n:03d}: no result"
+
+
+def test_the_delivery_page_points_at_things_that_exist() -> None:
+    text = (ROOT / "TESLIM.md").read_text(encoding="utf-8")
+    links = [link for link in re.findall(r"\]\(([^)]+)\)", text) if "://" not in link]
+    assert len(links) > 30
+    assert [link for link in links if not (ROOT / link).exists()] == []
+    acceptance = (ROOT / "tests/e2e/test_acceptance.py").read_text(encoding="utf-8")
+    named = re.findall(r"`(test_acceptance_\w+)`", text)
+    assert len(named) == 6
+    assert [name for name in named if f"def {name}(" not in acceptance] == []

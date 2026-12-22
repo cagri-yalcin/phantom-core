@@ -6,6 +6,10 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+### Added
+- `TESLIM.md`: rehberin her maddesi ve kanıtının yeri; bağlantıları bir test denetler
+- `docs/DEMO.mp4`: v0.16.0 ile kaydedilmiş 4 dk 35 sn'lik demo
+
 ## [0.16.0] — 2026-12-22
 
 ### Added

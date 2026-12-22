@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 555 geçiyor · satır kapsamı %93 |
+| **Test** | 556 geçiyor · satır kapsamı %93 |
 | **Performans** | 100.000 olay ≈ 7 sn (sınır 60 sn) · 100k olayda ortalama 3,2 yanlış alarm (0-9) |
 | **Tespit kalitesi** | Ölçekte (100k olay, 20 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,68 (0,40-1,00) · Kendi 18 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -576,8 +576,8 @@ mimari karar (ADR-1 … ADR-18) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 555 test (6 tanesi PostgreSQL ister, yoksa atlanır)
-pytest -m unit                              # 340 (Hypothesis özellik testleri dahil)
+pytest                                      # 556 test (6 tanesi PostgreSQL ister, yoksa atlanır)
+pytest -m unit                              # 341 (Hypothesis özellik testleri dahil)
 pytest -m integration                       # 184
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 24 (senaryo kütüphanesi, ölçekte kalite, eşikler)
@@ -611,6 +611,7 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
+| [TESLIM.md](TESLIM.md) | **Buradan başla:** rehberin her maddesi ve kanıtının yeri |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-18 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
@@ -619,6 +620,7 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |
+| [docs/DEMO.mp4](docs/DEMO.mp4) | 4 dk 35 sn'lik demo, sessiz ve altyazılı; AI açıklaması sahnesinde sahte bir yerel model çalışır |
 | [docs/TEKNIK_RAPOR.pdf](docs/TEKNIK_RAPOR.pdf) | 3 sayfalık teknik rapor: mimari, algoritma, test özeti, AI kullanımı, sınırlamalar. `scripts/build_report.py` ile koddan üretilir; örnek puan tablosu motor çalıştırılarak hesaplanır |
 
 ---

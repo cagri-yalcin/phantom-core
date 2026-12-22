@@ -42,16 +42,16 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-555 passed, 6 skipped in 41.80s
+556 passed, 6 skipped in 41.80s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 340 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)**, **dağıtık ve yavaş denemeler (10)**, **ön değerlendirme (12)**, **eklenti araçları (26)** |
+| `unit` | 341 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)**, **dağıtık ve yavaş denemeler (10)**, **ön değerlendirme (12)**, **eklenti araçları (26)** |
 | `integration` | 184 | SQLite ve PostgreSQL repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu**, **analist kararları (7)**, **kanıt zaman çizelgesi ve terminal güvenliği (7)** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
 | `quality` | 24 | Tespit kalitesi: senaryo kütüphanesi (4), **ölçekte kalite** (5), **eşiklerin yeri ve ölçülmüş olması (14)** |
-| **Toplam** | **555** | |
+| **Toplam** | **556** | |
 
 ### İki veritabanı (v0.16.0)
 
