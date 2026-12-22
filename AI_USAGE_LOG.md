@@ -1229,7 +1229,7 @@ oranlık tablo TEST_REPORT 9.3'e, ölçüm seçeneği betiğe eklendi.
 
 **Test komutu ve sonuç.** `pytest tests/unit/test_docs_match_behaviour.py` → 10 passed
 
-**Commit.** bu kaydı içeren commit
+**Commit.** `5031f2a`
 
 ---
 ## AIL-038 · 2026-12-22 · Faz 06 · Aynı anda iki aynı analiz
@@ -1246,7 +1246,7 @@ oranlık tablo TEST_REPORT 9.3'e, ölçüm seçeneği betiğe eklendi.
 
 **Test komutu ve sonuç.** `pytest tests/integration/test_repository.py` → 13 passed
 
-**Commit.** bu kaydı içeren commit
+**Commit.** `5031f2a`
 
 ---
 ## AIL-039 · 2026-12-22 · Faz 06 · Yeşil kalan koruma testi
@@ -1263,7 +1263,7 @@ oranlık tablo TEST_REPORT 9.3'e, ölçüm seçeneği betiğe eklendi.
 
 **Test komutu ve sonuç.** `pytest tests/integration/test_databases.py` → 11 passed
 
-**Commit.** bu kaydı içeren commit
+**Commit.** `5031f2a`
 
 ---
 ## AIL-040 · 2026-12-22 · Faz 06 · Yerleşik kuralın yerine geçen eklenti
@@ -1280,4 +1280,4 @@ oranlık tablo TEST_REPORT 9.3'e, ölçüm seçeneği betiğe eklendi.
 
 **Test komutu ve sonuç.** `pytest tests/unit/test_plugin_tools.py` → 26 passed
 
-**Commit.** bu kaydı içeren commit
+**Commit.** `5031f2a`
