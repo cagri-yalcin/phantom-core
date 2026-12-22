@@ -58,7 +58,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--models", nargs="+", required=True)
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
-    parser.add_argument("--timeout", type=float, default=600)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
 
@@ -66,13 +65,10 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         cases = findings_to_explain(Path(folder))
     for model in args.models:
+        # Everything else, the timeout above all, is what a user gets by default.
+        shipped = load_config(ROOT / "config" / "default.yaml")["explain"]
         config = {
-            "explain": {
-                "enabled": True,
-                "endpoint": args.endpoint,
-                "model": model,
-                "timeout_seconds": args.timeout,
-            }
+            "explain": {**shipped, "enabled": True, "endpoint": args.endpoint, "model": model}
         }
         for name, finding in cases:
             started = time.perf_counter()

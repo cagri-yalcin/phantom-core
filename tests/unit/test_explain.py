@@ -1,7 +1,8 @@
 """AI-assisted explanation (ADR-14).
 
-No real model runs in CI. A small HTTP server on 127.0.0.1 speaks Ollama's
-``/api/generate`` contract and returns canned answers, which is enough to test
+No real model runs in these tests; ``scripts/try_real_model.py`` does that in its
+own workflow, and answers it recorded are replayed here. A small HTTP server on
+127.0.0.1 speaks Ollama's ``/api/generate`` contract and returns canned answers, which is enough to test
 what this module is responsible for: what is sent, where it may be sent, and
 how the answer is checked before anyone sees it.
 """
@@ -24,6 +25,7 @@ from phantom_core.explain import (
     explain,
     facts,
     llm_explanation,
+    prompt_data,
     require_loopback,
     verify,
 )
@@ -52,6 +54,7 @@ class FakeModel:
 
     def __init__(self) -> None:
         self.reply = ""
+        self.done_reason = "stop"
         self.redirect_to: str | None = None
         self.requests: list[dict[str, Any]] = []
         model = self
@@ -65,7 +68,9 @@ class FakeModel:
                     self.send_header("Location", model.redirect_to)
                     self.end_headers()
                     return
-                body = json.dumps({"response": model.reply, "done": True}).encode()
+                body = json.dumps(
+                    {"response": model.reply, "done": True, "done_reason": model.done_reason}
+                ).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
@@ -210,3 +215,45 @@ def test_a_remote_endpoint_is_refused_even_when_called_directly(finding: Finding
 def test_turning_explanations_on_does_not_change_the_fingerprint(settings: dict[str, Any]) -> None:
     on = {**settings, "explain": {"enabled": True, "model": "other"}}
     assert config_hash(settings) == config_hash(on)
+
+
+# --- what real models taught (AIL-041) ---------------------------------------------
+
+REAL_ANSWERS = json.loads(
+    (Path(__file__).resolve().parents[1] / "data" / "real_model_answers.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+@pytest.mark.parametrize(
+    "answer", REAL_ANSWERS, ids=lambda a: f"{a['model']}-{a['case']}-{a['facts']['rule_id']}"
+)
+def test_recorded_answers_are_not_called_invented(answer: dict[str, Any]) -> None:
+    """19 of these 28 were flagged, 18 of them only because "180s" hid the 180."""
+    problems = verify(answer["text"], answer["facts"])
+    if answer["model"] == "llama3.2:1b" and answer["facts"]["rule_id"] == "P-4":
+        assert "puan 4" in problems  # this one really does call other numbers the score
+    else:
+        assert problems == ()
+
+
+@pytest.mark.parametrize("claim", ["99s içinde", "47x denendi", "17dk sürdü", "yalnızca 88sn"])
+def test_an_invented_number_cannot_hide_behind_its_unit(finding: Finding, claim: str) -> None:
+    assert verify(f"Olaylar {claim}.", facts(finding))
+
+
+def test_the_ranking_is_given_not_asked_for(finding: Finding) -> None:
+    given = prompt_data(finding)["puani_en_cok_yukseltenler"]
+    assert given == [
+        "temel şiddet (+12.5)",
+        "zincir derinliği (+10.0)",
+        "varlık kritikliği (+6.0)",
+    ]
+
+
+def test_an_endless_answer_is_bounded_and_marked(finding: Finding, model: FakeModel) -> None:
+    model.reply, model.done_reason = "2 being 4 olan " * 5, "length"
+    result = llm_explanation(finding, endpoint=model.url, model="m", timeout=5)
+    assert 0 < model.requests[0]["options"]["num_predict"] <= 500
+    assert any("kesildi" in note for note in result.notes)
