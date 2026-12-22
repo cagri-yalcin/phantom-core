@@ -178,7 +178,7 @@ def _diagram(width: float) -> Drawing:
     inner_w = (width - 184 - 8 - 3 * 7) / 4
     xs = [96 + i * (inner_w + 7) for i in range(4)]
     _box(d, xs[0], 30, inner_w, 34, "Toplayıcı", "doğrula · UTC", core_fill)
-    _box(d, xs[1], 30, inner_w, 34, "Eklentiler", "P-1 · P-5 · P-6 · P-8 · P-9", core_fill)
+    _box(d, xs[1], 30, inner_w, 34, "Eklentiler", "P-1/5/6/8/9", core_fill)
     _box(d, xs[2], 30, inner_w, 34, "Korelatör", "graf · P-2/3/4/7", core_fill)
     _box(d, xs[3], 30, inner_w, 34, "Risk modeli", "8 katkı", core_fill)
     _box(d, width - side, 52, side, 26, "SQLite", "repository portu", white)
@@ -276,7 +276,7 @@ def build() -> Path:
             "olayları ve puan katkıları ayrı tablolardadır. Aynı parmak izli tekrar çalıştırma "
             "yeni satır üretmez, takma adla aynı çalıştırmaya bağlanır. "
             "İş kuyruğu süreç içi asyncio'dur (ADR-3: Redis/Celery kurulum şartını bozardı). "
-            "On dört kararın hepsi reddedilen seçeneği ve gerekçesiyle ARCHITECTURE.md'de.",
+            "On altı kararın hepsi reddedilen seçeneği ve gerekçesiyle ARCHITECTURE.md'de.",
             s["body"],
         ),
     ]
