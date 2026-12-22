@@ -1,0 +1,46 @@
+name: real-model
+
+# The AI explanation against real models (ADR-14). Separate from the tests: it
+# downloads gigabytes, and a model's wording is recorded, not asserted.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/real-model.yml
+      - scripts/try_real_model.py
+      - src/phantom_core/explain/**
+
+permissions:
+  contents: read
+
+jobs:
+  explain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      ollama:
+        image: ollama/ollama:latest
+        ports: ["127.0.0.1:11434:11434"]
+    env:
+      MODELS: llama3.2:1b llama3.2:3b llama3.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -q -e .
+      - name: Download the models
+        run: |
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:11434/api/version
+          for m in $MODELS; do
+            curl -fsS http://127.0.0.1:11434/api/pull -d "{\"model\":\"$m\",\"stream\":false}"; echo " $m"
+          done
+      - name: Explain every finding
+        run: python scripts/try_real_model.py --models $MODELS --out real-model.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-model
+          path: real-model.json
