@@ -445,6 +445,8 @@ bileşen temsilcisi bileşendeki en küçük `event_id` seçilir. Böylece `inci
 | P-3 | Parola püskürtme | aynı asset, ≥N farklı actor `login_failed` | EK-1 |
 | P-4 | Başarılı ele geçirme zinciri | aynı actor: `recon_access`+ → `access` → `post_access`, zaman sıralı | EK-1 |
 | P-7 | Filo çapında püskürtme | pencere içinde ≥8 farklı actor, ≥2 asset `login_failed`; paylaşılan terminal bastırması | EK-7 |
+| P-8 | Hesap üzerindeki toplam baskı | aynı actor, 2 saatte ≥15 `login_failed`, ≥2 asset; tek asset P-6'ya yetiyorsa P-6'ya bırakılır | EK-20, `account_pressure` eklentisi |
+| P-9 | Yavaş püskürtme | aynı asset, 2 saatte başarısız olup 5 dk içinde de giremeyen ≥12 farklı actor; P-3'e yetecek kadar hızlıysa P-3'e bırakılır | EK-20, `slow_spray` eklentisi |
 
 P-1 asgari işlev olduğu için **eklenti olarak** gerçeklenir
 (`failed_login_threshold`), korelatör içinde değil: aksi halde aynı kural iki
@@ -466,7 +468,7 @@ eriştiği durumda sayılır; kural, 10 dakika içinde bu türden ≥3 varlığa
 ulaşıldığında tetiklenir. Yenilik girdinin kendisinden hesaplanır, dolayısıyla
 kural verisinin saf fonksiyonu olarak kalır (saklanan bir geçmiş yok).
 
-**Sonuç.** P-2 yanlış alarmları 598 → 0. Gömülü saldırgan 5 tohumun 5'inde de
+**Sonuç.** P-2 yanlış alarmları 598 → 0. Gömülü saldırgan (20 tohumla yeniden ölçüldü) her tohumda da
 yakalandı.
 
 **Bilinen kör nokta.** Ele geçirilmiş bir hesap yeni makinelerde **yoğun**
@@ -510,11 +512,11 @@ yatay hareket bulgusu **27,88 puanla en sona** düştü; şifresini üç kez yan
 giren sıradan bir kullanıcı (51,88) bile üstündeydi.
 
 **Karar.** Kural başına yapılandırılmış bir `rule_prior` katkısı (0-25):
-P-1 0, P-5 5, P-3 10, P-6 10, P-7 15, P-2 20, P-4 25. P-1 sözleşme kuralı
+P-1 0, P-5 5, P-3 10, P-6 10, P-7 15, P-8 15, P-9 15, P-2 20, P-4 25. P-1 sözleşme kuralı
 olduğu için 0'da kaldı; bu sayede yayımlanan çalışılmış örnek (55,46) değişmedi.
 
 **Sonuç.** Yatay hareket 27,88 → 53,76. Tam ele geçirme zinciri 73,04 → 84,53
-(`critical`). 5 tohumun 4'ünde her gerçek saldırı her yanlış alarmın üstünde.
+(`critical`). 20 tohumun 16'sında her gerçek saldırı her yanlış alarmın üstünde.
 
 **Bilinçli olarak durulan yer.** Tohum 2'de, eşiğin tam sınırında (5 aktör)
 kalan ve bastırılamayan bir yanlış P-3 iki gerçek saldırının üstüne çıktı. Bunu
@@ -791,6 +793,7 @@ correlation:
   lateral_rare_max_accesses: 2
   sustained_window_seconds: 7200
   sustained_threshold: 15
+  slow_spray_distinct_actors: 12
   stages:
     recon_access: [login_failed]
     access: [login_success]
@@ -801,12 +804,12 @@ risk:
   rate_reference_per_min: 10.0
   recency_half_life_hours: 72
   max_stages: 3
-  rule_priors: {P-1: 0, P-2: 20, P-3: 10, P-4: 25, P-5: 5, P-6: 10, P-7: 15}
+  rule_priors: {P-1: 0, P-2: 20, P-3: 10, P-4: 25, P-5: 5, P-6: 10, P-7: 15, P-8: 15, P-9: 15}
   weights: {severity_base: 25.0, rule_prior: 25.0, volume: 20.0, velocity: 15.0, asset_criticality: 10.0,
     chain_depth: 20.0, baseline_deviation: 10.0, recency_decay: 10.0}
   levels: {low: 20, medium: 40, high: 60, critical: 80}
 plugins:
-  enabled: [failed_login_threshold, post_access_activity, sustained_pressure]
+  enabled: [failed_login_threshold, post_access_activity, sustained_pressure, account_pressure, slow_spray]
 api:
   allowed_source_dirs: [data]
 ```
@@ -1050,7 +1053,7 @@ Raporlar (JSON, CSV, PDF) kararı taşımaz; aynı çalıştırmanın aynı bayt
 
 ### ADR-16 — Eşik sorusu veriyle yanıtlanır, bulgular kanıtla eşleştirilir
 
-**Bağlam.** On bir tespit eşiği var ve her biri birinin seçimi. "Neden 3?"
+**Bağlam.** O sürümde on bir tespit eşiği vardı ve her biri birinin seçimi. "Neden 3?"
 sorusuna elde yalnızca "F1 1.000" cevabı vardı; bu, 4'ün ya da 2'nin ne yapacağını
 söylemez.
 

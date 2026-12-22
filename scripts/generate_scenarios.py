@@ -362,6 +362,58 @@ def scenario_threshold_lateral_twice() -> dict[str, Any]:
     }
 
 
+def scenario_distributed_guessing() -> dict[str, Any]:
+    """One account failing across nine machines; no single machine stands out."""
+    events = [
+        event(f"EH{i:02d}", i * 20, asset_id=f"LAB-4{i % 9}", actor="administrator")
+        for i in range(18)
+    ]
+    return {
+        "name": "distributed_guessing",
+        "description": "18 guesses at one account in 6 minutes, spread over 9 machines",
+        "events": events,
+        "expected": [{"rule_id": "P-8", "actor": "administrator"}],
+    }
+
+
+def scenario_slow_spraying() -> dict[str, Any]:
+    """Fifteen accounts failing on one asset, spread over 25 minutes."""
+    events = [
+        event(f"ES{i:02d}", i * 100, asset_id="LAB-50", actor=f"person{i:02d}") for i in range(15)
+    ]
+    return {
+        "name": "slow_spraying",
+        "description": "15 accounts tried once each on one asset, 100 seconds apart",
+        "events": events,
+        "expected": [{"rule_id": "P-9", "asset_id": "LAB-50"}],
+    }
+
+
+def scenario_benign_monday_server() -> dict[str, Any]:
+    """A busy server on Monday: 24 people mistype within two hours, all but three get in."""
+    events = []
+    for i in range(24):
+        actor = f"colleague{i:02d}"
+        events.append(event(f"BM{i:02d}", i * 280, asset_id="LAB-51", actor=actor, severity=1))
+        if i % 8:
+            events.append(
+                event(
+                    f"BM{i:02d}B",
+                    i * 280 + 20,
+                    asset_id="LAB-51",
+                    actor=actor,
+                    event_type="login_success",
+                    severity=1,
+                )
+            )
+    return {
+        "name": "benign_monday_server",
+        "description": "24 people mistype once on one server over two hours, 21 then log in",
+        "events": events,
+        "expected": [],
+    }
+
+
 SCENARIOS = (
     scenario_brute_force,
     scenario_password_spraying,
@@ -378,6 +430,9 @@ SCENARIOS = (
     scenario_threshold_spray_with_hits,
     scenario_threshold_habitual_rounds,
     scenario_threshold_lateral_twice,
+    scenario_distributed_guessing,
+    scenario_slow_spraying,
+    scenario_benign_monday_server,
 )
 
 

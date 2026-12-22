@@ -6,6 +6,20 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-12-22
+
+### Added
+- Yeni kural **P-8** `account_pressure`: bir hesabın başarısız girişlerini bütün
+  varlıklarda toplayarak sayar (EK-20)
+- Yeni kural **P-9** `slow_spray`: saatlere yayılmış parola püskürtme. Parolasını yanlış
+  yazıp sonra giren kişileri saymaz
+- Üç etiketli senaryo; biri yoğun bir pazartesi sabahının sessiz kalması gereken hali.
+  Çekirdekte değişen satır yok, 20 sentetik günde iki kuraldan yanlış alarm yok
+
+### Fixed
+- **Ölçekte tespit rakamı düzeltildi:** precision ortalama 0,79 → **0,68**, yanlış alarm
+  0-4 → **0-9**. Önceki değer 5 tohuma dayanıyordu, şimdi 20 (AIL-034)
+
 ## [0.13.0] — 2026-12-22
 
 ### Added

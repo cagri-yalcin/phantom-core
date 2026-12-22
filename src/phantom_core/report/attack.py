@@ -52,6 +52,10 @@ ATTACK_BY_RULE: Mapping[str, tuple[AttackTechnique, ...]] = {
     "P-6": (_GUESSING,),
     # Spraying spread across the fleet rather than one asset.
     "P-7": (_SPRAYING,),
+    # One account guessed at on machine after machine.
+    "P-8": (_GUESSING,),
+    # The same spraying as P-3, slowed down to stay under its window.
+    "P-9": (_SPRAYING,),
 }
 
 

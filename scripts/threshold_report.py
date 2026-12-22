@@ -74,7 +74,11 @@ SETTINGS: dict[str, tuple[list[float], str]] = {
     ),
     "sustained_threshold": (
         [8, 10, 12, 15, 18, 20, 25],
-        "Uzun pencerede kaç başarısız giriş P-6 sayılır.",
+        "Uzun pencerede kaç başarısız giriş P-6 (tek makine) ya da P-8 (birçok makine) sayılır.",
+    ),
+    "slow_spray_distinct_actors": (
+        [5, 7, 8, 10, 12, 14, 16, 20],
+        "Bir makinede uzun pencerede yanılıp sonra da giremeyen kaç hesap P-9 sayılır.",
     ),
 }
 

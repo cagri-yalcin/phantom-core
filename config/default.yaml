@@ -28,6 +28,9 @@ correlation:
   # P-6: volume over hours, as opposed to P-1's burst rate over minutes.
   sustained_window_seconds: 7200
   sustained_threshold: 15
+  # P-9: accounts that failed on one asset within the sustained window and did
+  # not get in afterwards. An ordinary day of the benchmark reaches 8.
+  slow_spray_distinct_actors: 12
   stages:
     recon_access: [login_failed]
     access: [login_success]
@@ -57,6 +60,8 @@ risk:
     P-5: 5      # post-access activity burst
     P-6: 10     # deliberate low-and-slow evasion
     P-7: 15     # spraying spread across the fleet
+    P-8: 15     # one account tried on machine after machine
+    P-9: 15     # spraying slowed down to stay under P-3
   weights:
     severity_base: 25.0
     rule_prior: 25.0
@@ -83,6 +88,8 @@ plugins:
     - failed_login_threshold
     - post_access_activity
     - sustained_pressure
+    - account_pressure
+    - slow_spray
 
 storage:
   database_url: "sqlite:///phantom_core.db"
@@ -126,6 +133,7 @@ api:
     correlation.lateral_rare_max_accesses: [1, 1000]
     correlation.sustained_window_seconds: [60, 604800]
     correlation.sustained_threshold: [2, 100000]
+    correlation.slow_spray_distinct_actors: [2, 1000]
     correlation.post_access_threshold: [1, 1000]
     correlation.post_access_min_severity: [0, 4]
     risk.tau: [1, 1000]

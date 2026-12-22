@@ -1,0 +1,147 @@
+{
+  "name": "slow_spraying",
+  "description": "15 accounts tried once each on one asset, 100 seconds apart",
+  "events": [
+    {
+      "event_id": "ES00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person00"
+    },
+    {
+      "event_id": "ES01",
+      "timestamp": "2026-03-01T09:01:40Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person01"
+    },
+    {
+      "event_id": "ES02",
+      "timestamp": "2026-03-01T09:03:20Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person02"
+    },
+    {
+      "event_id": "ES03",
+      "timestamp": "2026-03-01T09:05:00Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person03"
+    },
+    {
+      "event_id": "ES04",
+      "timestamp": "2026-03-01T09:06:40Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person04"
+    },
+    {
+      "event_id": "ES05",
+      "timestamp": "2026-03-01T09:08:20Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person05"
+    },
+    {
+      "event_id": "ES06",
+      "timestamp": "2026-03-01T09:10:00Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person06"
+    },
+    {
+      "event_id": "ES07",
+      "timestamp": "2026-03-01T09:11:40Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person07"
+    },
+    {
+      "event_id": "ES08",
+      "timestamp": "2026-03-01T09:13:20Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person08"
+    },
+    {
+      "event_id": "ES09",
+      "timestamp": "2026-03-01T09:15:00Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person09"
+    },
+    {
+      "event_id": "ES10",
+      "timestamp": "2026-03-01T09:16:40Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person10"
+    },
+    {
+      "event_id": "ES11",
+      "timestamp": "2026-03-01T09:18:20Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person11"
+    },
+    {
+      "event_id": "ES12",
+      "timestamp": "2026-03-01T09:20:00Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person12"
+    },
+    {
+      "event_id": "ES13",
+      "timestamp": "2026-03-01T09:21:40Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person13"
+    },
+    {
+      "event_id": "ES14",
+      "timestamp": "2026-03-01T09:23:20Z",
+      "source": "auth",
+      "asset_id": "LAB-50",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "person14"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-9",
+      "asset_id": "LAB-50"
+    }
+  ]
+}

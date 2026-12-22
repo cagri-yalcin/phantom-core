@@ -1,0 +1,174 @@
+{
+  "name": "distributed_guessing",
+  "description": "18 guesses at one account in 6 minutes, spread over 9 machines",
+  "events": [
+    {
+      "event_id": "EH00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-40",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH01",
+      "timestamp": "2026-03-01T09:00:20Z",
+      "source": "auth",
+      "asset_id": "LAB-41",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH02",
+      "timestamp": "2026-03-01T09:00:40Z",
+      "source": "auth",
+      "asset_id": "LAB-42",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH03",
+      "timestamp": "2026-03-01T09:01:00Z",
+      "source": "auth",
+      "asset_id": "LAB-43",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH04",
+      "timestamp": "2026-03-01T09:01:20Z",
+      "source": "auth",
+      "asset_id": "LAB-44",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH05",
+      "timestamp": "2026-03-01T09:01:40Z",
+      "source": "auth",
+      "asset_id": "LAB-45",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH06",
+      "timestamp": "2026-03-01T09:02:00Z",
+      "source": "auth",
+      "asset_id": "LAB-46",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH07",
+      "timestamp": "2026-03-01T09:02:20Z",
+      "source": "auth",
+      "asset_id": "LAB-47",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH08",
+      "timestamp": "2026-03-01T09:02:40Z",
+      "source": "auth",
+      "asset_id": "LAB-48",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH09",
+      "timestamp": "2026-03-01T09:03:00Z",
+      "source": "auth",
+      "asset_id": "LAB-40",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH10",
+      "timestamp": "2026-03-01T09:03:20Z",
+      "source": "auth",
+      "asset_id": "LAB-41",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH11",
+      "timestamp": "2026-03-01T09:03:40Z",
+      "source": "auth",
+      "asset_id": "LAB-42",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH12",
+      "timestamp": "2026-03-01T09:04:00Z",
+      "source": "auth",
+      "asset_id": "LAB-43",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH13",
+      "timestamp": "2026-03-01T09:04:20Z",
+      "source": "auth",
+      "asset_id": "LAB-44",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH14",
+      "timestamp": "2026-03-01T09:04:40Z",
+      "source": "auth",
+      "asset_id": "LAB-45",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH15",
+      "timestamp": "2026-03-01T09:05:00Z",
+      "source": "auth",
+      "asset_id": "LAB-46",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH16",
+      "timestamp": "2026-03-01T09:05:20Z",
+      "source": "auth",
+      "asset_id": "LAB-47",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    },
+    {
+      "event_id": "EH17",
+      "timestamp": "2026-03-01T09:05:40Z",
+      "source": "auth",
+      "asset_id": "LAB-48",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "administrator"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-8",
+      "actor": "administrator"
+    }
+  ]
+}

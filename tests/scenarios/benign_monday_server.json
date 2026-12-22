@@ -1,0 +1,412 @@
+{
+  "name": "benign_monday_server",
+  "description": "24 people mistype once on one server over two hours, 21 then log in",
+  "events": [
+    {
+      "event_id": "BM00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague00"
+    },
+    {
+      "event_id": "BM01",
+      "timestamp": "2026-03-01T09:04:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague01"
+    },
+    {
+      "event_id": "BM01B",
+      "timestamp": "2026-03-01T09:05:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague01"
+    },
+    {
+      "event_id": "BM02",
+      "timestamp": "2026-03-01T09:09:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague02"
+    },
+    {
+      "event_id": "BM02B",
+      "timestamp": "2026-03-01T09:09:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague02"
+    },
+    {
+      "event_id": "BM03",
+      "timestamp": "2026-03-01T09:14:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague03"
+    },
+    {
+      "event_id": "BM03B",
+      "timestamp": "2026-03-01T09:14:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague03"
+    },
+    {
+      "event_id": "BM04",
+      "timestamp": "2026-03-01T09:18:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague04"
+    },
+    {
+      "event_id": "BM04B",
+      "timestamp": "2026-03-01T09:19:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague04"
+    },
+    {
+      "event_id": "BM05",
+      "timestamp": "2026-03-01T09:23:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague05"
+    },
+    {
+      "event_id": "BM05B",
+      "timestamp": "2026-03-01T09:23:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague05"
+    },
+    {
+      "event_id": "BM06",
+      "timestamp": "2026-03-01T09:28:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague06"
+    },
+    {
+      "event_id": "BM06B",
+      "timestamp": "2026-03-01T09:28:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague06"
+    },
+    {
+      "event_id": "BM07",
+      "timestamp": "2026-03-01T09:32:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague07"
+    },
+    {
+      "event_id": "BM07B",
+      "timestamp": "2026-03-01T09:33:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague07"
+    },
+    {
+      "event_id": "BM08",
+      "timestamp": "2026-03-01T09:37:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague08"
+    },
+    {
+      "event_id": "BM09",
+      "timestamp": "2026-03-01T09:42:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague09"
+    },
+    {
+      "event_id": "BM09B",
+      "timestamp": "2026-03-01T09:42:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague09"
+    },
+    {
+      "event_id": "BM10",
+      "timestamp": "2026-03-01T09:46:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague10"
+    },
+    {
+      "event_id": "BM10B",
+      "timestamp": "2026-03-01T09:47:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague10"
+    },
+    {
+      "event_id": "BM11",
+      "timestamp": "2026-03-01T09:51:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague11"
+    },
+    {
+      "event_id": "BM11B",
+      "timestamp": "2026-03-01T09:51:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague11"
+    },
+    {
+      "event_id": "BM12",
+      "timestamp": "2026-03-01T09:56:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague12"
+    },
+    {
+      "event_id": "BM12B",
+      "timestamp": "2026-03-01T09:56:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague12"
+    },
+    {
+      "event_id": "BM13",
+      "timestamp": "2026-03-01T10:00:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague13"
+    },
+    {
+      "event_id": "BM13B",
+      "timestamp": "2026-03-01T10:01:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague13"
+    },
+    {
+      "event_id": "BM14",
+      "timestamp": "2026-03-01T10:05:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague14"
+    },
+    {
+      "event_id": "BM14B",
+      "timestamp": "2026-03-01T10:05:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague14"
+    },
+    {
+      "event_id": "BM15",
+      "timestamp": "2026-03-01T10:10:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague15"
+    },
+    {
+      "event_id": "BM15B",
+      "timestamp": "2026-03-01T10:10:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague15"
+    },
+    {
+      "event_id": "BM16",
+      "timestamp": "2026-03-01T10:14:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague16"
+    },
+    {
+      "event_id": "BM17",
+      "timestamp": "2026-03-01T10:19:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague17"
+    },
+    {
+      "event_id": "BM17B",
+      "timestamp": "2026-03-01T10:19:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague17"
+    },
+    {
+      "event_id": "BM18",
+      "timestamp": "2026-03-01T10:24:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague18"
+    },
+    {
+      "event_id": "BM18B",
+      "timestamp": "2026-03-01T10:24:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague18"
+    },
+    {
+      "event_id": "BM19",
+      "timestamp": "2026-03-01T10:28:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague19"
+    },
+    {
+      "event_id": "BM19B",
+      "timestamp": "2026-03-01T10:29:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague19"
+    },
+    {
+      "event_id": "BM20",
+      "timestamp": "2026-03-01T10:33:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague20"
+    },
+    {
+      "event_id": "BM20B",
+      "timestamp": "2026-03-01T10:33:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague20"
+    },
+    {
+      "event_id": "BM21",
+      "timestamp": "2026-03-01T10:38:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague21"
+    },
+    {
+      "event_id": "BM21B",
+      "timestamp": "2026-03-01T10:38:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague21"
+    },
+    {
+      "event_id": "BM22",
+      "timestamp": "2026-03-01T10:42:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague22"
+    },
+    {
+      "event_id": "BM22B",
+      "timestamp": "2026-03-01T10:43:00Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague22"
+    },
+    {
+      "event_id": "BM23",
+      "timestamp": "2026-03-01T10:47:20Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "colleague23"
+    },
+    {
+      "event_id": "BM23B",
+      "timestamp": "2026-03-01T10:47:40Z",
+      "source": "auth",
+      "asset_id": "LAB-51",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "colleague23"
+    }
+  ],
+  "expected": []
+}

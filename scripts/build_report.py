@@ -178,7 +178,7 @@ def _diagram(width: float) -> Drawing:
     inner_w = (width - 184 - 8 - 3 * 7) / 4
     xs = [96 + i * (inner_w + 7) for i in range(4)]
     _box(d, xs[0], 30, inner_w, 34, "Toplayıcı", "doğrula · UTC", core_fill)
-    _box(d, xs[1], 30, inner_w, 34, "Eklentiler", "P-1 · P-5 · P-6", core_fill)
+    _box(d, xs[1], 30, inner_w, 34, "Eklentiler", "P-1 · P-5 · P-6 · P-8 · P-9", core_fill)
     _box(d, xs[2], 30, inner_w, 34, "Korelatör", "graf · P-2/3/4/7", core_fill)
     _box(d, xs[3], 30, inner_w, 34, "Risk modeli", "8 katkı", core_fill)
     _box(d, width - side, 52, side, 26, "SQLite", "repository portu", white)
@@ -244,9 +244,9 @@ def build() -> Path:
             [
                 ["Ölçüt", "Sonuç", "Kanıt"],
                 ["Kabul senaryoları AC-1 … AC-6", "6/6 geçiyor", "tests/e2e, CI'da CLI üzerinden ayrıca"],
-                ["Testler", "471 geçiyor, satır kapsamı %93", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
-                ["100.000 olay (NFR-3, sınır 60 sn)", "ort. 5,4 sn, en kötü 5,8 sn", "scripts/benchmark.py, 5 tohum"],
-                ["Ölçekte tespit", "4/4 saldırı her tohumda; 0-4 yanlış alarm", "TEST_REPORT §9"],
+                ["Testler", "502 geçiyor, satır kapsamı %93", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
+                ["100.000 olay (NFR-3, sınır 60 sn)", "ort. 6,6 sn, en kötü 7,3 sn", "scripts/benchmark.py, 5 tohum"],
+                ["Ölçekte tespit", "4/4 saldırı, 20 tohumun 20'sinde; ort. 3,2 yanlış alarm (0-9)", "TEST_REPORT §9"],
                 ["Statik denetim", "mypy --strict ve ruff temiz", "CI 'types and lint' işi"],
             ],
             [width * 0.32, width * 0.32, width * 0.36],
@@ -302,6 +302,7 @@ def build() -> Path:
                 ["P-4", "korelatör", "Ele geçirme zinciri: başarısız → başarılı → erişim sonrası etkinlik"],
                 ["P-5 / P-6", "eklenti", "Erişim sonrası yığılma / 2 saatte ≥15 başarısız giriş"],
                 ["P-7", "korelatör", "Filo çapında püskürtme: ≥8 aktör, ≥2 varlık"],
+                ["P-8 / P-9", "eklenti", "Hesabın bütün varlıklardaki toplamı / saatlere yayılmış püskürtme"],
             ],
             [width * 0.1, width * 0.13, width * 0.77],
         ),
@@ -350,10 +351,10 @@ def build() -> Path:
         _table(
             [
                 ["Tür", "Sayı", "Ne kanıtlıyor"],
-                ["unit", "271", "Pencere semantiği, risk, korelasyon, adaptör, bağımlılık sınırı, Hypothesis özellikleri, doküman = davranış"],
+                ["unit", "301", "Pencere semantiği, risk, korelasyon, adaptör, bağımlılık sınırı, Hypothesis özellikleri, doküman = davranış"],
                 ["integration", "171", "SQLite, REST API, CLI, panel, Host ve kaynak izin listeleri, API anahtarları ve roller"],
                 ["e2e", "7", "Rehberin AC-1 … AC-6 kabul ölçütleri"],
-                ["quality", "22", "Etiketli 15 senaryoda F1 = 1.000; 30 bin olayda 4 saldırı ve yanlış alarm sınırı; 11 eşiğin her birinin ölçülmüş yeri (docs/ESIKLER.md)"],
+                ["quality", "23", "Etiketli 18 senaryoda F1 = 1.000; 30 bin olayda 4 saldırı ve yanlış alarm sınırı; 12 eşiğin her birinin ölçülmüş yeri (docs/ESIKLER.md)"],
             ],
             [width * 0.13, width * 0.07, width * 0.8],
             numeric_cols=(1,),
@@ -366,7 +367,7 @@ def build() -> Path:
             "görünmüyordu: tek bir 91.415 olaylık incident (→ ADR-9, en büyük incident artık "
             "&lt;100), yatay hareket kuralında 598 yanlış alarm (→ ADR-10, şimdi 0) ve gerçek "
             "saldırganın listenin en sonunda çıkması (→ ADR-11, kural başına örüntü önceliği). "
-            "Başlangıçta precision 0,01 idi, şimdi ortalama 0,79.",
+            "Başlangıçta precision 0,01 idi, şimdi 20 tohumda ortalama 0,68.",
             s["body"],
         ),
         Spacer(1, 3),
@@ -407,7 +408,7 @@ def build() -> Path:
         ),
         Spacer(1, 3),
         para(
-            "Günlükte 32 kayıt var: 5 kabul, 27 ret veya düzeltme. Düzeltmelerin 17'si yalnızca "
+            "Günlükte 34 kayıt var: 5 kabul, 29 ret veya düzeltme. Düzeltmelerin 19'u yalnızca "
             "bir şey çalıştırılarak bulundu, biri (AIL-018) yalnızca insan gözüyle. Bu ikincisi "
             "yöntemin sınırını gösteriyor: otomatik kapılar yalnızca sorulan soruları yakalar. "
             "Gerçek kayıt, kişisel bilgi veya gizli anahtar hiçbir AI servisine verilmedi; "
@@ -425,8 +426,8 @@ def build() -> Path:
                 ["Kimlik doğrulama", "API anahtarı + üç rol var (ADR-13), varsayılan kapalı; kapalıyken ağa açılma reddedilir. Kullanıcı hesabı ve TLS yok: ağa açarken önüne TLS'li ters vekil konmalı."],
                 ["AI destekli açıklama", "Var (ADR-14), varsayılan kapalı: yalnızca yerel model, çıktıdaki sayılar ve kimlikler bulguyla doğrulanıyor, puanı değiştirmiyor. Gerçek bir modelle değil, sahte bir yerel sunucuyla test edildi."],
                 ["PDF raporlama", "Var (EK-15): çalıştırma başına deterministik PDF. Girdiden gelen metin kaçışlanıyor, çünkü reportlab'ın &lt;img&gt; etiketi diskten dosya okur."],
-                ["F1 = 1.000", "Kendi 15 senaryoluk kütüphanemizin tavanı, gerçekliğin değil; senaryoyu da kuralı da aynı taraf yazdı."],
-                ["Ölçekte yanlış alarm", "Çoğu sözleşme kuralı P-1'den; kural değiştirilmedi. Tohum 2'de bir yanlış P-3 iki saldırının üstünde; ölçen üretece göre ince ayar yapılmadı (AIL-017). Analist bulguyu yanlış alarm olarak işaretleyebilir; karar puanı değiştirmez (ADR-15)."],
+                ["F1 = 1.000", "Kendi 18 senaryoluk kütüphanemizin tavanı, gerçekliğin değil; senaryoyu da kuralı da aynı taraf yazdı."],
+                ["Ölçekte yanlış alarm", "Çoğu sözleşme kuralı P-1'den; kural değiştirilmedi. 20 tohumun 4'ünde bir yanlış alarm bir saldırının üstünde; ölçen üretece göre ince ayar yapılmadı (AIL-017). Analist bulguyu yanlış alarm olarak işaretleyebilir; karar puanı değiştirmez (ADR-15)."],
                 ["auth.log adaptörü", "Yalnızca sshd ve sudo. Kaynak IP okunur ama sözleşmede alanı yok. Gerçek AIT dosyalarıyla değil, o biçimdeki sentetik satırlarla test edildi."],
                 ["Ölçek", "Tek süreç, SQLite. PostgreSQL repository portu arkasında açık (ADR-4)."],
             ],

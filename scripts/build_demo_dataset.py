@@ -29,8 +29,10 @@ SCENARIO_SPACING = timedelta(hours=3)
 
 def main() -> None:
     events: list[dict[str, object]] = []
-    # threshold_* scenarios pin one setting (docs/ESIKLER.md); they show nothing new.
-    paths = [p for p in sorted(SCENARIOS.glob("*.json")) if not p.name.startswith("threshold_")]
+    # Left out: threshold_* scenarios pin one setting (docs/ESIKLER.md), and what came after
+    # v0.13.0 would shift every date and figure that the documentation shows of this file.
+    later = ("threshold_", "distributed_guessing", "slow_spraying", "benign_monday")
+    paths = [p for p in sorted(SCENARIOS.glob("*.json")) if not p.name.startswith(later)]
     for index, path in enumerate(paths):
         shift = SCENARIO_SPACING * index
         for event in json.loads(path.read_text(encoding="utf-8"))["events"]:

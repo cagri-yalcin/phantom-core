@@ -1,6 +1,6 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.13.0
+**Sürüm:** 0.14.0
 **Tarih:** 2026-12-22
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
@@ -42,22 +42,22 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-471 passed in 26.93s
+502 passed in 33.34s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 271 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)** |
+| `unit` | 301 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)**, **dağıtık ve yavaş denemeler (10)** |
 | `integration` | 171 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu**, **analist kararları (7)**, **kanıt zaman çizelgesi ve terminal güvenliği (7)** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
-| `quality` | 22 | Tespit kalitesi: senaryo kütüphanesi (4), **ölçekte kalite** (5), **eşiklerin yeri ve ölçülmüş olması (13)** |
-| **Toplam** | **471** | |
+| `quality` | 23 | Tespit kalitesi: senaryo kütüphanesi (4), **ölçekte kalite** (5), **eşiklerin yeri ve ölçülmüş olması (14)** |
+| **Toplam** | **502** | |
 
 ### Statik denetim
 
 ```
 $ mypy
-Success: no issues found in 43 source files
+Success: no issues found in 45 source files
 
 $ ruff check src tests scripts
 All checks passed!
@@ -217,7 +217,7 @@ Düzeltilmeyenler, dürüstçe:
 - **P-6 eşiği sabit.** Varlık başına normal yeniden deneme hacmi farklıdır;
   doğru eşik taban çizgisinden türemelidir. Taban çizgisi altyapısı var ama
   varsayılan kapalı (ADR-7).
-- **Senaryo kütüphanesi küçük.** 15 senaryo, 153 olay, 11 etiket. Gerçek bir
+- **Senaryo kütüphanesi küçük.** 18 senaryo, 231 olay, 13 etiket. Gerçek bir
   değerlendirme için büyüklük mertebesi daha fazlası gerekir.
 
 ---
@@ -285,19 +285,43 @@ hareket. Saldırı olayları `A`, arka plan olayları `B` önekiyle işaretlenir
 böylece her bulgu elle etiketlemeye gerek kalmadan doğru ya da yanlış alarm
 olarak sayılabilir. Ölçüm, SQLite'a yazma dahil gerçek motoru uçtan uca çalıştırır.
 
-### 9.1 Sonuç — 100.000 olay, 5 tohum
+### 9.1 Sonuç — 100.000 olay, 20 tohum
 
-| Tohum | Süre (sn) | Olay/sn | Doğru alarm | Yanlış alarm | Precision | En düşük saldırının üstündeki yanlış alarm | En büyük incident |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 5.69 | 17.580 | 6 | 1 | 0.857 | 0 | 94 |
-| 2 | 5.33 | 18.750 | 6 | 4 | 0.600 | 1 | 70 |
-| 3 | 4.93 | 20.294 | 6 | 2 | 0.750 | 0 | 64 |
-| 7 | 5.32 | 18.786 | 6 | 2 | 0.750 | 0 | 79 |
-| 42 | 5.79 | 17.272 | 6 | 0 | 1.000 | 0 | 95 |
+| Tohum | Doğru alarm | Yanlış alarm | Kurallara göre | Precision | En düşük saldırının üstündeki yanlış alarm | En büyük incident |
+|---:|---:|---:|---|---:|---:|---:|
+| 1 | 6 | 1 | P-1 1 | 0.857 | 0 | 94 |
+| 2 | 6 | 4 | P-1 3, P-3 1 | 0.600 | 1 | 70 |
+| 3 | 6 | 2 | P-1 2 | 0.750 | 0 | 64 |
+| 4 | 6 | 9 | P-1 5, P-3 1, P-4 3 | 0.400 | 4 | 129 |
+| 5 | 6 | 2 | P-1 2 | 0.750 | 0 | 137 |
+| 6 | 6 | 4 | P-1 4 | 0.600 | 0 | 75 |
+| 7 | 6 | 2 | P-1 2 | 0.750 | 0 | 79 |
+| 8 | 6 | 2 | P-1 2 | 0.750 | 0 | 180 |
+| 9 | 6 | 1 | P-1 1 | 0.857 | 0 | 72 |
+| 10 | 6 | 0 | — | 1.000 | 0 | 115 |
+| 11 | 6 | 2 | P-1 2 | 0.750 | 0 | 135 |
+| 12 | 6 | 4 | P-1 4 | 0.600 | 0 | 69 |
+| 13 | 6 | 5 | P-1 5 | 0.545 | 0 | 110 |
+| 14 | 6 | 2 | P-1 2 | 0.750 | 0 | 88 |
+| 15 | 6 | 2 | P-1 2 | 0.750 | 0 | 143 |
+| 16 | 6 | 4 | P-1 4 | 0.600 | 0 | 105 |
+| 17 | 6 | 3 | P-1 2, P-4 1 | 0.667 | 1 | 72 |
+| 18 | 6 | 4 | P-1 3, P-3 1 | 0.600 | 1 | 78 |
+| 19 | 6 | 6 | P-1 6 | 0.500 | 0 | 152 |
+| 20 | 6 | 4 | P-1 4 | 0.600 | 0 | 71 |
 
-- **NFR-3 karşılandı:** ortalama 5,4 sn, en kötü 5,8 sn; sınır 60 sn.
-- **Gömülü saldırıların 4'ü de, 5 tohumun 5'inde yakalandı.**
-- Yanlış alarm: 100 bin olayda 0-4. Ortalama precision 0,79.
+- **Gömülü saldırıların 4'ü de, 20 tohumun 20'sinde yakalandı.**
+- Yanlış alarm: 100 bin olayda 0-9, ortalama 3,2 (medyan 2,5). Precision ortalama
+  **0,68**, en düşük 0,40.
+- 63 yanlış alarmın 56'sı P-1, 4'ü P-4, 3'ü P-3. P-8 ve P-9 hiç yanlış alarm vermedi.
+- 20 tohumun 4'ünde (2, 4, 17, 18) en az bir yanlış alarm bir saldırının üstüne çıktı.
+- **NFR-3 karşılandı:** tek tek çalıştırıldığında (tohum 1-5) ortalama 6,6 sn, en kötü
+  7,3 sn; sınır 60 sn.
+
+**Düzeltme (v0.14.0).** Önceki sürümler burada 5 tohumla ortalama 0,79 ve 0-4 yanlış
+alarm bildiriyordu. Ölçüm doğruydu ama örnek küçüktü: 20 tohumla ortalama 0,68 çıktı
+ve 4 numaralı tohum önceki alt sınırın altında (AIL-034). Aynı tohumlarda eski ve
+yeni sürüm aynı yanlış alarmları veriyor; fark kuraldan değil, örneklemden.
 
 ### 9.2 Ölçek testinin bulduğu üç tasarım hatası
 

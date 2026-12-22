@@ -75,14 +75,16 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-028 | Kuyruktaki iş görünmüyordu (404), veri okunmadan başarısız olan iş sonsuza dek 404 kalıyordu | **Düzeltme** | Panel headless Chromium'da kullanılırken konsolda tek bir 404 görüldü |
 | AIL-029 | Açıklama doğrulaması "puan 3" gibi bir iddiayı geçiriyordu | **Düzeltme** | Komut enjeksiyonu testi yazılıp çalıştırıldı; uydurma puan doğrulamadan geçti |
 | AIL-030 | Analist kararının yalnızca `finding_id`'ye bağlanması | **Düzeltme** | Kimliğin neyi kapsadığı okundu (yalnızca olay kimlikleri); çakışma testle üretildi |
+| AIL-034 | "Precision ortalama 0,79" (5 tohum) | **Düzeltme** | 20 tohumla ölçüldü: 0,68; en kötü gün 0,40 |
+| AIL-033 | "P-1 ve P-6 başarısız girişleri kapsıyor" | **Düzeltme** | Denemeler birçok makineye dağıtılıp çalıştırıldı: hiçbir kural toplamı görmüyordu |
 | AIL-032 | "Bütün eşikler ölçüldü, hiçbiri kenarda değil" varsayımı | **Düzeltme** | Eşikler tek tek değiştirilip ölçüldü: iki ayar hiçbir senaryoda etkisiz, beşi aralığın ucunda |
 | AIL-031 | CLI, logdan gelen adları terminale ham yazıyordu | **Düzeltme** | Aktör adına `ESC[2J` konup komutlar çalıştırıldı; üçü de ham bastı |
 | AIL-026 | PDF raporunda girdi metninin kaçışlanması | Kabul, bozma denemesiyle | Kaçışlama kaldırıldı: reportlab saldırgan `<img>` etiketindeki yerel dosyayı gerçekten açmaya çalıştı |
 | AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**32 kayıt: 5 kabul, 27 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**34 kayıt: 5 kabul, 29 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-27 düzeltmenin 17'si yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+29 düzeltmenin 19'u yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
 gözüyle bulundu.
 
@@ -1098,5 +1100,39 @@ için değiştirilmedi.
 
 **Aynı işte.** Yeni komutun JSON çıktısı kaçışlama işlevini atlıyordu; AIL-031'de
 yazılan koruma testi yakaladı.
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-033 · 2026-12-22 · Faz 06 · Toplanmayan denemeler
+
+**Görev.** Başarısız giriş kurallarının birlikte neyi kapsadığını ölçmek (EK-20).
+
+**AI varsayımı.** P-1 kısa, P-6 uzun pencereye baktığı için tek hesaba yönelik
+denemeler kapsanıyor.
+
+**Doğrulama.** İki kural da hesap **ve** varlık başına sayıyor. Denemeler birçok
+makineye dağıtılınca toplamı hiçbir kural görmedi.
+
+**Karar.** P-8 aynı sayımı hesabın bütünü için yapar, P-9 saatlere yayılmış
+püskürtmeye bakar. P-9'un ilk taslağı yalnızca başarısız hesapları sayıyordu; sıradan
+bir günde bir sunucuda iki saatte 26 kişi yanıldığı için bu kullanılamazdı. Sonra
+giriş yapanlar çıkarılınca en yüksek değer 8, eşik 12.
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-034 · 2026-12-22 · Faz 06 · Beş tohumluk ortalama
+
+**Görev.** Yeni kuralların ölçekte yanlış alarm verip vermediğini görmek.
+
+**AI çıktısı.** README, test raporu ve teknik rapor "precision ortalama 0,79, 0-4
+yanlış alarm" diyordu; beş tohuma dayanıyordu.
+
+**Doğrulama.** Farklı tohumlar denenince 4 numara 9 yanlış alarm verdi. Önceki sürüm aynı
+tohumda aynı sonucu veriyor, yani yeni kurallardan değil. 20 tohumla ortalama 0,68.
+
+**Karar.** Bütün dokümanlarda rakam düzeltildi, 20 tohumun tablosu TEST_REPORT 9.1'de.
+Ders: ortalama yazarken örnek sayısı ve en kötü değer de yazılır.
 
 **Commit.** bu kaydı içeren commit

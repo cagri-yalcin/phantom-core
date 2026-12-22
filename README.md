@@ -11,9 +11,9 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 471 geçiyor · satır kapsamı %93 |
-| **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
-| **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 15 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
+| **Test** | 502 geçiyor · satır kapsamı %93 |
+| **Performans** | 100.000 olay ≈ 7 sn (sınır 60 sn) · 100k olayda ortalama 3,2 yanlış alarm (0-9) |
+| **Tespit kalitesi** | Ölçekte (100k olay, 20 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,68 (0,40-1,00) · Kendi 18 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
 | **CI** | Ubuntu + Windows × Python 3.10 / 3.13 |
 
@@ -192,13 +192,14 @@ python scripts/benchmark.py --events 100000 --seed 7
 ```
 
 Sabit tohumlu sentetik bir gün: 800 kullanıcı, 60 sunucu ve içine gömülmüş 4
-bilinen saldırı. 5 farklı tohumda sonuç:
+bilinen saldırı. 20 farklı tohumda sonuç:
 
 | | |
 |---|---|
-| Süre | ortalama **5,4 sn**, en kötü 5,8 sn (NFR-3 sınırı 60 sn) |
+| Süre | ortalama **6,6 sn**, en kötü 7,3 sn (NFR-3 sınırı 60 sn) |
 | Gömülü saldırılar | **4/4**, her tohumda |
-| Yanlış alarm | 100 bin olayda 0-4 |
+| Yanlış alarm | 100 bin olayda 0-9, ortalama 3,2 |
+| Precision | ortalama 0,68 (0,40-1,00) |
 
 Ölçek testi, küçük senaryoların göremediği üç tasarım hatasını ortaya çıkardı.
 İlk çalıştırmada 100 bin olayda **600 yanlış alarm** vardı ve bütün ortam tek bir
@@ -454,6 +455,8 @@ Yalnızca yerel/sentetik veri işlenir — ayrıntı: [SECURITY.md](SECURITY.md)
 | **P-5** | `post_access_activity` eklentisi | Erişim sonrası etkinlik yığılması (≥1 olay şiddet ≥3) | T1078 |
 | **P-6** | `sustained_pressure` eklentisi | Uzun pencereli süreklilik: 2 saatte ≥15 başarısız giriş | T1110.001 |
 | **P-7** | Korelatör | Filo çapında püskürtme: ≥8 aktör, ≥2 varlık | T1110.003 |
+| **P-8** | `account_pressure` eklentisi | Tek hesabın başarısız girişleri, bütün varlıklar toplanarak: 2 saatte ≥15 | T1110.001 |
+| **P-9** | `slow_spray` eklentisi | Yavaş püskürtme: bir varlıkta 2 saatte, başarısız olup sonra da giremeyen ≥12 hesap | T1110.003 |
 
 Hiçbir eşik kodda sabit değil; tümü [`config/default.yaml`](config/default.yaml)
 içinde ve konfigürasyon parmak izine giriyor.
@@ -472,7 +475,7 @@ veri ve ayar, bayt düzeyinde aynı dosyayı verir.
 
 ### Yeni kural eklemek
 
-Bir dosya ve bir konfig satırı. P-6 eklenirken çekirdekte değişen satır sayısı:
+Bir dosya ve bir konfig satırı. P-6, P-8 ve P-9 eklenirken çekirdekte değişen satır sayısı:
 **sıfır**.
 
 ```python
@@ -530,11 +533,11 @@ mimari karar (ADR-1 … ADR-16) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 471 test
-pytest -m unit                              # 271 (Hypothesis özellik testleri dahil)
+pytest                                      # 502 test
+pytest -m unit                              # 301 (Hypothesis özellik testleri dahil)
 pytest -m integration                       # 171
 pytest -m e2e                               # 7  (AC-1 … AC-6)
-pytest -m quality -s                        # 22 (senaryo kütüphanesi, ölçekte kalite, eşikler)
+pytest -m quality -s                        # 23 (senaryo kütüphanesi, ölçekte kalite, eşikler)
 python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
 pytest --cov=phantom_core --cov-fail-under=85
 mypy && ruff check src tests scripts
@@ -568,7 +571,7 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-16 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 32 kayıt, **27'sı ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 34 kayıt, **29'sı ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [docs/ESIKLER.md](docs/ESIKLER.md) | Her tespit eşiğinin ölçülmüş gerekçesi; koddan üretilir |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |

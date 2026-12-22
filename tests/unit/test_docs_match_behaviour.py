@@ -163,16 +163,20 @@ def test_architecture_config_excerpt_matches_the_real_config() -> None:
 def test_headline_precision_matches_the_benchmark_table() -> None:
     """The README headline quotes the scale benchmark, not only the scenario ceiling.
 
-    The benchmark takes about 30 s for five seeds, so it is not re-run here; the
+    The benchmark takes minutes for twenty seeds, so it is not re-run here; the
     headline is checked against the per-seed table in TEST_REPORT, which is the
     benchmark's recorded output.
     """
     report = (ROOT / "TEST_REPORT.md").read_text(encoding="utf-8")
     section = report.split("### 9.1", 1)[1].split("###", 1)[0]
     rows = re.findall(
-        r"^\| (\d+) \| [\d.]+ \| [\d.]+ \| (\d+) \| (\d+) \| ([\d.]+) \|", section, re.MULTILINE
+        r"^\| (\d+) \| (\d+) \| (\d+) \| [^|]+ \| ([\d.]+) \|", section, re.MULTILINE
     )
-    assert len(rows) == 5, "TEST_REPORT 9.1 should list five seeds"
+    # Five seeds once gave 0.79 where twenty give 0.68 (AIL-034).
+    assert [int(seed) for seed, *_ in rows] == list(range(1, 21))
+    for _, right, wrong, precision in rows:
+        found = int(right) + int(wrong)
+        assert float(precision) == round(int(right) / found, 3)
     precisions = [float(p) for *_, p in rows]
 
     headline = re.search(r"^\| \*\*Tespit kalitesi\*\* \|(.+)\|$", README, re.MULTILINE)
