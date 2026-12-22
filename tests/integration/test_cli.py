@@ -84,6 +84,16 @@ def test_fail_on_returns_a_non_zero_exit_for_gating(
     assert code == EXIT_FINDINGS
 
 
+def test_a_file_without_one_valid_record_is_not_a_clean_result(
+    database: Path, acceptance_csv: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A CSV read as JSON gave "0 findings, exit 0": a gate would have let it pass."""
+    command = ["analyze", str(acceptance_csv), "--format", "json"]
+    assert _run(*command, database=database) == EXIT_OK
+    assert "nothing was analysed" in capsys.readouterr().err
+    assert _run(*command, "--fail-on", "critical", database=database) == EXIT_ERROR
+
+
 def test_fail_on_above_the_highest_finding_still_succeeds(
     database: Path, acceptance_csv: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -269,6 +269,12 @@ def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
         if plugin_run.error:
             _say(f"plugin {plugin_run.plugin} failed: {plugin_run.error}", file=sys.stderr)
 
+    # "No findings" is only an answer if something was looked at. A gate in a
+    # pipeline must not pass because the format was wrong (AIL-042).
+    if not result.ingest.valid_count:
+        _say("no valid record: nothing was analysed; check the file and --format", file=sys.stderr)
+        if args.fail_on:
+            return EXIT_ERROR
     if args.fail_on:
         cutoff = LEVEL_ORDER.index(args.fail_on)
         for finding in result.findings:

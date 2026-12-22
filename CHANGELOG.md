@@ -1,340 +1,310 @@
 # CHANGELOG
 
-Bu projenin tüm önemli değişiklikleri bu dosyada tutulur.
-Biçim [Keep a Changelog](https://keepachangelog.com/) esas alınarak,
-sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/) and the versions follow
+[Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.18.0] - 2026-12-23
+
+### Added
+- **Metrics for Prometheus (EK-25, ADR-19):** `/metrics` with requests, jobs, stages of an analysis, records
+  read and rejected, findings per rule and level, and the database. No value from an event file is ever a
+  label. `docker-compose.monitoring.yml` adds Prometheus with six tested alerts and Grafana with a dashboard
+  of 12 panels; CI starts all of it and runs every query
+
+### Changed
+- **The project speaks English:** panel, command line, PDF report, AI explanation and all documents. The
+  README keeps a short summary in Turkish. `TESLIM.md` is now `DELIVERY.md`, `docs/ESIKLER.md` is
+  `docs/THRESHOLDS.md` and `docs/TEKNIK_RAPOR.pdf` is `docs/TECHNICAL_REPORT.pdf`
+- The AI explanation was tried again with the three real models, because its prompt and its check changed
+  with the language (AIL-043)
 
 ### Security
-- CI: bütün işlerde salt okunur token, GitHub eylemleri commit kimliğine sabit,
-  checkout token'ı diskte bırakılmıyor. Eksik `permissions` bloğunu CIWarden buldu;
-  aynı araç artık her push'ta iş akışlarını denetliyor
+- CI: read-only token in every job, GitHub actions pinned to commits, the checkout token is not left on disk.
+  [CIWarden](https://github.com/cagri-yalcin/ciwarden) found the missing `permissions` block and now checks the
+  workflows on every push
 
-## [0.17.0] — 2026-12-22
+## [0.17.0] - 2026-12-22
 
 ### Fixed
-- AI açıklamasını denetleyen kod birime bitişik sayıları ("180s") görmüyordu: doğru
-  yanıtları işaretliyor, uydurma "99s"yi kaçırıyordu
-- Model yanıtının uzunluk sınırı yoktu; varsayılan süre (30 sn) ekran kartsız makinede yetmiyordu
+- The check of the AI explanation did not see numbers that touch their unit ("180s"): it marked right answers
+  and missed an invented "99s"
+- There was no limit on the length of a model's answer, and the default timeout (30 s) was too short for a
+  machine without a graphics card
 
 ### Changed
-- Puanı en çok yükselten katkılar modele hazır sıralı verilir
+- The contributions that raised the score most are given to the model already ranked
 
 ### Added
-- `real-model.yml` ve `scripts/try_real_model.py`: açıklama üç gerçek modelle denendi (EK-24)
-- `TESLIM.md`: rehberin her maddesi ve kanıtının yeri; bağlantıları bir test denetler
-- `docs/DEMO.mp4`: v0.16.0 ile kaydedilmiş 4 dk 35 sn'lik demo
+- `real-model.yml` and `scripts/try_real_model.py`: the explanation was tried with three real models (EK-24)
+- A delivery page: every item of the guide and where its evidence is; a test checks its links
+- `docs/DEMO.mp4`: a demo of 4 min 35 s, recorded with v0.16.0
 
-## [0.16.0] — 2026-12-22
+## [0.16.0] - 2026-12-22
 
 ### Added
-- **PostgreSQL desteği** (`--db postgresql://…`, `[postgres]` eki,
-  `docker-compose.postgres.yml`). SQLite varsayılan kalır (EK-22, ADR-18)
-- `phantom-core plugins new` ve `plugins check`: kuralı kendi paketinde yazma araçları (EK-23)
-- CI: entegrasyon ve kabul testleri PostgreSQL 16'da; ayrı paketteki kural; PostgreSQL'li compose
+- **PostgreSQL support** (`--db postgresql://…`, the `[postgres]` extra, `docker-compose.postgres.yml`). SQLite
+  stays the default (EK-22, ADR-18)
+- `phantom-core plugins new` and `plugins check`: tools for writing a rule in its own package (EK-23)
+- CI: integration and acceptance tests on PostgreSQL 16; a rule in a separate package; compose with PostgreSQL
 
 ### Fixed
-- Aynı anda başlayan iki aynı analizden biri `UNIQUE constraint failed` ile çöküyordu
-- `PHANTOM_CORE_DB` ve `storage.database_url` belgeliydi ama hiçbir kod okumuyordu
-- Kurulan bir eklenti yerleşik bir kuralın kimliğini alıp onu sessizce değiştirebiliyordu
-- AI günlüğünde 18 kayıtta gerçek commit ve test sonucu eksikti; artık bir test denetliyor
+- Of two identical analyses started at the same moment, one crashed with `UNIQUE constraint failed`
+- `PHANTOM_CORE_DB` and `storage.database_url` were documented, but no code read them
+- An installed plugin could take the id of a built-in rule and replace it silently
+- 18 entries of the AI log had no real commit and test result; a test checks that now
 
 ### Changed
-- Docker imajı veritabanı yolunu `PHANTOM_CORE_DB`'den alır
+- The Docker image takes the database path from `PHANTOM_CORE_DB`
 
-## [0.15.0] — 2026-12-22
+## [0.15.0] - 2026-12-22
 
 ### Added
-- P-1 bulgularında ön değerlendirme: hataların arasında başarılı giriş varsa "yazım
-  hatası olabilir" işareti. JSON, CSV, PDF, API, `triage list` ve panelde; panelde
-  gizleme kutusu. Bulgu ve puan değişmez (EK-21, ADR-17)
-- `benchmark.py --retry-rate`: sonucun üretecin temel varsayımına ne kadar bağlı
-  olduğunu ölçer. Yanılanların yarısı giremezse precision 0,12'ye iner (TEST_REPORT 9.3)
+- A triage hint on P-1 findings: "possibly a typing mistake" if there is a successful login between the
+  failures. In JSON, CSV, PDF, API, `triage list` and the panel, with a box to hide them. Findings and scores do
+  not change (EK-21, ADR-17)
+- `benchmark.py --retry-rate` measures how much the result depends on the main assumption of the generator. If
+  half of those who mistype do not get in, precision falls to 0.12 (TEST_REPORT 9.3)
 
 ### Changed
-- CSV raporuna `hint` sütunu eklendi (son sütun)
+- A `hint` column in the CSV report (the last one)
 
-## [0.14.0] — 2026-12-22
+## [0.14.0] - 2026-12-22
 
 ### Added
-- Yeni kural **P-8** `account_pressure`: bir hesabın başarısız girişlerini bütün
-  varlıklarda toplayarak sayar (EK-20)
-- Yeni kural **P-9** `slow_spray`: saatlere yayılmış parola püskürtme. Parolasını yanlış
-  yazıp sonra giren kişileri saymaz
-- Üç etiketli senaryo; biri yoğun bir pazartesi sabahının sessiz kalması gereken hali.
-  Çekirdekte değişen satır yok, 20 sentetik günde iki kuraldan yanlış alarm yok
+- New rule **P-8** `account_pressure`: adds up the failed logins of one account over all assets (EK-20)
+- New rule **P-9** `slow_spray`: password spraying spread over hours. People who mistype and get in afterwards are
+  not counted
+- Three labelled scenarios; one is a busy Monday morning that has to stay quiet. No line of the core changed, and
+  the two rules gave no false alarm on 20 synthetic days
 
 ### Fixed
-- **Ölçekte tespit rakamı düzeltildi:** precision ortalama 0,79 → **0,68**, yanlış alarm
-  0-4 → **0-9**. Önceki değer 5 tohuma dayanıyordu, şimdi 20 (AIL-034)
+- **The detection figure at scale was corrected:** mean precision 0.79 → **0.68**, false alarms 0-4 → **0-9**. The
+  earlier value rested on 5 seeds, this one on 20 (AIL-034)
 
-## [0.13.0] — 2026-12-22
+## [0.13.0] - 2026-12-22
 
 ### Added
-- **Eşik duyarlılığı (ADR-16, EK-19):** `phantom-core sensitivity DOSYA` her tespit
-  eşiği için "yakınındaki hangi değerde bir bulgu kaybolur ya da eklenir"
-  sorusunu kendi verinizde yanıtlar; hiçbir şey kaydetmez
-- `docs/ESIKLER.md` ve onu üreten `scripts/threshold_report.py`: her varsayılanın
-  neden orada durduğu, etiketli senaryolarda ve 60 bin olayda ölçülerek
-- Dört yeni etiketli senaryo (`threshold_*`). İki ayar
-  (`spray_benign_success_ratio`, `lateral_rare_max_accesses`) o güne kadar hiçbir
-  senaryoda etkisizdi, yani ölçülmüyordu (AIL-032). Varsayılanlar değişmedi
-- CI denetimi: her eşik senaryolarda en iyi değerlerden biri olmalı, yalnızca o
-  tek değerde çalışmamalı ve en az bir senaryoda fark yaratmalı
+- **Threshold sensitivity (ADR-16, EK-19):** `phantom-core sensitivity FILE` answers on your own data, for every
+  detection threshold, "at which value nearby does a finding disappear or appear?"; it saves nothing
+- `docs/THRESHOLDS.md` and the script that writes it, `scripts/threshold_report.py`: why each default is where it
+  is, measured on labelled scenarios and 60 thousand events
+- Four new labelled scenarios (`threshold_*`). Two settings (`spray_benign_success_ratio`,
+  `lateral_rare_max_accesses`) had made no difference in any scenario until then, so they were not measured
+  (AIL-032). The defaults did not change
+- A check in CI: every threshold must be among the best values on the scenarios, must not work at that one value
+  only, and must make a difference in at least one scenario
 
 ### Fixed
-- README ve teknik rapordaki integration testi sayısı eski kalmıştı (157 → 171)
+- The number of integration tests in the README and the technical report was out of date (157 → 171)
 
-## [0.12.0] — 2026-12-22
+## [0.12.0] - 2026-12-22
 
 ### Added
-- **Kanıt zaman çizelgesi (EK-18):** `…/findings/{id}/evidence`, `phantom-core
-  evidence`, panelde varlık başına bir şerit ve olay tablosu. Önceden yalnızca
-  olay kimlikleri görünüyordu
+- **Evidence timeline (EK-18):** `…/findings/{id}/evidence`, `phantom-core evidence`, and in the panel one lane per
+  asset and a table of events. Before that only event ids were visible
 
 ### Security
-- Logdan gelen aktör ve varlık adları CLI'da ham yazdırılıyordu: içindeki bir
-  kaçış dizisi ekranı silebilir ya da sahte bir satır çizebilirdi. `diff` ve
-  `explain` de etkileniyordu. Artık bütün insan çıktısı tek işlevden geçer (AIL-031)
+- Actor and asset names from the log were printed raw by the CLI: an escape sequence in one could clear the screen or
+  draw a false line. `diff` and `explain` were affected too. All output for people now goes through one function
+  (AIL-031)
 
-## [0.11.0] — 2026-12-22
+## [0.11.0] - 2026-12-22
 
 ### Added
-- **Analist kararı (ADR-15, EK-17):** bulguya "gerçek tehdit" / "yanlış alarm" ve
-  gerekçe; `…/findings/{id}/decisions`, `/api/v1/triage/summary`, `phantom-core
-  triage set|list|history|summary`, panelde karar bölümü. Puanı, parmak izini ve
-  raporları değiştirmez; yeniden çalıştırmada korunur; aynı olay kimliklerini
-  kullanan başka veriye taşınmaz (AIL-030)
+- **Analyst decisions (ADR-15, EK-17):** "real threat" / "false alarm" and a reason on a finding;
+  `…/findings/{id}/decisions`, `/api/v1/triage/summary`, `phantom-core triage set|list|history|summary`, and a
+  section in the panel. A decision does not change score, fingerprint or reports; it survives a new run and does not
+  move to other data with the same event ids (AIL-030)
 
 ### Security
-- Yazma isteği yapan her uç artık varsayılan olarak `analyst` rolü ister. Önceki
-  kural yalnızca `POST /api/v1/analyses` yolunu tanıyordu; eklenen her yeni yazma
-  ucu viewer'a açık kalırdı
+- Every path that writes now needs the `analyst` role by default. The earlier rule knew only
+  `POST /api/v1/analyses`, so every new writing path would have been open to a viewer
 
-## [0.10.0] — 2026-12-21
+## [0.10.0] - 2026-12-21
 
 ### Added
-- **AI destekli açıklama (ADR-14, EK-16):** `GET …/findings/{id}/explanation`,
-  panelde "Açıkla", `phantom-core explain`. Varsayılan kural tabanlı; `explain`
-  açıkken yalnızca yerel (loopback) Ollama uyumlu model. Çıktıdaki sayılar,
-  kimlikler ve puan iddiası bulguyla doğrulanır; puanı ve parmak izini asla
-  değiştirmez. Rehberin önerdiği yedi ek maddenin yedisi de tamam
+- **AI-assisted explanation (ADR-14, EK-16):** `GET …/findings/{id}/explanation`, a button in the panel,
+  `phantom-core explain`. Rule-based by default; with `explain` on, only a local (loopback) model that speaks the
+  Ollama API. Numbers, ids and the score claim in the output are compared with the finding; the score and the
+  fingerprint never change. All seven extras suggested by the guide are now done
 
 ### Fixed
-- Kuyruktaki iş `GET` ile 404 dönüyordu; veri okunmadan başarısız olan iş hiç
-  görünmüyordu; yeniden başlatmada kuyruktaki iş iz bırakmadan kayboluyordu.
-  Yeni `jobs` tablosu işi kimliği verildiği anda kaydeder (AIL-028)
+- `GET` returned 404 for a job in the queue; a job that failed before the data was read never appeared; a restart
+  lost queued jobs without a trace. The new table `jobs` records a job the moment it gets its id (AIL-028)
 
 ### Changed
-- Parmak izinin konfigürasyon özeti artık `api`, `logging`, `storage` ve
-  `explain` bölümlerini kapsamaz: API anahtarlarını ya da hata ayıklama logunu
-  açmak farklı bir analiz değildir. Eski çalıştırmaların `config_hash` değeri
-  bu sürümle üretilenlerle eşleşmez (AIL-027)
+- The configuration digest in the fingerprint no longer covers `api`, `logging`, `storage` and `explain`: switching on
+  API keys or debug logging is not a different analysis. The `config_hash` of older runs does not match those of this
+  version (AIL-027)
 
-## [0.9.0] — 2026-12-21
+## [0.9.0] - 2026-12-21
 
 ### Added
-- **PDF rapor (EK-15):** `--report pdf --out FILE`, `?format=pdf`, panelde "PDF
-  rapor". Özet, parmak izi, puana göre bulgu tablosu, en yüksek puanlı 25 bulgu
-  için katkı çubukları ve gerekçeler, eklenti durumları. Aynı çalıştırma aynı
-  baytları üretir. `pip install "phantom-core[pdf]"`; DejaVu fontları pakette
-  (Türkçe karakterler için)
-- Docker imajı ve kilit dosyası `[pdf]` ekiyle; CI duman testi PDF indirir
+- **PDF report (EK-15):** `--report pdf --out FILE`, `?format=pdf`, and in the panel. Summary, fingerprint, findings by
+  score, contribution bars and reasons for the 25 highest scores, state of the plugins. The same run gives the same
+  bytes. `pip install "phantom-core[pdf]"`; the DejaVu fonts are part of the package
+- Docker image and lock file with the `[pdf]` extra; the smoke test in CI downloads a PDF
 
 ### Security
-- PDF raporunda girdiden gelen metin XML-kaçışlanır: reportlab'ın `<img>`
-  etiketi diskten dosya okuyabiliyordu (AIL-026)
+- Text from the input is XML-escaped in the PDF report: reportlab's `<img>` tag could read a file from disk (AIL-026)
 
-## [0.8.0] — 2026-12-21
+## [0.8.0] - 2026-12-21
 
 ### Security
-- **API anahtarları ve roller (ADR-13, EK-14):** `viewer` okur, `analyst` analiz
-  başlatır, `admin` `config_overrides` gönderir. Varsayılan kapalı
-  (`api.auth.enabled`, `serve --auth`). Sırrın yalnızca SHA-256'sı saklanır,
-  karşılaştırma sabit sürede yapılır, anahtar loglanmaz, dakikada 10 hatadan
-  sonra `429`. `phantom-core keys create|list|revoke`; `GET /api/v1/whoami`;
-  panelde anahtar girişi ve role göre pasif düğme
-- `serve`, anahtarlar kapalıyken loopback dışına dinlemeyi reddeder;
-  `--allow-unauthenticated` açık tercih. Docker imajı bu bayrakla başlar ve portu
-  yalnızca ana makinenin loopback'inde yayınlar
-- DNS rebinding: API yalnızca `api.allowed_hosts` içindeki Host adlarına cevap
-  verir (varsayılan loopback); diğerleri `400 HOST_NOT_ALLOWED`. `serve
-  --allow-host NAME` eklendi
-- `docker-compose.yml` portu yalnızca `127.0.0.1` üzerinde yayınlar
-- CSV raporunda formül enjeksiyonu engellendi (OWASP "CSV Injection")
-- API `config_overrides` yalnızca `api.allowed_overrides` listesindeki ayarları
-  aralığı içinde kabul eder; diğerleri `400 OVERRIDE_NOT_ALLOWED`
+- **API keys and roles (ADR-13, EK-14):** `viewer` reads, `analyst` starts analyses, `admin` sends `config_overrides`. Off
+  by default (`api.auth.enabled`, `serve --auth`). Only the SHA-256 of the secret is stored, comparison takes constant
+  time, the key is not logged, `429` after 10 failures in a minute. `phantom-core keys create|list|revoke`;
+  `GET /api/v1/whoami`; a key field in the panel and a button that is disabled by role
+- Without keys, `serve` refuses to listen outside loopback; `--allow-unauthenticated` is an explicit choice. The Docker
+  image starts with that flag and publishes its port only on the loopback of the host
+- DNS rebinding: the API answers only to Host names in `api.allowed_hosts` (default: loopback); others get
+  `400 HOST_NOT_ALLOWED`. New: `serve --allow-host NAME`
+- `docker-compose.yml` publishes the port only on `127.0.0.1`
+- Formula injection in the CSV report is prevented (OWASP "CSV Injection")
+- `config_overrides` accepts only settings in `api.allowed_overrides`, within their range; others get
+  `400 OVERRIDE_NOT_ALLOWED`
 
 ### Changed
-- README'nin tespit kalitesi satırı önce ölçekteki ölçümü (precision ort. 0,79)
-  söyler; 11 senaryodaki F1 1.000 kütüphanenin tavanı olarak etiketli
+- The line about detection quality in the README names the measurement at scale first; F1 1.000 on 11 scenarios is
+  labelled as the ceiling of the library
 
 ### Added
-- Bulgulara MITRE ATT&CK etiketi: JSON raporu ve API'de `attack`, CSV'de
-  `attack_techniques` sütunu, panelde seçili bulgunun teknikleri
-- `--report attack-layer` / `?format=attack-layer`: bulguların tekniklerini
-  MITRE ATT&CK Navigator katmanı (biçim 4.5) olarak verir
-- `scripts/fetch_ait.py`: AIT veri setini indirir, Zenodo MD5'iyle doğrular,
-  yalnızca `auth.log` dosyalarını etiketleriyle `data/external/ait/` altına çıkarır
-- `docs/TEKNIK_RAPOR.pdf` ve onu üreten `scripts/build_report.py`: sürüm, commit
-  ve rehber örneğinin puan tablosu koddan alınır, elle yazılmaz
-## [0.7.0] — 2026-12-21
+- MITRE ATT&CK labels on findings: `attack` in JSON and the API, `attack_techniques` in CSV, techniques of the selected
+  finding in the panel
+- `--report attack-layer` / `?format=attack-layer`: the techniques of the findings as a MITRE ATT&CK Navigator layer
+  (format 4.5)
+- `scripts/fetch_ait.py`: downloads the AIT data set, checks it against the MD5 from Zenodo and extracts only the
+  `auth.log` files with their labels to `data/external/ait/`
+- The technical report and `scripts/build_report.py`, which writes it: version, commit and the score table of the
+  guide's example come from the code, not from hand
+
+## [0.7.0] - 2026-12-21
 
 ### Added
-- **`auth.log` adaptörü (EK-6):** sshd ve sudo satırlarını sözleşmeye çevirip
-  aynı doğrulayıcıdan geçirir. ISO 8601 ve RFC 3164 damgaları; `--format sshd`,
-  `--year`, `--tz`; API'de `type: "sshd"`. Sentetik örnekler `data/samples/auth*.log`
-- ADR-12: yılsız/dilimsiz syslog damgası tahmin edilmez
-- Hypothesis özellik testleri (`tests/unit/test_properties.py`)
-- Doküman = davranış testleri: README ve ARCHITECTURE'daki sayılar, uç noktalar,
-  kurallar ve konfig alıntısı kodla karşılaştırılır
-- `scripts/generate_benchmark_data.py`: başka projelere kopyalanabilen, yalnızca
-  stdlib kullanan, etiketli benchmark üreteci; `benchmark.py` artık bunu kullanıyor
-- `requirements/runtime.lock`: Docker imajı sabit sürümlerden kurulur
+- **`auth.log` adapter (EK-6):** turns sshd and sudo lines into the contract and sends them through the same validator.
+  ISO 8601 and RFC 3164 stamps; `--format sshd`, `--year`, `--tz`; `type: "sshd"` in the API. Synthetic samples in
+  `data/samples/auth*.log`
+- ADR-12: a syslog stamp without year or zone is not guessed
+- Property tests with Hypothesis (`tests/unit/test_properties.py`)
+- Tests that the documents are true: numbers, paths, rules and the quoted configuration in README and ARCHITECTURE are
+  compared with the code
+- `scripts/generate_benchmark_data.py`: a labelled benchmark generator that uses only the stdlib and can be copied into other
+  projects; `benchmark.py` uses it too
+- `requirements/runtime.lock`: the Docker image installs pinned versions
 
 ### Changed
-- `AI_USAGE_LOG.md` ve `AI_GUIDELINES.md`: AI'ın bu projede fiilen nasıl
-  kullanıldığı düzeltildi (AIL-019)
-- ARCHITECTURE §12 konfig alıntısı gerçek konfigden üretildi
-- Paket lisans metadatası SPDX ifadesine geçti (`setuptools>=77`); Windows'ta
-  IANA saat dilimleri için `tzdata`
+- `AI_USAGE_LOG.md` and `AI_GUIDELINES.md` now describe how the AI was really used in this project (AIL-019)
+- The configuration quoted in ARCHITECTURE section 12 is taken from the real one
+- Licence metadata as an SPDX expression (`setuptools>=77`); `tzdata` for IANA time zones on Windows
 
-## [0.6.0] — 2026-12-21
+## [0.6.0] - 2026-12-21
 
 ### Added
-- `scripts/benchmark.py`: sabit tohumlu, 100 bin olaylık gerçekçi bir gün ve
-  içine gömülmüş 4 saldırı. Süre, doğru ve yanlış alarm, precision ve sıralama
-  ölçülüyor. **NFR-3 karşılandı:** ortalama 5,4 sn
-- `rule_prior` — sekizinci risk katkısı: kural başına yapılandırılmış örüntü
-  önceliği (ADR-11)
-- `tests/quality/test_scale_quality.py`: ölçekte kalite için CI regresyon koruması
-- `distinct_value_windows` / `distinct_asset_windows` pencere yardımcıları
+- `scripts/benchmark.py`: a realistic day of 100 thousand events with a fixed seed and 4 planted attacks. It measures time, true
+  and false alarms, precision and ranking. **NFR-3 met:** 5.4 s on average
+- `rule_prior`, the eighth contribution: a configured prior per rule (ADR-11)
+- `tests/quality/test_scale_quality.py`: guards quality at scale in CI
+- Window helpers `distinct_value_windows` / `distinct_asset_windows`
 
 ### Changed
-- **Olay grafiği:** varlık kenarları yalnızca başarısız girişler arasında
-  kuruluyor. 100 bin olayda en büyük incident 91.415 → 79 (ADR-9)
-- **P-2 yatay hareket:** 10 dakika içinde, o aktör için **nadir** olan ≥3
-  varlığa erişim. 100 bin olayda yanlış alarm 598 → 0 (ADR-10)
-- Pozitif katkı bütçesi 100 → 125, `S_max` puanı 89,16 → 93,78; τ değişmedi
-- Rehberin çalışılmış örneği değişmedi (55,46), çünkü P-1'in önceliği 0
+- **Event graph:** asset edges only between failed logins. The largest incident in 100 thousand events went from 91,415 to 79 (ADR-9)
+- **P-2 lateral movement:** reaching ≥3 assets that are **rare** for the actor within 10 minutes. False alarms in 100 thousand events
+  went from 598 to 0 (ADR-10)
+- The largest positive sum of contributions went from 100 to 125 and the score at `S_max` from 89.16 to 93.78; τ did not change
+- The worked example of the guide did not change (55.46), because P-1 has a prior of 0
 
 ### Measured
-- 100 bin olay, 5 tohum: 4/4 saldırı her seferde yakalandı; yanlış alarm 0-4;
-  ortalama precision 0,79. Aynı veride başlangıç durumu: 600 yanlış alarm,
-  precision 0,01
+- 100 thousand events, 5 seeds: 4 of 4 attacks every time; 0-4 false alarms; mean precision 0.79. The same data at the start: 600 false
+  alarms, precision 0.01
 
-## [0.5.0] — 2026-12-21
+## [0.5.0] - 2026-12-21
 
 ### Added
-- **Web paneli** (`/dashboard`): çalıştırmalar, sayımlar, bulgular, seçili
-  bulgunun 7 katkısının işaretli çubuk grafiği ve gerekçeleri, olay zincirleri,
-  reddedilen kayıtlar, iki çalıştırma arasındaki fark ve farkın kaynağı.
-  Harici bağımlılık yok: CDN, çerçeve ve derleme adımı kullanılmıyor.
-- `GET /api/v1/sources`: izinli dizinlerdeki olay dosyaları
-- Kaynak dosya izin listesi (`api.allowed_source_dirs`, ADR-8). Yol önce
-  çözümleniyor, `../` ve dışarı işaret eden sembolik bağlar `SOURCE_FORBIDDEN`
-  (403) ile reddediliyor
-- Güvenlik başlıkları: sıkı CSP (`unsafe-inline` yok), `X-Frame-Options`,
-  `X-Content-Type-Options`, `Referrer-Policy`
-- `data/samples/demo.json` ve `scripts/build_demo_dataset.py`: 11 senaryo tek
-  akışta, 9 bulgu
-- 18 yeni test: panel servisi, güvenlik başlıkları, izin listesi, yol
-  geçişi, sembolik bağ, XSS hijyeni, sürüm tutarlılığı
+- **Web panel** (`/dashboard`): runs, counts, findings, a signed bar chart of the contributions of the selected finding with their
+  reasons, incidents, rejected records, the difference between two runs and its cause. No external dependency: no CDN, framework or build
+  step
+- `GET /api/v1/sources`: event files in the allowed folders
+- An allow-list for source files (`api.allowed_source_dirs`, ADR-8). The path is resolved first; `../` and symbolic links that lead outside
+  get `SOURCE_FORBIDDEN` (403)
+- Security headers: strict CSP (no `unsafe-inline`), `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`
+- `data/samples/demo.json` and `scripts/build_demo_dataset.py`: 11 scenarios in one stream, 9 findings
+- 18 new tests: serving the panel, security headers, allow-list, path traversal, symbolic links, XSS hygiene, consistent version
 
 ### Changed
-- Sürüm numaraları hizalandı: `pyproject.toml` 0.1.0 ve paket 0.2.0 idi, artık
-  ikisi de 0.5.0; bir test ikisinin eşit kalmasını zorluyor (AIL-015)
-- SECURITY.md'deki "dosya yolu güveni" sınırlaması kapatıldı
+- Version numbers aligned: `pyproject.toml` said 0.1.0 and the package 0.2.0; both are 0.5.0 now and a test keeps them equal (AIL-015)
+- The limitation "trust in the file path" in SECURITY.md is closed
 
-## [0.4.0] — 2026-12-21
+## [0.4.0] - 2026-12-21
 
-### Added — Faz 03 (çekirdek)
-- Domain tipleri: `Event`, `Finding`, `Incident`, `RiskScore`, `Contribution`,
-  `RunMeta`, `Fingerprint` — tümü değişmez (frozen)
-- `DataCollector`: şema doğrulama, UTC normalleştirme, tekilleştirme; bir kaydın
-  **her** ihlal sebebini raporlar
-- CSV ve JSON okuyucular (JSON dizi ve JSON Lines); 512 MiB girdi sınırı
-- `GraphCorrelator`: olay grafiği, union-find oturumlama, P-2 yatay hareket,
-  P-3 püskürtme, P-4 ele geçirme zinciri
-- `ExplainableRiskModel`: 7 adlandırılmış katkı, doygunluk sınırlaması,
-  şablondan üretilen deterministik gerekçeler
-- Eklentiler: `failed_login_threshold` (P-1), `post_access_activity` (P-5)
-- `SqliteAnalysisRepository`: 12 tablo, idempotent yazım, Welford taban çizgisi
-- Merkezi JSON loglama; CLI (`analyze`, `runs`, `diff`, `plugins`, `serve`)
+### Added in phase 03 (core)
+- Domain types: `Event`, `Finding`, `Incident`, `RiskScore`, `Contribution`, `RunMeta`, `Fingerprint`, all immutable (frozen)
+- `DataCollector`: schema validation, normalisation to UTC, removing duplicates; reports **every** reason why a record is invalid
+- CSV and JSON readers (JSON array and JSON Lines); input limit of 512 MiB
+- `GraphCorrelator`: event graph, union-find, P-2 lateral movement, P-3 spraying, P-4 compromise chain
+- `ExplainableRiskModel`: 7 named contributions, bounding by saturation, deterministic reasons from templates
+- Plugins: `failed_login_threshold` (P-1), `post_access_activity` (P-5)
+- `SqliteAnalysisRepository`: 12 tables, idempotent writes, Welford baseline
+- Central JSON logging; CLI (`analyze`, `runs`, `diff`, `plugins`, `serve`)
 
-### Added — Faz 04 (entegrasyon)
-- FastAPI tabanlı REST API; 9 uç, yapılandırılmış hata sözleşmesi
-- `AsyncioJobQueue`: süreç içi iş kuyruğu, veritabanında kalıcı durum,
-  orphan kurtarma
-- JSON ve CSV rapor yazıcıları
-- Çalıştırma parmak izi (5 bileşen) ve `runs diff` ile fark atfetme
-- Çok aşamalı Dockerfile (root olmayan kullanıcı) ve docker-compose
+### Added in phase 04 (integration)
+- REST API on FastAPI; 9 paths, structured error contract
+- `AsyncioJobQueue`: job queue inside the process, state kept in the database, orphan recovery
+- JSON and CSV report writers
+- Fingerprint of a run (5 parts) and `runs diff`, which names the cause of a difference
+- Multi-stage Dockerfile (user that is not root) and docker-compose
 
-### Added — Faz 05 (kalite ve güvenlik)
-- 168 test: 113 birim, 44 entegrasyon, 7 kabul, 4 kalite ölçümü
-- Eklenti uyum test takımı (EK-5): her eklenti determinizm, saflık, kanıt
-  bütünlüğü ve izolasyon testlerini geçmek zorunda
-- Bağımlılık sınırı testleri: ADR-1 artık iddia değil, kontrol
-- Tespit kalitesi ölçüm düzeneği (EK-4): 11 etiketli senaryo, precision/recall/F1
-- GitHub Actions: Ubuntu + Windows × Python 3.10/3.13, statik analiz, CLI kabul
-  doğrulaması, Docker duman testi
+### Added in phase 05 (quality and security)
+- 168 tests: 113 unit, 44 integration, 7 acceptance, 4 quality measurements
+- Conformance suite for plugins (EK-5): every plugin must pass tests for determinism, purity, intact evidence and isolation
+- Tests for dependency boundaries: ADR-1 is a check now, not a claim
+- Measurement of detection quality (EK-4): 11 labelled scenarios, precision/recall/F1
+- GitHub Actions: Ubuntu + Windows × Python 3.10/3.13, static analysis, acceptance through the CLI, Docker smoke test
 - `SECURITY.md`, `TEST_REPORT.md`
-- Yeni kural **P-6** `sustained_pressure`: uzun pencereli süreklilik tespiti
-- Yeni kural **P-7**: filo çapında püskürtme (≥8 aktör, ≥2 varlık)
-- Paylaşılan terminal bastırma sezgiseli: başarısız aktörlerin ≥%60'ı sonradan
-  başarılı olursa P-3/P-7 susar
+- New rule **P-6** `sustained_pressure`: persistence over a long window
+- New rule **P-7**: a spray across the fleet (≥8 actors, ≥2 assets)
+- Suppression for shared terminals: if ≥60% of the failing actors succeed afterwards, P-3 and P-7 stay quiet
 
 ### Changed
-- `create_run` artık `INSERT OR REPLACE` yerine upsert kullanıyor (AIL-010)
-- Kayan pencere kümeleri yalnızca gerçek çakışmada birleşiyor (AIL-009)
-- Taban çizgisi öğrenmesi varsayılan olarak kapalı; açıkken parmak izine giriyor
-  (ADR-7, AIL-007)
+- `create_run` uses an upsert instead of `INSERT OR REPLACE` (AIL-010)
+- Sliding window clusters merge only when they really overlap (AIL-009)
+- Learning a baseline is off by default and enters the fingerprint when on (ADR-7, AIL-007)
 - `risk.tau` 60.0 → 45.0 (AIL-005)
-- P-1 korelatörden `failed_login_threshold` eklentisine taşındı (AIL-008)
-- Pencere yardımcıları `correlate` paketinden `domain/windows.py` içine taşındı,
-  böylece eklenti sözleşmesi fiilen de doğru (AIL-008)
+- P-1 moved from the correlator to the plugin `failed_login_threshold` (AIL-008)
+- Window helpers moved from the package `correlate` to `domain/windows.py`, so the plugin contract holds in practice too (AIL-008)
 
 ### Fixed
-- İş kuyruğunda çift `task_done()` çağrısı (AIL-011)
-- `mypy --strict` altındaki 22 tip hatası; konfigürasyon dönüştürücüleri tipli
-  hale getirildi
+- `task_done()` was called twice in the job queue (AIL-011)
+- 22 type errors under `mypy --strict`; the configuration converters are typed
 
 ### Measured
-- Satır kapsamı %90 (eşik %85)
-- Tespit kalitesi: precision 1.000, recall 1.000, F1 1.000 — ilk ölçüm 0.824 idi;
-  üç boşluk kapatıldı (TEST_REPORT bölüm 5.2)
+- Line coverage 90% (threshold 85%)
+- Detection quality: precision 1.000, recall 1.000, F1 1.000. The first measurement was 0.824; three gaps were closed (TEST_REPORT
+  section 5.2)
 
-## [0.1.0 – 0.3.0] — 2026-12-21 · Faz 01–02 (planlama ve tasarım)
+## [0.1.0 to 0.3.0] - 2026-12-21, phases 01-02 (planning and design)
 
-Bu maddeler sürüm etiketi almadan önce "Unreleased" altında birikmişti; v0.8.0'da
-kendi bölümlerine taşındı.
+These items had collected under "Unreleased" before there were version tags; they got their own section in v0.8.0.
 
 ### Added
-- Faz 01 çıktıları: `REQUIREMENTS.md`, `ROADMAP.md`, `AI_GUIDELINES.md`,
-  `AI_USAGE_LOG.md`
-- Repo iskeleti, MIT lisansı, paket yapılandırması (`pyproject.toml`)
-- Veri sözleşmesine uygun kabul örneği: `data/samples/acceptance.csv` ve
-  `acceptance.json` (rehberdeki 7 satırlık senaryo)
+- Output of phase 01: `REQUIREMENTS.md`, `ROADMAP.md`, `AI_GUIDELINES.md`, `AI_USAGE_LOG.md`
+- Repository skeleton, MIT licence, package configuration (`pyproject.toml`)
+- An acceptance example that follows the data contract: `data/samples/acceptance.csv` and `acceptance.json` (the 7-row scenario of the
+  guide)
+- Output of phase 02, `ARCHITECTURE.md`: component and sequence diagrams (mermaid), table of module responsibilities, domain types, schema
+  (DDL), data flow, correlation and risk algorithms, plugin contract, draft of the REST API and error contract
+- `config/default.yaml`: every threshold comes from the configuration
+- `scripts/risk_scale_check.py`: checks that the risk scale is monotonic and bounded, and where it saturates
 
 ### Decided
-- Harici veri seti (AIT Log Data Set v1.1) birincil girdi **değil**; adaptör
-  üzerinden bağlanacak, repoya konmayacak (bkz. AI_USAGE_LOG AIL-002)
-- Risk puanında klipleme yerine doygunluk sınırlaması (bkz. AIL-003)
-
-### Added (Faz 02)
-- `ARCHITECTURE.md`: bileşen ve dizi diyagramları (mermaid), modül sorumluluk
-  tablosu, domain tipleri, SQLite şeması (DDL), veri akışı, korelasyon ve risk
-  algoritması, eklenti sözleşmesi, REST API taslağı ve hata sözleşmesi
-- `config/default.yaml`: tüm eşikler yapılandırmadan; kodda sabit eşik yok
-- `scripts/risk_scale_check.py`: risk ölçeğinin monotonluk, sınır ve
-  doygunluk davranışını çalıştırılabilir biçimde doğrular
+- The external data set (AIT Log Data Set v1.1) is **not** the main input; it connects through an adapter and stays out of the repository
+  (AIL-002)
+- The risk score is bounded by saturation, not by clipping (AIL-003)
 
 ### Changed
-- `risk.tau` 60.0 → 45.0. Gerekçe: τ=60 ile ulaşılabilir en yüksek puan 81.1
-  çıkıyor ve `critical` eşiği (80) pratikte erişilemez kalıyordu (AIL-005)
+- `risk.tau` 60.0 → 45.0: with τ=60 the highest score that can be reached was 81.1, which made the `critical` threshold (80) practically
+  unreachable (AIL-005)
 
 ### Fixed
-- ARCHITECTURE 7.2'deki "doygunluk fonksiyonu hiçbir zaman 100'e ulaşmaz"
-  iddiası düzeltildi: float64'te S ≈ 1685'ten itibaren puan tam olarak 100.0
-  oluyor. Pratik sınır ve yeniden ayarlama koşulu dokümana yazıldı (AIL-005)
+- The claim in ARCHITECTURE 7.2 that "the saturation function never reaches 100": in float64 the score is exactly 100.0 from S ≈ 1685 on. The
+  practical limit and the condition for setting τ again are written down (AIL-005)

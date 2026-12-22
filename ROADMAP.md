@@ -1,189 +1,180 @@
-# ROADMAP — Phantom Core
+# ROADMAP: Phantom Core
 
-**Takvim:** 21 Aralık 2026, 00:00 → 4 Ocak 2027, 00:00 (TR saati, UTC+3)
-**Son geliştirme günü:** 3 Ocak 2027
-**Durum anahtarı:** ⬜ başlamadı · 🟦 devam ediyor · ✅ bitti · ⚠️ eksik/bilinen sorun
+**Calendar:** 21 December 2026, 00:00 → 4 January 2027, 00:00 (Turkish time, UTC+3)
+**Last day of development:** 3 January 2027
+**Key:** ⬜ not started · 🟦 in progress · ✅ done · ⚠️ incomplete / known problem
 
-**Gerçek takvim.** Faz başlıklarındaki gün aralıkları **plandır**. Faz 01-05 ve
-v0.7.0'a kadarki her şey 21 Aralık'ta yapıldı; gerçek tarih commit geçmişinde.
-Kalan süre ölçülmemiş maddelere ayrıldı (bkz. takvim notu).
-
----
-
-## Faz 01 — Gereksinimler ve plan (Gün 1-2 · 21-22 Aralık)
-
-| Çıktı | Durum |
-|---|---|
-| REQUIREMENTS.md — kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı | ✅ |
-| ROADMAP.md — fazlar, hedefler, durum | ✅ |
-| AI_GUIDELINES.md — AI kuralları, proje bağlamı, kısıtlar | ✅ |
-| Repo iskeleti, lisans, .gitignore, paket yapılandırması | ✅ |
-| Veri sözleşmesi örnek dosyaları (CSV + JSON) | ✅ |
-| Açık soruların kayda geçmesi (Q-1 … Q-5) | ✅ |
-
-**Faz çıkış ölçütü:** Her fonksiyonel gereksinimin bir kabul ölçütü var ve kapsam
-dışı başlığı yazılı. → **Karşılandı.**
+**What really happened when.** The days in the headings of the phases are the **plan**. Phases 01-05 and everything up to v0.7.0
+were done on 21 December; the real dates are in the commit history. The remaining time went to things that had not been measured
+(see the note on the calendar).
 
 ---
 
-## Faz 02 — Mimari ve veri modeli (Gün 3-4 · 23-24 Aralık)
+## Phase 01: requirements and plan (days 1-2 · 21-22 December)
 
-| Çıktı | Durum |
+| Output | State |
 |---|---|
-| ARCHITECTURE.md — bileşen diyagramı, veri akışı | ✅ |
-| Veritabanı şeması (events, findings, incidents, runs, contributions, baselines) | ✅ |
-| Port/arayüz tanımları (domain tipleri, protokoller) | ✅ |
-| API taslağı (uçlar, istek/yanıt şemaları, hata kodları) | ✅ |
-| **İki mimari alternatif** ve gerekçeli karar (ADR-1) | ✅ |
-| Eklenti arayüzü sözleşmesi | ✅ |
-| Varsayılan yapılandırma (`config/default.yaml`) | ✅ |
-| Risk ölçeği doğrulama betiği (`scripts/risk_scale_check.py`) | ✅ |
+| REQUIREMENTS.md: user scenarios, FR/NFR, acceptance criteria, out of scope | ✅ |
+| ROADMAP.md: phases, goals, state | ✅ |
+| AI_GUIDELINES.md: rules for the AI, project context, constraints | ✅ |
+| Repository skeleton, licence, .gitignore, package configuration | ✅ |
+| Example files for the data contract (CSV + JSON) | ✅ |
+| Open questions on record (Q-1 … Q-5) | ✅ |
 
-**Faz çıkış ölçütü:** Bir modülün sorumluluğu diyagramda ve kodda aynı yerde
-izlenebiliyor; her mimari karar yazılı gerekçeye sahip. → **Karşılandı.**
-
-**Not:** Faz 02, planlanan 23-24 Aralık yerine 21 Aralık'ta tamamlandı. Kazanılan
-süre EK-1 … EK-6 özgün katkılarına ve Faz 05'in yılbaşına denk gelen kısmına
-aktarıldı. Faz 02'de bir doküman iddiası çalıştırılarak yanlışlandı ve düzeltildi
-(bkz. AI_USAGE_LOG AIL-005).
+**Exit criterion:** every functional requirement has an acceptance criterion, and what is out of scope is written down. → **Met.**
 
 ---
 
-## Faz 03 — Çekirdek ve modüller (Gün 5-8 · 25-28 Aralık)
+## Phase 02: architecture and data model (days 3-4 · 23-24 December)
 
-| Çıktı | Durum |
+| Output | State |
 |---|---|
-| Domain tipleri (Event, Finding, Incident, RiskScore, Run, Contribution) | ✅ |
-| Ingest: CSV/JSON okuyucu, şema doğrulama, normalleştirme, tekilleştirme | ✅ |
-| Plugin Manager + ortak arayüz | ✅ |
-| Eklenti 1 `failed_login_threshold` (P-1, asgari sözleşme kuralı) | ✅ |
-| Eklenti 2 `post_access_activity` (P-5, erişim sonrası etkinlik) | ✅ |
-| Eklenti 3 `sustained_pressure` (P-6, uzun pencereli süreklilik) | ✅ |
-| Correlation Engine: olay grafiği, bağlı bileşenler, zincir örüntüleri (P-2, P-3, P-4, P-7) | ✅ |
-| Risk Engine: katkı bazlı puanlama, doygunluk fonksiyonu, gerekçe üretimi | ✅ |
-| Persist: SQLite repository, şema, idempotent yazım, Welford taban çizgisi | ✅ |
-| Merkezi yapılandırılmış loglama | ✅ |
+| ARCHITECTURE.md: component diagram, data flow | ✅ |
+| Database schema (events, findings, incidents, runs, contributions, baselines) | ✅ |
+| Ports and interfaces (domain types, protocols) | ✅ |
+| Draft of the API (paths, request and response schemas, error codes) | ✅ |
+| **Two alternatives for the architecture** and a reasoned decision (ADR-1) | ✅ |
+| Contract of the plugin interface | ✅ |
+| Default configuration (`config/default.yaml`) | ✅ |
+| Script that checks the risk scale (`scripts/risk_scale_check.py`) | ✅ |
+
+**Exit criterion:** the responsibility of a module can be found in the same place in the diagram and in the code; every architecture
+decision has a written reason. → **Met.**
+
+**Note:** a claim in the documents was run in this phase, turned out to be false and was corrected (AIL-005 in AI_USAGE_LOG).
+
+---
+
+## Phase 03: core and modules (days 5-8 · 25-28 December)
+
+| Output | State |
+|---|---|
+| Domain types (Event, Finding, Incident, RiskScore, Run, Contribution) | ✅ |
+| Ingest: CSV/JSON reader, schema validation, normalisation, removing duplicates | ✅ |
+| Plugin Manager + common interface | ✅ |
+| Plugin 1 `failed_login_threshold` (P-1, minimum rule of the contract) | ✅ |
+| Plugin 2 `post_access_activity` (P-5, activity after access) | ✅ |
+| Plugin 3 `sustained_pressure` (P-6, persistence over a long window) | ✅ |
+| Correlation Engine: event graph, connected components, chain patterns (P-2, P-3, P-4, P-7) | ✅ |
+| Risk Engine: scoring by contribution, saturation, reasons | ✅ |
+| Persist: SQLite repository, schema, idempotent writes, Welford baseline | ✅ |
+| Central structured logging | ✅ |
 | CLI (`analyze`, `runs`, `diff`, `plugins`, `serve`) | ✅ |
-| Birim testleri | ✅ 113 test |
+| Unit tests | ✅ 113 tests |
 
-**Faz çıkış ölçütü:** CLI ile 7 satırlık örnek uçtan uca işleniyor; AC-1 … AC-4
-geçiyor. → **Karşılandı.**
+**Exit criterion:** the 7-row example is processed end to end with the CLI; AC-1 … AC-4 pass. → **Met.**
 
 ---
 
-## Faz 04 — Entegrasyon (Gün 9-10 · 29-30 Aralık)
+## Phase 04: integration (days 9-10 · 29-30 December)
 
-| Çıktı | Durum |
+| Output | State |
 |---|---|
-| REST API uçları (başlatma, durum, bulgular, incident, rapor, runs, diff, plugins, health) | ✅ |
-| Asenkron iş kuyruğu; veritabanında kalıcı iş durumu; orphan kurtarma | ✅ |
+| REST API paths (start, state, findings, incident, report, runs, diff, plugins, health) | ✅ |
+| Asynchronous job queue; state kept in the database; orphan recovery | ✅ |
 | Reporting Engine: JSON + CSV | ✅ |
-| Çalıştırma parmak izi (5 bileşen) ve `runs diff` | ✅ |
-| Dockerfile (çok aşamalı, root olmayan kullanıcı) + docker-compose | ✅ |
-| Entegrasyon testleri (API + veritabanı + CLI) | ✅ 44 test |
+| Fingerprint of a run (5 parts) and `runs diff` | ✅ |
+| Dockerfile (multi-stage, user that is not root) + docker-compose | ✅ |
+| Integration tests (API + database + CLI) | ✅ 44 tests |
 
-**Faz çıkış ölçütü:** Uçtan uca çalışan ilk sürüm; AC-5 ve AC-6 geçiyor.
-→ **Karşılandı.**
+**Exit criterion:** a first version that works end to end; AC-5 and AC-6 pass. → **Met.**
 
 ---
 
-## Faz 05 — Kalite ve güvenlik (Gün 11-12 · 31 Aralık - 1 Ocak)
+## Phase 05: quality and security (days 11-12 · 31 December - 1 January)
 
-| Çıktı | Durum |
+| Output | State |
 |---|---|
-| E2E kabul testleri (AC-1 … AC-6) | ✅ 7 test |
-| Sınır durum testleri (13 senaryo, bkz. TEST_REPORT bölüm 6) | ✅ |
-| Tespit kalitesi ölçüm düzeneği (precision / recall / F1) | ✅ 11 senaryo (v0.14.0'dan beri 18) |
-| GitHub Actions CI: Ubuntu + Windows, Python 3.10 ve 3.13, 4 iş | ✅ |
-| Kapsam eşiği (%85) ve F1 eşiği (0.85) CI'da zorlanır | ✅ |
-| SECURITY.md — kapsam, veri politikası, girdi güvenliği, sınırlamalar | ✅ |
-| Eklenti uyum test takımı (EK-5) | ✅ 20 test |
-| `mypy --strict` ve `ruff` temiz | ✅ |
-| TEST_REPORT.md — gerçek çıktılar ve karşılanmayan maddeler | ✅ |
+| End-to-end acceptance tests (AC-1 … AC-6) | ✅ 7 tests |
+| Tests for edge cases (13 scenarios, TEST_REPORT section 6) | ✅ |
+| Measurement of detection quality (precision / recall / F1) | ✅ 11 scenarios (18 since v0.14.0) |
+| GitHub Actions CI: Ubuntu + Windows, Python 3.10 and 3.13 | ✅ |
+| Coverage threshold (85%) and F1 threshold (0.85) enforced in CI | ✅ |
+| SECURITY.md: scope, data policy, input safety, limitations | ✅ |
+| Conformance suite for plugins (EK-5) | ✅ 20 tests |
+| `mypy --strict` and `ruff` clean | ✅ |
+| TEST_REPORT.md: real output and what is not met | ✅ |
 
-**Faz çıkış ölçütü:** 168 test geçiyor, kapsam %90, tespit F1 1.000, gerçek test
-çıktısı TEST_REPORT.md'de, bilinen eksikler yazılı. → **Karşılandı.**
+**Exit criterion:** 168 tests pass, coverage 90%, detection F1 1.000, real test output in TEST_REPORT.md, known gaps written down. →
+**Met.**
 
 ---
 
-## Faz 06 — Teslim (Gün 13-14 · 2-3 Ocak)
+## Phase 06: delivery (days 13-14 · 2-3 January)
 
-| Çıktı | Durum |
+| Output | State |
 |---|---|
-| README.md — kurulum, çalıştırma, API, örnek kullanım | 🟦 her sürümde güncel, son okuma teslimde |
-| TEST_REPORT.md — komutlar, ortam, gerçek sonuçlar, istisnalar | 🟦 |
-| AI_USAGE_LOG.md — promptlar, kararlar, reddedilen öneriler, doğrulama | 🟦 |
-| CHANGELOG.md güncel | 🟦 |
-| 2-3 sayfalık teknik PDF rapor | 🟦 `docs/TEKNIK_RAPOR.pdf` var; v1.0.0'da yeniden üretilecek |
-| 3-5 dakikalık demo kaydı | 🟦 `docs/DEMO.mp4`, 4 dk 35 sn, v0.16.0; v1.0.0'da yenilenecek |
-| `v1.0.0` sürüm etiketi | ⬜ |
-| Sıfırdan kurulum doğrulaması (temiz ortam) | 🟦 v0.15.0'da GitHub'dan yeni klon + yeni venv: 516 test geçti; v1.0.0'da yinelenecek |
+| README.md: installation, running, API, examples | 🟦 current with every version, last reading on delivery |
+| TEST_REPORT.md: commands, environment, real results, exceptions | 🟦 |
+| AI_USAGE_LOG.md: prompts, decisions, rejected suggestions, verification | 🟦 |
+| CHANGELOG.md current | 🟦 |
+| Technical PDF report of 2-3 pages | 🟦 `docs/TECHNICAL_REPORT.pdf` exists; written again for v1.0.0 |
+| Demo recording of 3-5 minutes | 🟦 `docs/DEMO.mp4`, 4 min 35 s; renewed for v1.0.0 |
+| Version tag `v1.0.0` | ⬜ |
+| Installation from nothing (clean environment) | 🟦 with v0.15.0: new clone from GitHub + new venv, 516 tests passed; repeated for v1.0.0 |
 
-**Faz çıkış ölçütü:** Repo linki, sürüm etiketi, PDF ve demo hazır; kurulum
-komutları temiz bir makinede çalışıyor.
+**Exit criterion:** repository link, version tag, PDF and demo are ready; the installation commands work on a clean machine.
 
 ---
 
-## Özgün katkılar (rehberin asgarisinin üstü)
+## Our own additions (beyond the minimum of the guide)
 
-Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
-**Özgünlük (10)**, **Teknik derinleşme (10)**, **Ürünleşme (10)** ve
-**Gelişime açıklık (10)** kalemleri için ekleniyor.
+The guide does not ask for these. They were added for the parts of the score table on **algorithm development (20)**, **originality
+(10)**, **technical depth (10)**, **productisation (10)** and **openness to extension (10)**.
 
-| # | Katkı | Neden | Faz |
+| # | Addition | Why | Phase |
 |---|---|---|---|
-| EK-1 | Olay grafiği üzerinden çok aşamalı korelasyon | Tek boyutlu gruplama yatay hareketi ve püskürtmeyi göremez | 03 ✅ |
-| EK-2 | Katkı bazlı açıklanabilir risk + doygunluk sınırlaması | Klipleme sıralamayı yok eder; gerekçesiz puan karar desteği değildir | 03 ✅ |
-| EK-3 | Çalıştırma parmak izi ve `runs diff` | "Tekrarlanabilir" iddiasını kanıta çevirir; farkın kaynağını söyler | 04 ✅ |
-| EK-4 | Tespit kalitesi ölçüm düzeneği (F1 eşiği CI'da) | Testin geçmesi yetmez; tespitin ne kadar iyi olduğu ölçülmeli | 05 ✅ |
-| EK-5 | Eklenti SDK'sı + uyum test takımı | "Çekirdeği değiştirmeden eklenti eklenir" iddiasını testle kanıtlar | 05 ✅ |
-| EK-6 | Ham log adaptörü (AIT uyumlu) | Sözleşme dışı kaynağı çekirdeği değiştirmeden sözleşmeye çevirir | 06 ✅ (sshd/sudo, ADR-12) |
-| EK-7 | Ölçümün yakaladığı boşlukları kapatan P-6 / P-7 / bastırma sezgiseli | F1 0.824 → 1.000; kanıtlı iyileştirme | 05 ✅ |
-| EK-8 | Web paneli: puan gerekçesinin görselleştirilmesi, çalıştırma karşılaştırma, kaynak izin listesi | Açıklanabilirliği görünür kılar; panel okuma yüzeyini genişlettiği için ADR-8 ile birlikte | 06 ✅ |
-| EK-9 | Ölçekte benchmark (100k olay, doğru/yanlış alarm sayımı) ve bulduğu üç tasarım hatasının düzeltilmesi | NFR-3'ü ölçer; küçük senaryoların göremediği hataları bulur | 06 ✅ |
-| EK-10 | Testlerin testi: Hypothesis özellik testleri, doküman = davranış testleri, bozma denemeleri | "Testler geçiyor" yerine "testler hatayı yakalıyor" kanıtı | 06 ✅ |
-| EK-11 | Paylaşılabilir benchmark üreteci (tek dosya, yalnızca stdlib, etiketli) | Diğer katılımcılar aynı ölçütle kendini ölçebilir | 06 ✅ |
-| EK-12 | Güvenlik sertleştirmesi: DNS rebinding'e karşı Host izin listesi, CSV formül enjeksiyonu, compose portunun loopback'e çekilmesi, API ayar değişikliklerine izinli liste | Kimlik doğrulaması olmayan yerel bir API'nin gerçekçi saldırı yüzeyi | 06 ✅ |
-| EK-13 | Bulgulara MITRE ATT&CK etiketi (rapor, API, panel) ve ATT&CK Navigator katmanı dışa aktarımı | Bulgular SOC'un ortak diliyle aranıp dosyalanabilir | 06 ✅ |
-| EK-14 | API anahtarı ve rol tabanlı yetkilendirme (viewer / analyst / admin), anahtar CLI'ı, panelde anahtar girişi, kapalıyken ağa açılmayı reddeden `serve` (ADR-13) | Rehberin önerdiği "RBAC"; ağa açılabilen bir API'nin ön şartı | 06 ✅ |
-| EK-15 | Çalıştırma başına PDF rapor: özet, sıralı bulgular, katkı çubukları, parmak izi; deterministik baytlar; girdiden gelen biçimlendirme etkisiz | Rehberin önerdiği "PDF raporlama"; paneli açmayacak birine verilecek belge | 06 ✅ |
-| EK-16 | AI destekli açıklama: yerel model (yalnızca loopback, yönlendirme yok), çıktıdaki her sayı ve kimlik bulguyla karşılaştırılır, puan iddiası puanla eşleşmeli; model yoksa kural tabanlı metin (ADR-14) | Rehberin önerdiği "AI destekli açıklama"; puanı değiştirmeden okunabilirlik, veriyi dışarı çıkarmadan | 06 ✅ |
-| EK-17 | Analist kararı: gerçek tehdit / yanlış alarm + gerekçe, eklenen geçmiş, kural başına isabet; API, CLI ve panel (ADR-15) | Ölçekte kalan yanlış alarmları yönetilebilir kılar; rehberde yok | 06 ✅ |
-| EK-18 | Kanıt zaman çizelgesi: bulgunun arkasındaki olaylar, varlık başına bir şerit; API, CLI, panel | Puanın gerekçesi kadar kanıtın kendisi de görünmeli; saldırının deseni şekilden okunur | 06 ✅ |
-| EK-19 | Eşik duyarlılığı: her eşiğin yakınındaki değerlerde bulgular nasıl değişir; CLI, üretilen gerekçe dokümanı, CI denetimi (ADR-16) | "Neden bu eşik?" sorusunu görüşle değil ölçümle yanıtlar; ölçülmeyen iki ayarı buldu | 06 ✅ |
-| EK-20 | P-8 ve P-9: birçok makineye ya da saatlere yayılmış başarısız girişler; çekirdek değişmeden iki eklenti | Önceki kurallar hesap ve varlık başına, dakikalar içinde sayıyordu | 06 ✅ |
-| EK-21 | P-1 bulgularında "yazım hatası olabilir" işareti ve benchmark varsayımının duyarlılık ölçümü (ADR-17) | Yanlış alarmların çoğu P-1; zorunlu kuralı bozmadan analistin işini azaltır | 06 ✅ |
-| EK-22 | PostgreSQL desteği: tek repository, iki veritabanı; aynı testler CI'da ikisinde de (ADR-18) | "Adaptör değişir, çekirdek değişmez" iddiasını kanıta çevirir; bulduğu yarış hatası SQLite'ta da vardı | 06 ✅ |
-| EK-24 | AI açıklamasının GitHub'ın makinesinde üç gerçek modelle denenmesi; yanıtlar test verisi oldu | Sahte sunucu yalnızca bizim hayal ettiğimizi sınıyordu; gerçek modeller üç hata buldu | 06 ✅ |
-| EK-23 | Eklenti geliştirici araçları: `plugins new` (kurulabilir paket), `plugins check` (sözleşme denetimi), yerleşik kuralların adının korunması | Rehberin önerdiği "geliştiriciye açık eklenti arayüzü"; CI her seferinde ayrı bir paket kurar | 06 ✅ |
+| EK-1 | Correlation in several stages on an event graph | Grouping by one field cannot see lateral movement and spraying | 03 ✅ |
+| EK-2 | Explainable risk from contributions + bounding by saturation | Clipping destroys the order; a score without a reason is not decision support | 03 ✅ |
+| EK-3 | Fingerprint of a run and `runs diff` | Turns "repeatable" into evidence and names the cause of a difference | 04 ✅ |
+| EK-4 | Measurement of detection quality (F1 threshold in CI) | A passing test is not enough; how well it detects has to be measured | 05 ✅ |
+| EK-5 | Plugin SDK + conformance suite | Shows by test that a plugin is added without changing the core | 05 ✅ |
+| EK-6 | Raw log adapter (AIT format) | Turns a source outside the contract into the contract without changing the core | 06 ✅ (sshd/sudo, ADR-12) |
+| EK-7 | P-6, P-7 and a suppression that close the gaps the measurement found | F1 0.824 → 1.000; an improvement with evidence | 05 ✅ |
+| EK-8 | Web panel: the reasons for a score as a picture, comparing runs, allow-list for sources | Makes explainability visible; the panel widens the reading surface, so it came with ADR-8 | 06 ✅ |
+| EK-9 | Benchmark at scale (100k events, true and false alarms) and fixes for the three design mistakes it found | Measures NFR-3; finds mistakes small scenarios cannot show | 06 ✅ |
+| EK-10 | Testing the tests: Hypothesis properties, documents compared with behaviour, breaking things on purpose | Evidence that "the tests catch the mistake", not only that "the tests pass" | 06 ✅ |
+| EK-11 | A benchmark generator to share (one file, stdlib only, labelled) | Other participants can measure themselves with the same yardstick | 06 ✅ |
+| EK-12 | Hardening: Host allow-list against DNS rebinding, CSV formula injection, compose port on loopback, allow-list for settings in the API | The realistic attack surface of a local API without authentication | 06 ✅ |
+| EK-13 | MITRE ATT&CK labels on findings (report, API, panel) and export as an ATT&CK Navigator layer | Findings can be searched and filed in the common language of a SOC | 06 ✅ |
+| EK-14 | API keys and roles (viewer / analyst / admin), CLI for keys, key field in the panel, a `serve` that refuses to open to a network without keys (ADR-13) | The "RBAC" the guide suggests; a precondition for an API that can be opened to a network | 06 ✅ |
+| EK-15 | PDF report per run: summary, ranked findings, contribution bars, fingerprint; deterministic bytes; markup from the input has no effect | The "PDF reporting" the guide suggests; a document for someone who will not open the panel | 06 ✅ |
+| EK-16 | AI-assisted explanation: local model (loopback only, no redirects), every number and id compared with the finding, the score claim must match; rule-based text without a model (ADR-14) | The "AI-assisted explanation" the guide suggests; readable without changing the score or letting data out | 06 ✅ |
+| EK-17 | Analyst decisions: real threat / false alarm + reason, a history that only grows, hit rate per rule; API, CLI and panel (ADR-15) | Makes the false alarms that remain at scale manageable; not in the guide | 06 ✅ |
+| EK-18 | Evidence timeline: the events behind a finding, one lane per asset; API, CLI, panel | The evidence should be as visible as the reason; the shape shows the pattern | 06 ✅ |
+| EK-19 | Threshold sensitivity: how findings change at values near every threshold; CLI, a generated document of reasons, a check in CI (ADR-16) | Answers "why this threshold?" with a measurement; found two settings that were not measured | 06 ✅ |
+| EK-20 | P-8 and P-9: failed logins spread over many machines or over hours; two plugins without a change in the core | The earlier rules counted per account and asset, within minutes | 06 ✅ |
+| EK-21 | "Possibly a typing mistake" on P-1 findings and a measurement of how much the benchmark depends on its assumption (ADR-17) | Most false alarms are P-1; less work for the analyst without breaking the mandatory rule | 06 ✅ |
+| EK-22 | PostgreSQL: one repository, two databases; the same tests on both in CI (ADR-18) | Turns "the adapter changes, the core does not" into evidence; the race it found was in SQLite too | 06 ✅ |
+| EK-23 | Tools for plugin developers: `plugins new` (installable package), `plugins check` (contract), names of built-in rules are protected | The "plugin interface for developers" the guide suggests; CI installs a separate package every time | 06 ✅ |
+| EK-24 | The AI explanation tried with three real models on GitHub's machine; the answers became test data | A scripted server only tests what we imagined; real models found three mistakes | 06 ✅ |
+| EK-25 | Metrics for Prometheus, six tested alerts, a Grafana dashboard; no event data in labels (ADR-19) | A queue that stops or a source that changes its format is silent; now somebody is told | 06 ✅ |
 
 ---
 
-## Bilinen eksikler ve riskler
+## Known gaps and risks
 
-| Risk | Etki | Azaltma |
+| Risk | Effect | What was done about it |
 |---|---|---|
-| Ortak değerlendirme paketi henüz gelmedi | Kabul testleri kesinleşmedi | Sözleşmeye göre yazıldı; paket gelince sürüm sabitlenir |
-| AIT veri seti 3.4 GB ve CC BY-NC-SA | Repoya konamaz, CI'da indirilemez | Veri repo dışı; `scripts/fetch_ait.py` indirir, Zenodo'nun yayımladığı MD5 ile doğrular ve yalnızca `auth.log` dosyalarını etiketleriyle `data/external/ait/` altına çıkarır; atıf betikte. CI küçük sentetik örnekle çalışır |
-| 14 günün 4'ü yılbaşına denk geliyor | Faz 05 sıkışabilir | Faz 05 işlerinin bir kısmı Faz 03-04 içinde öne çekildi |
-| Kapsam şişmesi (bonus özellikler) | Zorunlu işlevler zayıf kalabilir | Bonuslar yalnızca ilgili faz çıkış ölçütü karşılandıktan sonra |
+| The common evaluation package has not arrived | The acceptance tests are not final | Written from the contract; fixed to the package when it arrives |
+| The AIT data set has 3.4 GB and is CC BY-NC-SA | Cannot enter the repository or be downloaded in CI | The data stays outside; `scripts/fetch_ait.py` downloads it, checks the MD5 published by Zenodo and extracts only the `auth.log` files with their labels to `data/external/ait/`; the attribution is in the script. CI uses small synthetic samples |
+| 4 of the 14 days fall on New Year | Phase 05 could get tight | Part of phase 05 was done in phases 03-04 |
+| Growing scope (extras) | Required functions could stay weak | Extras only after the exit criterion of their phase was met |
 
 ---
 
-## Sürüm planı
+## Versions
 
-| Sürüm | İçerik | Hedef |
+| Version | Content | Date |
 |---|---|---|
-| v0.1.0 | Faz 01-02 çıktıları: dokümanlar, iskelet, şema | 21 Aralık ✅ |
-| v0.2.0 | Faz 03: çekirdek, eklentiler, korelasyon, risk, veritabanı | 21 Aralık ✅ |
-| v0.3.0 | Faz 04: API, asenkron, rapor, Docker, parmak izi | 21 Aralık ✅ |
-| v0.4.0 | Faz 05: testler, CI, ölçüm düzeneği, güvenlik | 21 Aralık ✅ |
-| v0.5.0 | Web paneli, kaynak izin listesi, demo veri seti | 21 Aralık ✅ |
-| v0.6.0 | NFR-3 ölçümü; ölçekte bulunan 3 hatanın düzeltilmesi (ADR-9, 10, 11) | 21 Aralık ✅ |
-| v0.7.0 | `auth.log` adaptörü (EK-6), testlerin testi, sabit bağımlılıklı imaj, paylaşılabilir üreteç | 21 Aralık ✅ |
-| v1.0.0 | Teslim: dokümanlar, PDF rapor, demo | 3 Ocak ⬜ |
+| v0.1.0 | Phases 01-02: documents, skeleton, schema | 21 December ✅ |
+| v0.2.0 | Phase 03: core, plugins, correlation, risk, database | 21 December ✅ |
+| v0.3.0 | Phase 04: API, asynchronous work, reports, Docker, fingerprint | 21 December ✅ |
+| v0.4.0 | Phase 05: tests, CI, measurement, security | 21 December ✅ |
+| v0.5.0 – v0.10.0 | Panel, scale test, `auth.log`, keys and roles, PDF, AI explanation | 21 December ✅ |
+| v0.11.0 – v0.17.0 | Decisions, timeline, sensitivity, P-8 and P-9, triage hint, PostgreSQL, real models | 22 December ✅ |
+| v0.18.0 | Metrics and alerts; everything in English | 23 December ✅ |
+| v1.0.0 | Delivery: documents, PDF report, demo | 3 January ⬜ |
 
-**Takvim notu.** Faz 01-05 planlanandan önce tamamlandı. Kazanılan süre şuraya
-gidiyor: ~~EK-6 ham log adaptörü~~ ✅, ~~NFR-3 performans ölçümü~~ ✅, senaryo kütüphanesinin
-büyütülmesi, teknik PDF rapor, demo kaydı ve savunma provası. Erken bitirmek
-hedef değil; **kalan süreyi ölçülmemiş maddelere harcamak** hedef.
+**Note on the calendar.** Phases 01-05 were done earlier than planned. The goal is not to finish early; it is to **spend the remaining
+time on what has not been measured**. The content of every version is in [CHANGELOG.md](CHANGELOG.md).

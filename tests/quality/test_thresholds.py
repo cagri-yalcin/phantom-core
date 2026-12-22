@@ -1,4 +1,4 @@
-"""The shipped thresholds stand on measured ground (EK-19, docs/ESIKLER.md).
+"""The shipped thresholds stand on measured ground (EK-19, docs/THRESHOLDS.md).
 
 Several defaults sit at one end of the range that works, and the report says
 which. What must not happen is a default that only works at that exact value.
@@ -51,7 +51,7 @@ def test_default_is_among_the_best_and_the_setting_is_measured(
 
 
 def test_report_shows_the_current_defaults_and_library(settings: dict[str, Any]) -> None:
-    text = (ROOT / "docs" / "ESIKLER.md").read_text(encoding="utf-8")
+    text = (ROOT / "docs" / "THRESHOLDS.md").read_text(encoding="utf-8")
     marked = dict(re.findall(r"## `correlation\.(\w+)`.*?\| \*\*([\d.]+)\*\* ←", text, re.S))
     assert marked == {n: f"{settings['correlation'][n]:g}" for n in SETTINGS}
-    assert f"{len(load_scenarios())} etiketli senaryo" in text
+    assert f"{len(load_scenarios())} labelled scenarios" in text

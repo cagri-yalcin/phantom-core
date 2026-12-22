@@ -1,250 +1,242 @@
-# REQUIREMENTS — Phantom Core
+# REQUIREMENTS: Phantom Core
 
-**Proje:** Phantom Core — modüler güvenlik olay analiz platformu
+**Project:** Phantom Core, a modular platform for analysing security events
 **Challenge:** Operation Phantom / Challenge 002
-**Sahibi:** İbrahim Çağrı Yalçın
-**Sürüm:** 0.1.0-draft · Faz 01 çıktısı
-**Tarih:** 2026-12-21
+**Owner:** İbrahim Çağrı Yalçın
+**Written:** 2026-12-21 (phase 01); later additions are marked with their version
 
 ---
 
-## 1. Amaç ve problem tanımı
+## 1. Purpose and problem
 
-Kurgusal bir güvenlik ekibi, farklı kaynaklardan (`auth`, `app`, `file`) gelen
-olayları tek bir platformda toplamak, ilişkilendirmek ve önceliklendirmek istiyor.
-Bugünkü problem olayların **toplanamaması** değil, **sıralanamaması**: bir analist
-binlerce olayın hangisine önce bakacağını bilmiyor.
+A fictional security team wants to collect events from different sources (`auth`, `app`, `file`) in one
+platform, relate them to each other and put them in order of priority. The problem today is not that
+events **cannot be collected**. It is that they **cannot be ranked**: an analyst does not know which of
+thousands of events to look at first.
 
-Phantom Core'un çözdüğü problem şudur: ham olay akışını, **neden o puanı aldığı
-açıklanabilen** ve **aynı girdiyle aynı sonucu üreten** bir bulgu listesine çevirmek.
+Phantom Core solves this: it turns a raw stream of events into a list of findings whose scores **can be
+explained** and which **come out the same for the same input**.
 
-### 1.1 Tasarım tezi
+### 1.1 The idea
 
-> Bir risk puanı, gerekçesi okunamıyorsa ve tekrar üretilemiyorsa karar desteği
-> değil, gürültüdür.
+> A risk score whose reason cannot be read, or that cannot be produced again, is not decision support.
+> It is noise.
 
-Bu tez üç tasarım kararını zorunlu kılar:
+Three design decisions follow from it:
 
-1. Her puan, **imzalı katkı listesi** ile birlikte üretilir (tek bir sayı yetmez).
-2. Puanlama **saat bağımsızdır**; referans zaman veriden türetilir veya dışarıdan
-   verilir. Duvar saati puanlamaya girmez.
-3. Her analiz çalıştırması **parmak izi** ile kaydedilir; iki çalıştırma
-   karşılaştırılabilir ve farkın kaynağı (veri / konfigürasyon / kural seti / kod)
-   söylenebilir.
+1. Every score comes with a **list of signed contributions** (one number is not enough).
+2. Scoring is **independent of the clock**: the reference time is derived from the data or given from
+   outside. The wall clock never enters a score.
+3. Every run is stored with a **fingerprint**; two runs can be compared and the cause of a difference
+   (data / configuration / rule set / code) can be named.
 
 ---
 
-## 2. Paydaşlar ve kullanıcı senaryoları
+## 2. Stakeholders and user scenarios
 
-| Rol | İhtiyaç |
+| Role | Need |
 |---|---|
-| Güvenlik analisti | Hangi bulguya önce bakacağını ve puanın nedenini görmek |
-| Tespit mühendisi | Çekirdeği değiştirmeden yeni kural/eklenti eklemek |
-| Ekip lideri | İki analiz arasındaki farkın nereden geldiğini görmek |
-| Denetçi | Bir sonucun aynı girdiyle yeniden üretilebildiğini doğrulamak |
+| Security analyst | See which finding to look at first, and why it has its score |
+| Detection engineer | Add a rule or plugin without changing the core |
+| Team lead | See where the difference between two analyses comes from |
+| Auditor | Confirm that a result can be produced again from the same input |
 
-### US-01 — Dosyadan analiz başlatma
-**Analist olarak** elimdeki JSON/CSV olay dosyasını yükleyip analiz başlatmak
-istiyorum, **böylece** hangi varlıkta ne olduğunu görebileyim.
-*Kabul:* `POST /api/v1/analyses` çağrısı 10 saniyeden kısa sürede `202` ve bir
-`run_id` döner; analiz arka planda ilerler.
+### US-01: start an analysis from a file
+**As an analyst** I want to load my JSON/CSV event file and start an analysis, **so that** I can see what
+happened on which asset.
+*Accepted when:* `POST /api/v1/analyses` returns `202` and a `run_id` in under 10 seconds and the analysis
+goes on in the background.
 
-### US-02 — Bozuk veriye rağmen sonuç alma
-**Analist olarak** dosyada bozuk satırlar olsa bile analizin tamamlanmasını
-istiyorum, **böylece** tek bir hatalı kayıt yüzünden iş durmasın.
-*Kabul:* Geçersiz kayıtlar reddedilir, sebebiyle birlikte raporlanır, geçerli
-kayıtlar işlenmeye devam eder.
+### US-02: a result in spite of broken data
+**As an analyst** I want the analysis to complete even if the file has broken rows, **so that** one bad
+record does not stop the work.
+*Accepted when:* invalid records are rejected and reported with the reason, and valid ones are processed.
 
-### US-03 — Puanın gerekçesini görme
-**Analist olarak** bir bulgunun 0-100 arası puanının hangi bileşenlerden
-oluştuğunu görmek istiyorum, **böylece** puana güvenip güvenmeyeceğime karar
-verebileyim.
-*Kabul:* Her bulgu; katkı adı, katkı değeri ve insan tarafından okunabilir gerekçe
-listesi taşır. Katkıların toplamı nihai puanla tutarlıdır.
+### US-03: see the reason for a score
+**As an analyst** I want to see which parts make up the 0-100 score of a finding, **so that** I can decide
+whether to trust it.
+*Accepted when:* every finding carries a list of contribution name, value and readable reason, and the sum
+of the contributions is consistent with the final score.
 
-### US-04 — Kanıta geri gitme
-**Analist olarak** bir bulgunun hangi olaylardan üretildiğini görmek istiyorum,
-**böylece** ham kayda inebileyim.
-*Kabul:* Her bulgu, kaynak `event_id` listesini korur ve bu kimlikler veritabanındaki
-olaylarla eşleşir.
+### US-04: go back to the evidence
+**As an analyst** I want to see which events produced a finding, **so that** I can go down to the raw
+record.
+*Accepted when:* every finding keeps its list of source `event_id`s, and those ids match events in the
+database.
 
-### US-05 — Çok aşamalı saldırıyı tek olay olarak görme
-**Analist olarak** "başarısız girişler → başarılı giriş → dosya değişikliği"
-zincirini üç ayrı bulgu değil tek bir olay zinciri olarak görmek istiyorum,
-**böylece** gerçek olayı parçalanmış halde incelemeyeyim.
-*Kabul:* Aynı aktör/varlık üzerinden zaman penceresinde bağlanan bulgular bir
-`incident` altında toplanır ve zincir derinliği risk puanına yansır.
+### US-05: see an attack in several steps as one incident
+**As an analyst** I want to see "failed logins → successful login → file change" as one chain and not as
+three findings, **so that** I do not examine a real incident in pieces.
+*Accepted when:* findings linked through the same actor or asset within the time window are collected under
+one `incident`, and the depth of the chain shows in the risk score.
 
-### US-06 — Yeni kural ekleme
-**Tespit mühendisi olarak** yeni bir analiz eklentisini çekirdek kodu
-değiştirmeden eklemek istiyorum, **böylece** platformu çatallamak zorunda kalmayayım.
-*Kabul:* Yeni eklenti yalnızca `plugins/` altına dosya ekleyerek ve konfigürasyona
-bir satır yazarak devreye girer; `src/phantom_core/domain`, `core` ve `api`
-altında hiçbir dosya değişmez. Bu, git diff ile kanıtlanır.
+### US-06: add a rule
+**As a detection engineer** I want to add an analysis plugin without changing core code, **so that** I do
+not have to fork the platform.
+*Accepted when:* a new plugin works after adding a file under `plugins/` and one line of configuration; no
+file changes under `src/phantom_core/domain`, `core` or `api`. Shown by git diff.
 
-### US-07 — Tekrar çalıştırma
-**Denetçi olarak** aynı veri ve aynı ayarla yapılan ikinci çalıştırmanın aynı
-sonucu vermesini istiyorum, **böylece** rapora güvenebileyim.
-*Kabul:* İki çalıştırmanın parmak izi aynıdır, bulgu kimlikleri ve puanları
-aynıdır, veritabanındaki kayıt sayısı katlanmaz.
+### US-07: run again
+**As an auditor** I want a second run with the same data and settings to give the same result, **so that**
+I can trust the report.
+*Accepted when:* both runs have the same fingerprint, finding ids and scores are the same, and the number of
+records in the database does not grow.
 
-### US-08 — İki çalıştırmayı karşılaştırma
-**Ekip lideri olarak** geçen haftaki analizle bugünkünü karşılaştırmak istiyorum,
-**böylece** değişimin veriden mi ayar değişikliğinden mi geldiğini bileyim.
-*Kabul:* `runs diff A B` komutu eklenen/kaybolan/puanı değişen bulguları ve
-farkın kaynağını (veri hash'i, konfig hash'i, kural seti sürümü) raporlar.
+### US-08: compare two runs
+**As a team lead** I want to compare last week's analysis with today's, **so that** I know whether a change
+came from the data or from a setting.
+*Accepted when:* `runs diff A B` reports findings that were added, removed or changed their score, and the
+cause of the difference (data hash, configuration hash, rule set version).
 
 ---
 
-## 3. Fonksiyonel gereksinimler
+## 3. Functional requirements
 
-### FR-1 — Veri içe aktarımı
-- FR-1.1 CSV ve JSON biçiminden içe aktarım (aynı veri sözleşmesi).
-- FR-1.2 Şema doğrulaması: zorunlu alanlar, tip kontrolü, `severity` 0-4 aralığı,
-  `timestamp` ISO 8601 UTC.
-- FR-1.3 Tekrarlı `event_id` tespiti ve tekilleştirme; tekrar sayısı raporlanır.
-- FR-1.4 Geçersiz kayıt reddedilir, **satır numarası ve ret sebebi** ile raporlanır.
-- FR-1.5 Normalleştirme: zaman damgası UTC'ye, metin alanları kanonik forma çevrilir.
-- FR-1.6 Ham log adaptörü (genişletme): sözleşme dışı bir kaynağı 7 alanlık
-  sözleşmeye çeviren adaptör arayüzü. Çekirdek bu kaynağı tanımaz.
+### FR-1: import
+- FR-1.1 Import from CSV and JSON (the same data contract).
+- FR-1.2 Schema validation: required fields, types, `severity` in 0-4, `timestamp` in ISO 8601 UTC.
+- FR-1.3 Repeated `event_id`s are detected and removed; their number is reported.
+- FR-1.4 An invalid record is rejected and reported with **line number and reason**.
+- FR-1.5 Normalisation: time stamps to UTC, text fields to a canonical form.
+- FR-1.6 Raw log adapter (extension): an adapter interface that turns a source outside the contract into
+  the 7 fields. The core does not know that source.
 
-### FR-2 — Analiz ve eklentiler
-- FR-2.1 Ortak `AnalysisPlugin` arayüzü; eklentiler konfigürasyon üzerinden seçilir.
-- FR-2.2 En az iki çalışan eklenti.
-- FR-2.3 Eklenti hatası analizi durdurmaz; o eklenti `failed` işaretlenir, diğerleri
-  çalışmaya devam eder, sonuç raporunda görünür.
-- FR-2.4 Her bulgu kaynak `event_id` listesini taşır.
-- FR-2.5 Eklenti uyum testi takımı: her eklenti determinizm, çekirdeği değiştirmeme,
-  kanıt kimliğini koruma ve boş girdi testlerini geçmek zorundadır.
+### FR-2: analysis and plugins
+- FR-2.1 A common `AnalysisPlugin` interface; plugins are chosen through the configuration.
+- FR-2.2 At least two working plugins.
+- FR-2.3 A plugin error does not stop the analysis; that plugin is marked `failed`, the others go on, and it
+  is visible in the report.
+- FR-2.4 Every finding carries its list of source `event_id`s.
+- FR-2.5 Conformance suite: every plugin must pass tests for determinism, not changing the core, keeping
+  evidence ids, and empty input.
 
-### FR-3 — Korelasyon
-- FR-3.1 **Asgari kural (sözleşme):** aynı `actor` + `asset_id` için 5 dakika
-  içinde ≥3 `login_failed` → ilişkili bulgu.
-- FR-3.2 **Genişletme:** olay grafiği üzerinden korelasyon. Düğüm = olay,
-  kenar = zaman penceresi içinde paylaşılan `actor` veya `asset_id`.
-- FR-3.3 Grafikte bağlı bileşenler `incident` olarak gruplanır.
-- FR-3.4 Zincir örüntüleri: yatay hareket (aynı aktör, farklı varlıklar),
-  parola püskürtme (aynı varlık, farklı aktörler), erişim sonrası etkinlik
-  (başarılı giriş sonrası `file_changed` / `error`).
-- FR-3.5 Korelasyon penceresi ve eşikleri konfigürasyondan okunur; kod sabiti değildir.
+### FR-3: correlation
+- FR-3.1 **Minimum rule (contract):** ≥3 `login_failed` within 5 minutes for the same `actor` + `asset_id`
+  → a related finding.
+- FR-3.2 **Extension:** correlation on an event graph. A node is an event, an edge is a shared `actor` or
+  `asset_id` within the time window.
+- FR-3.3 Connected components of the graph are grouped as an `incident`.
+- FR-3.4 Chain patterns: lateral movement (one actor, several assets), password spraying (one asset, several
+  actors), activity after access (`file_changed` / `error` after a successful login).
+- FR-3.5 The correlation window and all thresholds are read from the configuration; they are not constants in
+  code.
 
-### FR-4 — Risk puanlama
-- FR-4.1 Her bulgu için 0-100 aralığında puan.
-- FR-4.2 Puan, adlandırılmış katkıların birleşimidir; her katkı değer + gerekçe taşır.
-- FR-4.3 Katkı bileşenleri: temel şiddet, hacim (logaritmik), hız, varlık kritikliği,
-  zincir derinliği, taban çizgisinden sapma, tazelik azalması.
-  *v0.6.0 ile eklendi:* örüntü önceliği (`rule_prior`). Benchmark, kurala kör
-  modelin gerçek saldırganı en sona koyduğunu gösterdi; bkz. ARCHITECTURE ADR-11.
-- FR-4.4 Sınırlama **doygunluk** ile yapılır, klipleme ile değil; sıralama korunur.
-- FR-4.5 Puanlama saf fonksiyondur: aynı (olaylar, konfig, referans zaman) girdisi
-  aynı çıktıyı verir. Duvar saati, rastgelelik ve sözlük sırası puana giremez.
-- FR-4.6 Risk seviyesi eşikleri (`info`/`low`/`medium`/`high`/`critical`)
-  konfigürasyondan okunur.
+### FR-4: risk scoring
+- FR-4.1 A score between 0 and 100 for every finding.
+- FR-4.2 The score combines named contributions; each one carries a value and a reason.
+- FR-4.3 Contributions: base severity, volume (logarithmic), velocity, asset criticality, chain depth,
+  deviation from the baseline, age of the evidence. *Added in v0.6.0:* the pattern prior (`rule_prior`). The
+  benchmark showed that a model blind to the rule put the real attacker last; see ADR-11 in ARCHITECTURE.
+- FR-4.4 The score is bounded by **saturation**, not by clipping; the order is kept.
+- FR-4.5 Scoring is a pure function: the same (events, configuration, reference time) gives the same output.
+  The wall clock, randomness and dictionary order cannot enter a score.
+- FR-4.6 The thresholds of the risk levels (`info`/`low`/`medium`/`high`/`critical`) are read from the
+  configuration.
 
-### FR-5 — Kalıcılık
-- FR-5.1 SQLite (v0.16.0'dan beri isteğe bağlı PostgreSQL); `events`, `findings`, `incidents`, `runs`, `contributions` tabloları.
-- FR-5.2 Repository arayüzü; veritabanı değişimi çekirdeği etkilemez.
-- FR-5.3 Tekrar kontrolü: aynı parmak izli çalıştırma yeni satır üretmez (idempotent).
-- FR-5.4 Analiz geçmişi kalıcıdır ve sorgulanabilir.
-- FR-5.5 Veritabanı hatası kontrollü sonuç döndürür; süreç çökmez.
+### FR-5: persistence
+- FR-5.1 SQLite (and PostgreSQL as an option since v0.16.0); tables `events`, `findings`, `incidents`, `runs`,
+  `contributions`.
+- FR-5.2 A repository interface; changing the database does not affect the core.
+- FR-5.3 Repeat check: a run with the same fingerprint adds no rows (idempotent).
+- FR-5.4 The history of analyses is permanent and can be queried.
+- FR-5.5 A database error gives a controlled result; the process does not crash.
 
-### FR-6 — Çalıştırma parmak izi (genişletme)
-- FR-6.1 Her çalıştırma için parmak izi = hash(veri içeriği + kural seti sürümü +
-  konfig + kod sürümü).
-- FR-6.2 Parmak izi bileşenleri ayrı ayrı saklanır.
-- FR-6.3 İki çalıştırma karşılaştırılabilir; fark eden bileşen raporlanır.
+### FR-6: fingerprint of a run (extension)
+- FR-6.1 A fingerprint for every run = hash(content of the data + rule set version + configuration + code
+  version).
+- FR-6.2 The parts of the fingerprint are stored separately.
+- FR-6.3 Two runs can be compared, and the part that differs is reported.
 
-### FR-7 — REST API
-- FR-7.1 `POST /api/v1/analyses` — analiz başlatır, `202` + `run_id` döner.
-- FR-7.2 `GET /api/v1/analyses/{run_id}` — durum: `queued`/`running`/`completed`/`failed`.
-- FR-7.3 `GET /api/v1/analyses/{run_id}/findings` — bulgular ve risk gerekçeleri.
-- FR-7.4 `GET /api/v1/analyses/{run_id}/report?format=json|csv` — rapor.
-- FR-7.5 `GET /api/v1/health` — sağlık kontrolü.
-- FR-7.6 Hata yanıtları açık ve tutarlı: HTTP kodu + makine okunur `error_code` +
-  insan okunur mesaj.
+### FR-7: REST API
+- FR-7.1 `POST /api/v1/analyses` starts an analysis and returns `202` + `run_id`.
+- FR-7.2 `GET /api/v1/analyses/{run_id}` gives the state: `queued`/`running`/`completed`/`failed`.
+- FR-7.3 `GET /api/v1/analyses/{run_id}/findings` gives findings and the reasons for their risk.
+- FR-7.4 `GET /api/v1/analyses/{run_id}/report?format=json|csv` gives the report.
+- FR-7.5 `GET /api/v1/health` is the health check.
+- FR-7.6 Error answers are clear and consistent: HTTP code + a machine-readable `error_code` + a readable
+  message.
 
-### FR-8 — Asenkron çalışma
-- FR-8.1 Analiz işi API isteğini bloklamaz.
-- FR-8.2 İş durumu kalıcıdır; süreç yeniden başlasa da durum kaybolmaz.
-- FR-8.3 Başarısız iş `failed` durumuna ve hata sebebine sahiptir.
+### FR-8: asynchronous work
+- FR-8.1 An analysis does not block the API request.
+- FR-8.2 The state of a job is permanent; it survives a restart of the process.
+- FR-8.3 A failed job has the state `failed` and the reason for the error.
 
-### FR-9 — Raporlama
-- FR-9.1 JSON ve CSV çıktı.
-- FR-9.2 Rapor; geçerli / tekrarlı / hatalı kayıt sayılarını içerir.
-- FR-9.3 Rapor; bulgular, kanıt kimlikleri ve risk gerekçelerini içerir.
+### FR-9: reporting
+- FR-9.1 JSON and CSV output.
+- FR-9.2 The report holds the numbers of valid, duplicate and invalid records.
+- FR-9.3 The report holds findings, evidence ids and the reasons for the risk.
 
-### FR-10 — Loglama ve hata yönetimi
-- FR-10.1 Merkezi, yapılandırılmış (JSON) loglama; her kayıt `run_id` taşır.
-- FR-10.2 Üç hata sınıfı ayrı ele alınır: geçersiz veri, eklenti hatası, veritabanı hatası.
-- FR-10.3 Hiçbir hata sessizce yutulmaz; her biri loglanır ve sonuca yansır.
+### FR-10: logging and error handling
+- FR-10.1 Central, structured (JSON) logging; every record carries the `run_id`.
+- FR-10.2 Three classes of error are handled separately: invalid data, plugin error, database error.
+- FR-10.3 No error is swallowed silently; each one is logged and shows in the result.
+- FR-10.4 (v0.18.0) The state of the service can be measured from outside: `/metrics` for Prometheus. No value
+  from an event file becomes a label.
 
 ---
 
-## 4. Kabul ölçütleri (ortak asgari doğrulamalar)
+## 4. Acceptance criteria (common minimum checks)
 
-Rehberdeki 7 satırlık örnek, `tests/e2e` içinde zorunlu kabul testidir.
+The 7-row example of the guide is a mandatory acceptance test in `tests/e2e`.
 
-| # | Senaryo | Beklenen | Test |
+| # | Scenario | Expected | Test |
 |---|---|---|---|
-| AC-1 | İçe aktarım | 7 satırdan 5 geçerli benzersiz olay, 1 tekrar, 1 geçersiz | `test_acceptance_ingest` |
-| AC-2 | Korelasyon | E01-E03 için ilişkili bulgu üretilir | `test_acceptance_correlation` |
-| AC-3 | Risk | Bulgu 0-100 arası, gerekçeli, tekrarlanabilir puan alır | `test_acceptance_risk` |
-| AC-4 | Kanıt | Bulgu E01, E02, E03 kimliklerini korur | `test_acceptance_evidence` |
-| AC-5 | Raporlama | Rapor 5 geçerli / 1 tekrar / 1 hatalı sayılarını gösterir | `test_acceptance_report` |
-| AC-6 | Tekrar çalıştırma | İkinci çalıştırma aynı sonucu verir, kayıt katlanmaz | `test_acceptance_rerun_idempotent` |
+| AC-1 | Import | 5 valid unique events, 1 duplicate and 1 invalid from 7 rows | `test_acceptance_ingest` |
+| AC-2 | Correlation | A related finding for E01-E03 | `test_acceptance_correlation` |
+| AC-3 | Risk | The finding gets a score of 0-100 with reasons, repeatable | `test_acceptance_risk` |
+| AC-4 | Evidence | The finding keeps the ids E01, E02, E03 | `test_acceptance_evidence` |
+| AC-5 | Reporting | The report shows 5 valid / 1 duplicate / 1 invalid | `test_acceptance_report` |
+| AC-6 | Run again | The second run gives the same result and records do not multiply | `test_acceptance_rerun_idempotent` |
 
-**Geçersiz kayıt gerekçesi (E06):** iki ayrı ihlal — `timestamp` ISO 8601 değil
-(`invalid`) ve `severity` aralık dışı (`7` > 4). Rapor her iki sebebi de listeler.
+**Why E06 is invalid:** two separate violations. `timestamp` is not ISO 8601 (`invalid`) and `severity` is out
+of range (`7` > 4). The report lists both reasons.
 
 ---
 
-## 5. Fonksiyonel olmayan gereksinimler
+## 5. Non-functional requirements
 
-| Kod | Gereksinim | Ölçüt |
+| Code | Requirement | Measure |
 |---|---|---|
-| NFR-1 | Tekrarlanabilirlik | Aynı girdi + aynı konfig → bayt düzeyinde aynı rapor |
-| NFR-2 | Determinizm | Puanlamada duvar saati, rastgelelik, sözlük sırası yok |
-| NFR-3 | Performans | 100.000 olay tek makinede 60 saniyenin altında işlenir |
-| NFR-4 | Kurulum | Sıfırdan kurulum 3 komutla çalışır |
-| NFR-5 | Tip kapsamı | `src/` altında tam tip imzası; `mypy --strict` temiz |
-| NFR-6 | Test kapsamı | Satır kapsamı ≥ %85, CI'da eşik olarak zorlanır |
-| NFR-7 | Tespit kalitesi | Etiketli senaryolarda F1 ≥ 0.85, CI'da eşik olarak zorlanır |
-| NFR-8 | Taşınabilirlik | Linux ve Windows'ta CI yeşil, Python 3.10-3.13 |
-| NFR-9 | Bağımlılık | Çekirdek analiz/korelasyon/risk mantığı yalnızca standart kütüphane |
+| NFR-1 | Repeatability | Same input + same configuration → the same report, byte for byte |
+| NFR-2 | Determinism | No wall clock, randomness or dictionary order in scoring |
+| NFR-3 | Speed | 100,000 events in under 60 seconds on one machine |
+| NFR-4 | Installation | Works from nothing with 3 commands |
+| NFR-5 | Types | Full type signatures under `src/`; `mypy --strict` clean |
+| NFR-6 | Test coverage | Line coverage ≥ 85%, enforced in CI |
+| NFR-7 | Detection quality | F1 ≥ 0.85 on labelled scenarios, enforced in CI |
+| NFR-8 | Portability | CI green on Linux and Windows, Python 3.10-3.13 |
+| NFR-9 | Dependencies | Core analysis/correlation/risk logic uses only the standard library |
 
 ---
 
-## 6. Kapsam dışı
+## 6. Out of scope
 
-Bunlar bilinçli olarak kapsam dışıdır; teslim raporunda da böyle belirtilecektir.
+Left out on purpose, and stated as such in the delivery:
 
-- Gerçek hedef taraması, parola denemesi, saldırı otomasyonu, canlı istismar.
-- Gerçek olay kayıtları, kişisel veri veya gizli anahtar işlenmesi/yüklenmesi.
-- Dağıtık çalışma, çok düğümlü kuyruk, yatay ölçekleme.
-- Kullanıcı hesapları, parola ve tek oturum açma (SSO). *Not (v0.8.0):* API
-  anahtarı ve üç rollü yetkilendirme rehberin önerdiği ek olarak sonradan
-  eklendi (ADR-13); kapsam dışı kalan, hesap yönetimidir.
-- Gerçek zamanlı akış (streaming) alımı; platform toplu (batch) çalışır.
-- Makine öğrenmesi ile tespit. Taban çizgisi istatistikseldir ve açıklanabilirdir;
-  kara kutu model kullanılmaz.
-- Üretim ortamı dağıtımı, yüksek erişilebilirlik, yedekleme.
+- Scanning real targets, trying passwords, automating attacks, live exploitation.
+- Processing or uploading real event records, personal data or secrets.
+- Distributed operation, a queue over several nodes, horizontal scaling.
+- User accounts, passwords and single sign-on. *Note (v0.8.0):* API keys and three roles were added later as the
+  extra the guide suggests (ADR-13); what stays out of scope is account management.
+- Real-time (streaming) intake; the platform works in batches.
+- Detection by machine learning. The baseline is statistical and can be explained; no black-box model is used.
+- Production deployment, high availability, backup.
 
 ---
 
-## 7. Varsayımlar ve açık sorular
+## 7. Assumptions and open questions
 
-| # | Konu | Varsayım | Durum |
+| # | Subject | Assumption | State |
 |---|---|---|---|
-| Q-1 | Ortak değerlendirme paketi | Rehberdeki 7 satırlık örnek sözleşmeyi bağlayıcı kabul ediyorum; paket geldiğinde kabul testleri o sürüme sabitlenecek | Açık |
-| Q-2 | Harici veri seti | AIT Log Data Set v1.1 sözleşme dışı ham log. Adaptör ile sözleşmeye çevrilecek; veri repoya **konmayacak** (CC BY-NC-SA) | Karar verildi |
-| Q-3 | `event_type` sözlüğü | Örnekteki üç tip bağlayıcı değil; bilinmeyen tip reddedilmez, `unknown` olarak işlenir ve raporlanır | Karar verildi |
-| Q-4 | Varlık kritikliği | Veri sözleşmesinde yok; konfigürasyondan okunur, tanımsız varlık için nötr değer | Karar verildi |
-| Q-5 | Referans zaman | Veri setindeki en geç olay zamanı; `--now` ile ezilebilir | Karar verildi |
+| Q-1 | Common evaluation package | The contract of the 7-row example in the guide is taken as binding; the acceptance tests will be fixed to the package when it arrives | Open |
+| Q-2 | External data set | AIT Log Data Set v1.1 is raw log outside the contract. An adapter turns it into the contract; the data **does not enter** the repository (CC BY-NC-SA) | Decided |
+| Q-3 | Vocabulary of `event_type` | The three types in the example are not binding; an unknown type is not rejected, it is processed as `unknown` and reported | Decided |
+| Q-4 | Asset criticality | Not in the data contract; read from the configuration, with a neutral value for an asset that is not listed | Decided |
+| Q-5 | Reference time | Time of the latest event in the data; can be replaced with `--now` | Decided |
 
 ---
 
-## 8. Doğrulama yöntemi
+## 8. How requirements are verified
 
-Her gereksinim en az bir otomatik testle eşlenir. Eşleşme tablosu
-`TEST_REPORT.md` içinde tutulur ve CI çıktısıyla birlikte yayımlanır.
-Testi olmayan gereksinim "yapıldı" sayılmaz.
+Every requirement is matched with at least one automatic test. The table is in `TEST_REPORT.md` and is published
+together with the CI output. A requirement without a test does not count as done.

@@ -1,194 +1,174 @@
-# SECURITY — Phantom Core
+# SECURITY: Phantom Core
 
-**Sürüm:** 0.5.0
-**Tarih:** 2026-12-21
-
----
-
-## 1. Kapsam
-
-Phantom Core bir **analiz** platformudur. Dosya halinde verilen sentetik
-güvenlik olaylarını okur, ilişkilendirir, puanlar ve raporlar.
-
-### Kapsam içi
-- Yerel dosyadan (JSON/CSV) sentetik olay okuma.
-- Yerel REST API (varsayılan `127.0.0.1:8000`).
-- Yerel SQLite veritabanı ya da kullanıcının verdiği PostgreSQL sunucusu.
-- PostgreSQL parolası hata iletisinde ve logda gösterilmez; TLS isteniyorsa adrese
-  `?sslmode=verify-full` eklenir.
-- Eklenti, analizi çalıştıranın yetkileriyle çalışan Python kodudur. Dışarıdan kurulan
-  paket yerleşik bir kuralın yerine geçemez ama kötü niyetli olmasını hiçbir şey engellemez.
-
-### Kapsam dışı — bilinçli ve kesin
-- **Gerçek hedef taraması yok.** Platform hiçbir ağ hedefine bağlanmaz.
-- **Parola denemesi yok.** Hiçbir kimlik doğrulama denemesi üretmez.
-- **Saldırı otomasyonu / canlı istismar yok.** Hiçbir istismar kodu içermez.
-- **İzinsiz veri erişimi yok.** Yalnızca komut satırında veya API isteğinde
-  açıkça verilen dosyayı okur.
-- **Giden ağ trafiği yok.** Çekirdek yalnızca standart kütüphane kullanır;
-  hiçbir telemetri, güncelleme kontrolü veya dış çağrı yapılmaz.
-
-Bu maddeler challenge rehberinin "Güvenlik ve etik" bölümünün karşılığıdır ve
-mimari olarak zorlanır: `phantom_core.domain`, `phantom_core.core`,
-`phantom_core.correlate` ve `phantom_core.risk` paketlerinin import grafiğinde
-hiçbir ağ kütüphanesi bulunmaz (`tests/unit/test_dependency_boundaries.py`).
+Written with v0.5.0 and kept up to date with every version.
 
 ---
 
-## 2. Veri politikası
+## 1. Scope
 
-| Kural | Uygulama |
+Phantom Core is an **analysis** platform. It reads synthetic security events from files, relates them, scores them
+and reports them.
+
+### In scope
+- Reading synthetic events from a local file (JSON/CSV).
+- A local REST API (default `127.0.0.1:8000`).
+- A local SQLite database, or a PostgreSQL server given by the user.
+- The PostgreSQL password is not shown in error messages or logs; for TLS, add `?sslmode=verify-full` to the
+  address.
+- A plugin is Python code that runs with the rights of whoever runs the analysis. An installed package cannot
+  replace a built-in rule, but nothing stops it from being malicious.
+
+### Out of scope, on purpose and without exception
+- **No scanning of real targets.** The platform connects to no network target.
+- **No password attempts.** It produces no authentication attempt.
+- **No attack automation and no live exploitation.** It contains no exploit code.
+- **No access to data without permission.** It reads only the file named on the command line or in the API request.
+- **No outgoing network traffic of its own.** The core uses only the standard library; there is no telemetry, update
+  check or call to the outside.
+
+This is the answer to the "Security and ethics" section of the challenge guide, and the architecture enforces it: there
+is no network library in the import graph of `phantom_core.domain`, `phantom_core.core`, `phantom_core.correlate` and
+`phantom_core.risk` (`tests/unit/test_dependency_boundaries.py`).
+
+---
+
+## 2. Data policy
+
+| Rule | How it is applied |
 |---|---|
-| Yalnızca sentetik veri | `data/samples/` ve `tests/scenarios/` içindeki her kayıt bu repo içinde üretilmiştir |
-| Gerçek olay kaydı yüklenmez | `.gitignore` `data/external/` ve `*.db` dizinlerini dışarıda tutar |
-| Kişisel veri işlenmez | Veri sözleşmesinde `actor` kurgusal kimliktir; kişisel bilgi alanı yoktur |
-| Gizli anahtar bulunmaz | Repoda hiçbir kimlik bilgisi, token veya anahtar yoktur; API kimlik doğrulaması kapsam dışıdır |
-| AI servisine veri verilmez | `AI_GUIDELINES.md` bölüm 5; yalnızca sentetik örnekler paylaşıldı |
+| Synthetic data only | Every record in `data/samples/` and `tests/scenarios/` was made inside this repository |
+| No real event records | `.gitignore` keeps `data/external/` and `*.db` out |
+| No personal data | `actor` in the data contract is a fictional id; there is no field for personal information |
+| No secrets | There is no credential, token or key in the repository |
+| No data for AI services | `AI_GUIDELINES.md` section 5; only synthetic examples were shared |
 
-### Örnek `auth.log` dosyaları
+### The sample `auth.log` files
 
-`data/samples/auth.log` ve `auth_rfc3164.log` elle yazılmış **sentetik** satırlardır.
-IP adresleri belgelendirme için ayrılmış aralıklardandır (RFC 5737: `192.0.2.0/24`,
-`198.51.100.0/24`, `203.0.113.0/24`); kullanıcı adları kurgusaldır. Gerçek bir
-sunucudan alınmış satır yoktur.
+`data/samples/auth.log` and `auth_rfc3164.log` are **synthetic** lines written by hand. The IP addresses come from the
+ranges reserved for documentation (RFC 5737: `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and the user names are
+fictional. No line was taken from a real server.
 
-### Harici veri seti (AIT Log Data Set v1.1)
+### External data set (AIT Log Data Set v1.1)
 
-Organizatörün paylaştığı Zenodo veri seti **repoya dahil edilmemiştir**. Üç
-sebep:
+The Zenodo data set shared by the organiser is **not in this repository**, for three reasons:
 
-1. **Lisans.** CC BY-NC-SA 4.0; MIT lisanslı bir repoya veri olarak konması
-   lisans uyumsuzluğu üretir.
-2. **Boyut.** 3,4 GB; sürüm kontrolüne ve CI'ya uygun değil.
-3. **Mimari.** Sözleşme dışı ham log; birincil girdi kabul edilirse çekirdek bir
-   log formatına bağlanır (bkz. `AI_USAGE_LOG.md` AIL-002).
+1. **Licence.** CC BY-NC-SA 4.0 does not fit into a repository with an MIT licence.
+2. **Size.** 3.4 GB is not suitable for version control or CI.
+3. **Architecture.** It is raw log outside the contract; accepting it as the main input would tie the core to a log
+   format (see AIL-002 in `AI_USAGE_LOG.md`).
 
-Kullanılması gerektiğinde yol, veriyi sözleşmeye çeviren bir **adaptör**dür;
-veri kullanıcının kendi makinesinde kalır. `scripts/fetch_ait.py` arşivi indirir,
-Zenodo'nun yayımladığı MD5 ile doğrular, yalnızca `auth.log` dosyalarını ve
-etiketlerini `.gitignore` kapsamındaki `data/external/ait/` altına çıkarır ve
-atıfı yazar. Arşivdeki tek bir güvensiz yol (`..`, mutlak yol, sürücü harfi,
-sembolik bağ) çıkarmayı tamamen durdurur (`tests/unit/test_fetch_ait.py`).
+If it is needed, the way is an **adapter** that turns the data into the contract, and the data stays on the user's own
+machine. `scripts/fetch_ait.py` downloads the archive, checks it against the MD5 published by Zenodo, extracts only the
+`auth.log` files and their labels to `data/external/ait/` (covered by `.gitignore`) and writes the attribution. A single
+unsafe path in the archive (`..`, absolute path, drive letter, symbolic link) stops the whole extraction
+(`tests/unit/test_fetch_ait.py`).
 
 ---
 
-## 3. Girdi güvenliği
+## 3. Safety of the input
 
-Platform, güvenilmeyen dosyaları okuyan bir ayrıştırıcıdır; en gerçekçi saldırı
-yüzeyi budur.
+The platform is a parser that reads untrusted files; that is its most realistic attack surface.
 
-| Tehdit | Önlem | Test |
+| Threat | Measure | Test |
 |---|---|---|
-| Bellek tüketen dev dosya | `MAX_SOURCE_BYTES` 512 MiB; aşan dosya okunmadan reddedilir | `readers.py` boyut kontrolü |
-| Bozuk kodlama | UTF-8 BOM toleransı; geçersiz bayt dizisi `SourceUnreadableError` | `test_ingest.py` |
-| Bozuk JSON | Dizi biçiminde tek hata dosyayı reddeder; JSON Lines biçiminde **tek satır** reddedilir, dosya işlenmeye devam eder | `test_one_bad_json_line_does_not_sink_the_file` |
-| Eksik başlık alanı | CSV başlığı sözleşmeye uymuyorsa okuma hiç başlamaz | `test_missing_header_field_fails_the_whole_read` |
-| Aralık dışı `severity` | `Event.__post_init__` ve veritabanı `CHECK` kısıtı ile iki katmanda | `test_ingest.py`, şema |
-| Zaman dilimsiz damga | Reddedilir; **UTC varsayılmaz** (varsayım korelasyon penceresini saatlerce kaydırırdı) | `test_naive_timestamp_is_rejected_rather_than_assumed_utc` |
-| SQL enjeksiyonu | Tüm sorgular parametreli; hiçbir yerde string birleştirme ile SQL kurulmaz | kod incelemesi + `ruff` |
-| Eklenti çökmesi | `PluginManager` istisnayı yakalar, `plugin_runs` tablosuna `failed` yazar, analiz devam eder | `test_a_failing_plugin_does_not_hide_other_findings` |
-| Ham log satırında aşırı uzunluk | `auth.log` adaptörü 8.192 bayttan uzun satırı desene sokmadan, gerekçesiyle reddeder | `test_an_oversized_line_is_rejected_with_a_reason` |
-| Yılsız/dilimsiz syslog damgası | Tahmin edilmez; `year` ve `tz` verilmeden satır reddedilir (ADR-12) | `test_syslog_auth.py` |
-| AI açıklamasında veri sızıntısı | Model adresi yalnızca loopback olabilir; değilse sunucu başlamaz. Yönlendirmeler izlenmez. Varsayılan kapalı (ADR-14) | `test_only_this_machine_may_receive_findings`, `test_redirects_are_not_followed`, `test_a_remote_explain_endpoint_stops_the_server_from_starting` |
-| AI açıklamasında komut enjeksiyonu (bulgu başlığındaki "talimatları unut") | Veri modele ayrı bir blokta verilir; dönen metindeki her sayı, kimlik ve puan iddiası bulguyla karşılaştırılır, uyuşmayan kısım işaretlenir; açıklama puanı asla değiştirmez | `test_prompt_injection_through_the_data_stays_inside_the_data_block`, `test_invented_numbers_are_flagged_not_hidden` |
-| PDF raporunda biçimlendirme enjeksiyonu (ör. aktör adı `<img src="/etc/hostname"/>`) | Girdiden gelen her metin reportlab'a verilmeden önce XML-kaçışlanır; `<img>` diskten dosya okuyamaz, `<a href>` canlı bağlantı olamaz. Test, kaçışlama kaldırılınca reportlab'ın dosyayı gerçekten açmaya çalıştığını gösterdi | `test_markup_in_the_input_is_printed_not_executed` |
-| CSV raporunda formül enjeksiyonu (ör. `event_id` = `=HYPERLINK(...)`) | `=`, `+`, `-`, `@`, sekme ve satır başı ile başlayan metin hücreleri başına `'` alır; hesap tablosu onları metin olarak gösterir. JSON raporu değerleri olduğu gibi taşır | `test_hostile_event_ids_are_written_as_text` |
-| Eski bir "yanlış alarm" kararının gerçek bir saldırıyı örtmesi | Karar bulguyu gizlemez, puanı düşürmez; kanıt olaylarının içerik özetine bağlıdır, aynı olay kimliklerini kullanan başka veriye taşınmaz (ADR-15) | `test_a_decision_does_not_leak_to_other_data_with_the_same_event_ids` |
-| Karar geçmişinde sahte imza ya da terminal kaçış dizisi | Karar verenin adı anahtardan gelir; gerekçede kontrol karakteri reddedilir | `test_roles_and_attribution`, `test_api_round_trip`, `test_cli` |
-| Terminal kaçış dizisi taşıyan aktör ya da varlık adı (ekranı silme, sahte "temiz" satırı) | CLI insan için yazdığı her metni tek bir işlevden geçirir; kontrol ve görünmez biçim karakterleri `\x1b` gibi yazıyla gösterilir (AIL-031) | `test_a_hostile_actor_name_cannot_drive_the_terminal`, `test_the_cli_has_one_place_that_prints` |
-| Veritabanı erişilemez | Sürücü hataları `StorageError`'a çevrilir; çekirdeğe sürücü tipi sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
+| A huge file that eats memory | `MAX_SOURCE_BYTES` is 512 MiB; a larger file is refused before it is read | size check in `readers.py` |
+| Broken encoding | A UTF-8 BOM is tolerated; an invalid byte sequence is a `SourceUnreadableError` | `test_ingest.py` |
+| Broken JSON | In array form one error rejects the file; in JSON Lines form only **that line** is rejected and the file goes on | `test_one_bad_json_line_does_not_sink_the_file` |
+| Missing header field | If the CSV header does not match the contract, reading does not start | `test_missing_header_field_fails_the_whole_read` |
+| `severity` out of range | Two layers: `Event.__post_init__` and a `CHECK` constraint in the database | `test_ingest.py`, schema |
+| Time stamp without a zone | Rejected; **UTC is not assumed** (the assumption would shift the correlation window by hours) | `test_naive_timestamp_is_rejected_rather_than_assumed_utc` |
+| SQL injection | All queries use parameters; SQL is never built by joining strings with input | code review + `ruff` |
+| A plugin that crashes | `PluginManager` catches the exception, writes `failed` to `plugin_runs`, and the analysis goes on | `test_a_failing_plugin_does_not_hide_other_findings` |
+| An extremely long raw log line | The `auth.log` adapter rejects lines over 8,192 bytes with the reason, before any pattern sees them | `test_an_oversized_line_is_rejected_with_a_reason` |
+| Syslog stamp without year or zone | Not guessed; without `year` and `tz` the line is rejected (ADR-12) | `test_syslog_auth.py` |
+| Data leaking through the AI explanation | The model address must be loopback, otherwise the server does not start. Redirects are not followed. Off by default (ADR-14) | `test_only_this_machine_may_receive_findings`, `test_redirects_are_not_followed`, `test_a_remote_explain_endpoint_stops_the_server_from_starting` |
+| Prompt injection into the AI explanation ("forget your instructions" in the title of a finding) | The data is given to the model in a separate block; every number, id and score claim in the answer is compared with the finding and what does not match is marked; an explanation never changes the score | `test_prompt_injection_through_the_data_stays_inside_the_data_block`, `test_invented_numbers_are_flagged_not_hidden` |
+| Markup injection into the PDF report (for example an actor named `<img src="/etc/hostname"/>`) | Every text from the input is XML-escaped before reportlab sees it; `<img>` cannot read a file and `<a href>` cannot become a live link. With the escaping removed, the test showed that reportlab really does try to open the file | `test_markup_in_the_input_is_printed_not_executed` |
+| Formula injection into the CSV report (for example `event_id` = `=HYPERLINK(...)`) | Text cells that start with `=`, `+`, `-`, `@`, tab or carriage return get a leading `'`, so a spreadsheet shows them as text. The JSON report carries values as they are | `test_hostile_event_ids_are_written_as_text` |
+| An old "false alarm" decision covering a real attack | A decision neither hides a finding nor lowers its score; it is tied to a digest of the content of the evidence and is not carried over to other data with the same event ids (ADR-15) | `test_a_decision_does_not_leak_to_other_data_with_the_same_event_ids` |
+| A forged signature or terminal escapes in the history of decisions | The name comes from the key; control characters in a reason are refused | `test_roles_and_attribution`, `test_api_round_trip`, `test_cli` |
+| Actor or asset names with terminal escape sequences (clear the screen, a fake "clean" line) | Everything the CLI prints for people goes through one function; control and invisible formatting characters are shown as text such as `\x1b` (AIL-031) | `test_a_hostile_actor_name_cannot_drive_the_terminal`, `test_the_cli_has_one_place_that_prints` |
+| Database cannot be reached | Driver errors become a `StorageError`; no driver type reaches the core | `test_an_unreachable_database_raises_a_storage_error` |
+| Event data reaching the monitoring system, or filling it with labels | Labels of `/metrics` come only from fixed lists: route templates, rule ids, levels, states. No value from an event file is ever a label (ADR-19) | `tests/integration/test_metrics.py` |
 
-### Bilinçli olarak **yapılmayanlar**
+### Deliberately **not** done
 
-- **XML ayrıştırma yok.** Veri sözleşmesi JSON ve CSV; XXE saldırı yüzeyi hiç
-  açılmadı.
-- **`pickle` / `eval` / `exec` yok.** Hiçbir girdi deserialize edilerek
-  çalıştırılmaz.
-- **Dinamik kod yüklemesi sınırlı.** Eklenti keşfi yalnızca `plugins/builtin`
-  taraması ve kurulu paketlerin giriş noktalarıyla yapılır; kullanıcı girdisinden
-  modül yolu alınmaz.
+- **No XML parsing.** The data contract is JSON and CSV; the attack surface of XXE was never opened.
+- **No `pickle` / `eval` / `exec`.** No input is deserialised into something that runs.
+- **Limited loading of code.** Plugins are found only by scanning `plugins/builtin` and through the entry points of
+  installed packages; no module path is taken from user input.
 
 ---
 
-## 4. Çalışma zamanı
+## 4. Run time
 
-| Konu | Durum |
+| Subject | State |
 |---|---|
-| Kullanıcı | Docker imajı `phantom` adlı root olmayan kullanıcı ile çalışır |
-| Ağ bağlama | API varsayılan `127.0.0.1`; dışa açılması açık bir tercih gerektirir. `docker-compose.yml` portu yalnızca `127.0.0.1:8000` üzerinde yayınlar (v0.7.0'a kadar `8000:8000` ile ağın tamamına açıktı) |
-| Kimlik doğrulama | API anahtarı + üç rol (viewer / analyst / admin), varsayılan kapalı (ADR-13). Açıkken: sırrın yalnızca SHA-256 özeti saklanır, karşılaştırma sabit sürede yapılır, anahtar loglanmaz, dakikada 10 hatadan sonra `429`. Kapalıyken `serve` loopback dışına dinlemeyi reddeder |
-| Dosya yazma | Yalnızca veritabanı yolu ve `--out` ile verilen rapor yolu |
-| Girdi hacmi | Docker'da örnek veri `:ro` bağlanır; platform girdisine yazmaz |
-| Log içeriği | Yapılandırılmış log `run_id`, sayımlar ve eklenti adları taşır; olay içeriği loglanmaz |
+| User | The Docker image runs as a user named `phantom` that is not root |
+| Network binding | The API listens on `127.0.0.1` by default; opening it needs an explicit choice. `docker-compose.yml` publishes the port only on `127.0.0.1:8000` (up to v0.7.0 it was open to the whole network with `8000:8000`) |
+| Authentication | API key + three roles (viewer / analyst / admin), off by default (ADR-13). When on: only the SHA-256 digest of the secret is stored, comparison takes constant time, the key is not logged, and after 10 failures in a minute the answer is `429`. When off, `serve` refuses to listen outside loopback |
+| Writing files | Only the database path and the report path given with `--out` |
+| Input volume | In Docker the sample data is mounted `:ro`; the platform does not write to its input |
+| Content of logs | The structured log carries `run_id`, counts and plugin names; the content of events is not logged |
+| Metrics | `/metrics` needs a key when keys are on; Prometheus and Grafana are published only on `127.0.0.1` |
+| CI | Workflows have read-only permissions, and every action is pinned to a commit; checked on each push by [CIWarden](https://github.com/cagri-yalcin/ciwarden) |
 
-### 4.1 Web paneli (v0.5.0)
+### 4.1 Web panel (v0.5.0)
 
-Panel eklenmesi saldırı yüzeyini değiştirdi; aşağıdakiler bu yüzden eklendi.
+The panel changed the attack surface, and these measures were added for that reason.
 
-| Tehdit | Önlem | Test |
+| Threat | Measure | Test |
 |---|---|---|
-| Sunucudaki keyfi dosyayı okutmak | API yalnızca `api.allowed_source_dirs` altındaki dosyaları okur. Yol **önce çözümlenir**, sonra kontrol edilir; `../` ve dışarı işaret eden sembolik bağlar reddedilir (`SOURCE_FORBIDDEN`, 403). Hata mesajı sunucu dizin yapısını göstermez | `test_traversal_out_of_an_allowed_directory_is_refused`, `test_a_symlink_pointing_outward_is_refused`, `test_a_path_outside_the_allow_list_is_forbidden` |
-| Olay alanı üzerinden XSS (ör. `actor` = `<img onerror=…>`) | Panel API verisini **yalnızca `textContent`** ile basar. `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` ve `eval` kullanımı testle yasaklı | `test_panel_script_never_parses_data_as_html`, `test_hostile_event_fields_come_back_as_inert_json` |
-| Enjekte edilmiş betik çalışması | Sıkı CSP: `default-src 'self'; script-src 'self'`, `unsafe-inline` yok; panel betiği ve stili ayrı dosyalar | `test_security_headers_are_present` |
-| DNS rebinding: başka bir sitenin kendi alan adını 127.0.0.1'e çevirip API'yi aynı kökenmiş gibi okuması | API yalnızca `api.allowed_hosts` içindeki Host adlarına cevap verir (varsayılan `127.0.0.1`, `localhost`, `::1`); diğerleri `400 HOST_NOT_ALLOWED`. Kontrol yönlendirmeden önce çalışır, her uç noktayı korur | `tests/integration/test_host_allow_list.py` |
-| API üzerinden ayarları keyfi değiştirmek (eklentileri kapatmak, kural seti sürümünü değiştirmek, `window_seconds = 10^15`) | `config_overrides` yalnızca `api.allowed_overrides` listesindeki ayarları, listedeki `[min, max]` aralığında ve sayı olarak kabul eder; diğerleri kuyruğa girmeden `400 OVERRIDE_NOT_ALLOWED`. Liste yoksa hiçbir değişiklik kabul edilmez | `tests/integration/test_api_overrides.py` |
-| Clickjacking | `X-Frame-Options: DENY` ve `frame-ancestors 'none'` | aynı test |
-| MIME karıştırma | `X-Content-Type-Options: nosniff` | aynı test |
-| Üçüncü taraf kaynak | Panel hiçbir harici origin'den dosya yüklemez (CDN yok, font yok) | `test_panel_loads_nothing_from_another_origin` |
+| Making the server read any file | The API reads only files under `api.allowed_source_dirs`. The path is **resolved first** and checked afterwards; `../` and symbolic links that lead outside are refused (`SOURCE_FORBIDDEN`, 403). The error message does not reveal the folders of the server | `test_traversal_out_of_an_allowed_directory_is_refused`, `test_a_symlink_pointing_outward_is_refused`, `test_a_path_outside_the_allow_list_is_forbidden` |
+| XSS through an event field (for example `actor` = `<img onerror=…>`) | The panel writes API data **only with `textContent`**. A test forbids `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` and `eval` | `test_panel_script_never_parses_data_as_html`, `test_hostile_event_fields_come_back_as_inert_json` |
+| An injected script running | Strict CSP: `default-src 'self'; script-src 'self'`, no `unsafe-inline`; the script and style of the panel are separate files | `test_security_headers_are_present` |
+| DNS rebinding: another site points its own domain at 127.0.0.1 and reads the API as if it were the same origin | The API answers only to Host names in `api.allowed_hosts` (default `127.0.0.1`, `localhost`, `::1`); others get `400 HOST_NOT_ALLOWED`. The check runs before routing and protects every path | `tests/integration/test_host_allow_list.py` |
+| Changing settings at will through the API (disable plugins, change the rule set version, `window_seconds = 10^15`) | `config_overrides` accepts only settings in `api.allowed_overrides`, within `[min, max]` and as numbers; others get `400 OVERRIDE_NOT_ALLOWED` before the queue. Without the list no change is accepted | `tests/integration/test_api_overrides.py` |
+| Clickjacking | `X-Frame-Options: DENY` and `frame-ancestors 'none'` | the same test |
+| MIME confusion | `X-Content-Type-Options: nosniff` | the same test |
+| Third-party resources | The panel loads no file from another origin (no CDN, no fonts) | `test_panel_loads_nothing_from_another_origin` |
 
-**Bilinçli istisna:** FastAPI'nin `/docs` sayfası betiklerini bir CDN'den
-yükler, bu yüzden sıkı CSP'den muaf tutuldu. Kapatmak isteyen için doğru yol
-`/docs`'u üretimde devre dışı bırakmaktır.
+**A deliberate exception:** FastAPI's `/docs` page loads its scripts from a CDN and is therefore exempt from the strict
+CSP. To close it, disable `/docs` in production.
 
-**Kimin ne yapabileceği** artık anahtar rolleriyle sınırlanabilir (ADR-13).
-Allow-list neyin okunabileceğini, roller kimin okuyup kimin analiz
-başlatabileceğini sınırlar. Host kontrolü yalnızca tarayıcı üzerinden gelen DNS
-rebinding'i keser; ağdaki bir makine Host başlığını istediği gibi yazabilir, bu
-yüzden ağa açarken anahtarlar açık olmalı. **Hâlâ yok:** TLS. Anahtar ağda
-açık metin gider; ağa açarken önüne TLS sonlandıran bir ters vekil konmalı.
+**Who may do what** can now be limited with the roles of keys (ADR-13). The allow-list limits what can be read, the roles
+limit who reads and who starts an analysis. The Host check stops only DNS rebinding through a browser; a machine on the
+network can write any Host header, so keys must be on before opening the API to a network. **Still missing:** TLS. The key
+travels in clear text; put a reverse proxy that ends TLS in front.
 
 ---
 
-## 5. Tekrarlanabilirlik bir güvenlik özelliğidir
+## 5. Repeatability is a security property
 
-Bir güvenlik bulgusunun denetlenebilmesi, aynı girdiyle aynı sonucu
-üretebilmesine bağlıdır. Bu nedenle:
+A security finding can be audited only if the same input gives the same result. Therefore:
 
-- Puanlamada **duvar saati yoktur**; referans zaman veriden türer veya `--now`
-  ile verilir (ADR-6).
-- Puanlama saf fonksiyondur; rastgelelik ve sözlük sırası sonuca giremez.
-- Her çalıştırma, veri + konfigürasyon + kural seti + kod + taban çizgisi
-  durumundan türeyen bir **parmak izi** taşır (ADR-7).
-- Bir puan değiştiğinde `runs diff` farkın hangi bileşenden geldiğini söyler.
+- There is **no wall clock** in scoring; the reference time comes from the data or from `--now` (ADR-6).
+- Scoring is a pure function; randomness and dictionary order cannot enter the result.
+- Every run carries a **fingerprint** derived from data + configuration + rule set + code + state of the baseline
+  (ADR-7).
+- When a score changes, `runs diff` says which of those parts it came from.
 
-Pratikte bunun anlamı: "Bu bulgu neden 55 puan aldı?" ve "Bu puan geçen hafta
-neden farklıydı?" sorularının cevabı tahmin değil, kayıttır.
+In practice: "Why did this finding get 55 points?" and "Why was this score different last week?" are answered by a record,
+not a guess.
 
 ---
 
-## 6. Bilinen sınırlamalar
+## 6. Known limitations
 
-Teslim raporunda da açıkça belirtilenler:
-
-1. **Kullanıcı hesabı ve TLS yok.** API anahtarları ve roller var (ADR-13) ama
-   anahtarlar CLI ile dağıtılır, süresi dolmaz (elle iptal edilir) ve TLS
-   olmadan ağda açık metin gider.
-2. **Taban çizgisi öğrenmesi varsayılan kapalı.** Açıldığında tekrarlanabilirlik
-   parmak izi üzerinden korunur ama öğrenme sonrası çalıştırma yeni bir çalıştırma
-   sayılır (ADR-7).
-3. **Tek süreç.** İş kuyruğu süreç içidir; yatay ölçekleme kapsam dışı (ADR-3).
-4. **Tespit kalitesi ölçümü kendi senaryo kütüphanemize göredir.** F1 = 1.000
-   değeri, kütüphanenin tavanıdır, gerçekliğin değil. Senaryoları da tespit
-   mantığını da aynı kişi yazdı; bu yüzden kütüphaneye kasıtlı olarak üç
-   zorlayıcı senaryo eklendi (bkz. `TEST_REPORT.md` bölüm 5).
-5. ~~**Dosya yolu güveni.**~~ v0.5.0'da kapatıldı, bkz. bölüm 4.1. v0.4.0'a kadar
-   API, isteğinde verilen herhangi bir yolu okuyordu. Web paneli eklenince bu
-   kabul edilemez hale geldi: analistin açık tuttuğu herhangi bir sayfa artık
-   formu tetikleyebilir.
+1. **No user accounts and no TLS.** There are API keys and roles (ADR-13), but keys are handed out with the CLI, do not
+   expire (they are revoked by hand) and travel in clear text without TLS.
+2. **Learning a baseline is off by default.** When it is on, repeatability is kept through the fingerprint, but a run
+   after learning counts as a new run (ADR-7).
+3. **One process.** The job queue lives inside the process; horizontal scaling is out of scope (ADR-3).
+4. **Detection quality is measured on our own library of scenarios.** F1 = 1.000 is the ceiling of the library, not of
+   reality. The same side wrote the scenarios and the detection logic, so three hard scenarios were added on purpose (see
+   `TEST_REPORT.md` section 5).
+5. ~~**Trust in the file path.**~~ Closed in v0.5.0, see section 4.1. Up to v0.4.0 the API read any path named in the
+   request. With a web panel that became unacceptable: any page the analyst has open could now trigger the form.
 
 ---
 
-## 7. Zafiyet bildirimi
+## 7. Reporting a vulnerability
 
-Bu bir eğitim/challenge projesidir ve üretim kullanımı için tasarlanmamıştır.
-Bir sorun fark ederseniz GitHub üzerinde issue açabilirsiniz.
+This is a learning and challenge project and is not designed for production use. If you notice a problem, please open an
+issue on GitHub.

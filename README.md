@@ -1,61 +1,63 @@
 # Phantom Core
 
-Modüler güvenlik olay analiz platformu: sentetik güvenlik olaylarını içe aktarır,
-eklentilerle analiz eder, ilişkili bulguları olay zincirlerinde birleştirir,
-**açıklanabilir ve tekrarlanabilir** bir risk puanı üretir ve sonuçları REST API
-ile sunar.
+A modular platform for analysing security events. It reads synthetic security
+events, examines them with plugins, joins related findings into incidents,
+gives each finding an **explainable and repeatable** risk score, and serves the
+results through a REST API and a web panel.
 
-> Operation Phantom / Challenge 002 — *"AI writes the code. You engineer the system."*
+> Operation Phantom / Challenge 002: *"AI writes the code. You engineer the system."*
 
 ![tests](https://github.com/cagri-yalcin/phantom-core/actions/workflows/tests.yml/badge.svg)
 
+[Türkçe özet](#türkçe-özet) · **Judging this project? Start with [DELIVERY.md](DELIVERY.md).**
+
 | | |
 |---|---|
-| **Test** | 590 geçiyor · satır kapsamı %93 |
-| **Performans** | 100.000 olay ≈ 7 sn (sınır 60 sn) · 100k olayda ortalama 3,2 yanlış alarm (0-9) |
-| **Tespit kalitesi** | Ölçekte (100k olay, 20 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,68 (0,40-1,00) · Kendi 18 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
-| **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
-| **CI** | Ubuntu + Windows × Python 3.10 / 3.13 |
+| **Tests** | 601 passing · 93% line coverage |
+| **Speed** | 100,000 events in about 7 s (limit 60 s) · 3.2 false alarms on average in 100k events (0-9) |
+| **Detection quality** | At scale (100k events, 20 seeds): 4 of 4 planted attacks found with every seed, mean precision 0.68 (0.40-1.00) · F1 1.000 on our own 18 scenarios, which is the ceiling of that library ([limitation 4](#known-limitations)) |
+| **Static analysis** | `mypy --strict` clean · `ruff` clean |
+| **CI** | Ubuntu + Windows × Python 3.10 / 3.13, PostgreSQL, Docker, Prometheus + Grafana |
 
-![Phantom Core paneli](docs/assets/panel.png)
+![The Phantom Core panel](docs/assets/panel.png)
 
-*Panel: bulgular puana göre sıralı; sağda seçili bulgunun puanını oluşturan sekiz
-katkı, sıfır ekseninin iki yanına çizilmiş halde. Negatif katkılar (burada
-tazelik azalması) puanı görünür biçimde aşağı çekiyor.*
-
----
-
-## Tasarım tezi
-
-> Bir risk puanı, gerekçesi okunamıyorsa ve tekrar üretilemiyorsa karar desteği
-> değil, gürültüdür.
-
-Platformun tamamı bu cümlenin sonuçlarından ibaret:
-
-**Katkı bazlı risk.** Puan tek bir sayı değil; sekiz adlandırılmış, imzalı
-katkının toplamı. Her katkı hangi girdiden hesaplandığını ve puanı neden
-oynattığını taşıyor.
-
-**Doygunluk, klipleme değil.** `min(toplam, 100)` on başarısız girişle beş yüz
-başarısız girişi aynı puana oturtur ve analistin öncelik sırasını yok eder.
-Doygunluk fonksiyonu aynı aralığı sıralamayı kaybetmeden verir.
-
-**Grafik tabanlı korelasyon.** Olaylar hem aktör hem varlık üzerinden bağlanıyor.
-Aktöre göre gruplamak parola püskürtmesini aktör başına gürültüye böler; varlığa
-göre gruplamak yatay hareketi ilgisiz bulgulara böler. Grafik ikisini de tek
-yapıda gösteriyor.
-
-**Çalıştırma parmak izi.** Her analiz; veri, konfigürasyon, kural seti, kod ve
-taban çizgisi durumundan türeyen bir parmak izi taşıyor. "Bu puan neden
-değişti?" sorusunun cevabı tahmin değil, kayıt.
-
-**Ölçülen tespit kalitesi.** Testin geçmesi kodun çalıştığını söyler, ne kadar
-iyi tespit ettiğini söylemez. Etiketli senaryolarda precision/recall/F1 ölçülüyor
-ve CI'da eşik olarak zorlanıyor.
+*The panel: findings ordered by score. On the right, the eight contributions that
+make up the score of the selected finding, drawn on both sides of zero. A negative
+contribution (here, the age of the evidence) visibly pulls the score down.*
 
 ---
 
-## Kurulum
+## The idea
+
+> A risk score whose reason cannot be read, or that cannot be produced again, is
+> not decision support. It is noise.
+
+The whole platform follows from that sentence:
+
+**Risk made of contributions.** A score is not one opaque number. It is built from
+eight named, signed contributions, and each one says which input it came from and
+why it moved the score.
+
+**Saturation, not clipping.** `min(sum, 100)` gives ten failed logins and five
+hundred failed logins the same score and destroys the analyst's order of work. A
+saturating function covers the same range and keeps the order.
+
+**Correlation on a graph.** Events are linked through both the actor and the
+asset. Grouping by actor breaks a password spray into noise per actor; grouping by
+asset breaks lateral movement into unrelated findings. A graph shows both in one
+structure.
+
+**A fingerprint for every run.** Each analysis carries a fingerprint derived from
+the data, the configuration, the rule set, the code and the state of the baseline.
+"Why did this score change?" is answered by a record, not a guess.
+
+**Measured detection quality.** A passing test says the code works, not how well it
+detects. Precision, recall and F1 are measured on labelled scenarios and enforced
+as a threshold in CI.
+
+---
+
+## Installation
 
 ```bash
 git clone https://github.com/cagri-yalcin/phantom-core.git
@@ -64,17 +66,17 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e ".[dev]"
 ```
 
-Üç komut. Harici servis, broker veya veritabanı sunucusu gerekmez.
+Three commands after the clone. No external service, broker or database server is needed.
 
 ---
 
-## Hızlı başlangıç
+## Quick start
 
 ```bash
 phantom-core --db phantom.db analyze data/samples/acceptance.csv
 ```
 
-Rehberin 7 satırlık örneği için gerçek çıktı:
+Real output for the 7-row example of the challenge guide:
 
 ```
 SUMMARY: {"valid_events": 5, "duplicate_records": 1, "invalid_records": 1,
@@ -82,150 +84,150 @@ SUMMARY: {"valid_events": 5, "duplicate_records": 1, "invalid_records": 1,
 FINDING: P-1  55.46  medium  |  3 failed logins for 'u1' on LAB-01 within 120s
 ```
 
-Puanın gerekçesi, raporun içinde:
+The reason for the score, from the report itself:
 
-| Katkı | Değer | Gerekçe |
+| Contribution | Value | Reason |
 |---|---:|---|
-| `severity_base` | +12.50 | En yüksek şiddet 2/4 |
-| `rule_prior` | +0.00 | P-1 sözleşme kuralı, örüntü önceliği yok |
-| `volume` | +5.78 | 3 olay, eşik 3; logaritmik |
-| `velocity` | +2.25 | 1.50 olay/dk, otomasyon referansı 10/dk |
-| `asset_criticality` | +6.00 | LAB-01 kritikliği 0.80 |
-| `chain_depth` | +10.00 | 3 aşamanın 2'si |
-| `baseline_deviation` | +0.00 | Taban çizgisi yok (ilan edilmiş sıfır) |
-| `recency_decay` | −0.13 | Kanıt 0.97 saat eski |
-| **Puan** | **55.46** | `100 · (1 − e^(−36.40/45))` → `medium` |
+| `severity_base` | +12.50 | Highest severity 2 of 4 |
+| `rule_prior` | +0.00 | P-1 is the contract rule; it carries no pattern prior |
+| `volume` | +5.78 | 3 events against a threshold of 3; logarithmic |
+| `velocity` | +2.25 | 1.50 events/min against an automation reference of 10/min |
+| `asset_criticality` | +6.00 | LAB-01 has criticality 0.80 |
+| `chain_depth` | +10.00 | 2 of 3 stages |
+| `baseline_deviation` | +0.00 | No baseline (a declared zero) |
+| `recency_decay` | −0.13 | The evidence is 0.97 hours old |
+| **Score** | **55.46** | `100 · (1 − e^(−36.40/45))` → `medium` |
 
-### Diğer komutlar
+### Other commands
 
 ```bash
-phantom-core plugins                              # keşfedilen kuralları listele
-phantom-core plugins check slow_spray             # kural sözleşmeye uyuyor mu?
-phantom-core plugins new error_storm              # yeni kural için kurulabilir paket iskeleti
-phantom-core --db phantom.db runs                 # çalıştırma geçmişi
-phantom-core --db phantom.db diff RUN_A RUN_B     # iki çalıştırmayı karşılaştır
-phantom-core --db phantom.db serve                # REST API'yi başlat
-phantom-core --db phantom.db serve --allow-host phantom.lab   # başka bir adla erişilecekse
+phantom-core plugins                              # the rules that were discovered
+phantom-core plugins check slow_spray             # does a rule keep the contract?
+phantom-core plugins new error_storm              # an installable skeleton for a new rule
+phantom-core --db phantom.db runs                 # history of runs
+phantom-core --db phantom.db diff RUN_A RUN_B     # compare two runs
+phantom-core --db phantom.db serve                # start the REST API and the panel
+phantom-core --db phantom.db serve --allow-host phantom.lab   # if it is reached by another name
 
-# CSV rapor, dosyaya
-phantom-core --db phantom.db analyze olaylar.json --report csv --out rapor.csv
+# CSV report into a file
+phantom-core --db phantom.db analyze events.json --report csv --out report.csv
 
-# Ayarı geçici olarak ez (parmak izine yansır, yani iz bırakır)
-phantom-core --db phantom.db analyze olaylar.csv --set correlation.window_seconds=600
+# Change a setting for one run (it enters the fingerprint, so it leaves a trace)
+phantom-core --db phantom.db analyze events.csv --set correlation.window_seconds=600
 
-# Referans zamanı sabitle — puanlama asla duvar saatine bakmaz
-phantom-core --db phantom.db analyze olaylar.csv --now 2026-06-01T00:00:00Z
+# Fix the reference time: scoring never looks at the wall clock
+phantom-core --db phantom.db analyze events.csv --now 2026-06-01T00:00:00Z
 
-# Boru hattında kapı olarak kullan: medium ve üzeri bulguda çıkış kodu 1
-phantom-core --db phantom.db analyze olaylar.csv --fail-on medium
+# Use it as a gate in a pipeline: exit code 1 for a finding of medium or above
+phantom-core --db phantom.db analyze events.csv --fail-on medium
 
-# Bulguların ATT&CK tekniklerini MITRE ATT&CK Navigator katmanı olarak ver
-phantom-core --db phantom.db analyze olaylar.json --report attack-layer --out katman.json
+# The ATT&CK techniques of the findings as a MITRE ATT&CK Navigator layer
+phantom-core --db phantom.db analyze events.json --report attack-layer --out layer.json
 
-# Paneli açmayacak birine verilecek PDF rapor (pip install -e ".[pdf]")
-phantom-core --db phantom.db analyze olaylar.json --report pdf --out rapor.pdf
+# A PDF report for someone who will not open the panel (pip install -e ".[pdf]")
+phantom-core --db phantom.db analyze events.json --report pdf --out report.pdf
 ```
 
-PDF raporda özet, puana göre sıralı bulgu tablosu ve en yüksek puanlı 25
-bulgunun her biri için katkı çubukları ile gerekçeleri var. Aynı çalıştırma her
-seferinde **aynı baytları** üretir (zaman damgası ya da rastgele kimlik
-gömülmez). Girdiden gelen her metin kaçışlanır: reportlab'ın biçimlendirmesinde
-`<img src=…>` diskten dosya okur, kaçışlanmasa bir olay dosyası raporun içine
-analistin makinesindeki bir dosyayı gömdürebilirdi (AIL-026).
+The PDF report holds a summary, the findings ordered by score and, for the 25
+highest-scoring findings, contribution bars with their reasons. The same run always
+gives **the same bytes** (no time stamp or random id is embedded). Every text that
+comes from the input is escaped: in reportlab's markup `<img src=…>` reads a file
+from disk, so an unescaped event file could place a file of the analyst's machine
+inside the report (AIL-026).
 
-### Ham Linux `auth.log` (sshd / sudo)
+### Plain Linux `auth.log` (sshd / sudo)
 
-Rehberin paylaştığı AIT veri setindeki sunucular sözleşme biçiminde değil, düz
-syslog `auth.log` yazar. Adaptör bu satırları sözleşmeye çevirip **aynı
-doğrulayıcıdan** geçirir; çekirdek adaptörün varlığını bilmez (ADR-1).
+The servers in the AIT data set that the guide points to do not write the contract
+format, they write a plain syslog `auth.log`. An adapter turns those lines into the
+contract and sends them through **the same validator**; the core does not know that
+the adapter exists (ADR-1).
 
 ```bash
-# ISO 8601 damgalı log (rsyslog varsayılanı): doğrudan
+# A log with ISO 8601 stamps (the rsyslog default): directly
 phantom-core --db phantom.db analyze data/samples/auth.log
 
-# Klasik "Dec 31 23:58:10" damgası yıl ve saat dilimi taşımaz: ikisi de zorunlu
+# The classic "Dec 31 23:58:10" stamp has no year and no time zone: both are required
 phantom-core --db phantom.db analyze data/samples/auth_rfc3164.log --year 2025 --tz +03:00
 ```
 
-`.log` ve `auth.log*` uzantıları `sshd` biçimi olarak tanınır (`--format sshd`
-ile de seçilir). Yıl ya da saat dilimi verilmezse satırlar **tahmin edilmez,
-gerekçesiyle reddedilir** (ADR-12): yanlış tahmin edilen saat dilimi her
-korelasyon penceresini saatlerce kaydırır. Örnek dosyalar sentetiktir, IP'ler
-belgelendirme aralığındandır (RFC 5737).
+`.log` and `auth.log*` are recognised as the `sshd` format (`--format sshd` selects
+it too). Without a year or a time zone the lines are **not guessed but rejected with
+the reason** (ADR-12): a wrongly guessed time zone shifts every correlation window by
+hours. The sample files are synthetic and their IP addresses come from the
+documentation range (RFC 5737).
 
-Gerçek AIT verisi için `python scripts/fetch_ait.py` arşivi (3,4 GB) indirir,
-yayımlanan MD5 ile doğrular ve yalnızca `auth.log` dosyalarını etiketleriyle
-`data/external/ait/` altına çıkarır. Elle indirdiyseniz `--zip DOSYA` verin.
-Veri CC BY-NC-SA 4.0; repoya girmez, paylaşılmaz.
+For the real AIT data, `python scripts/fetch_ait.py` downloads the archive (3.4 GB),
+checks it against the published MD5 and extracts only the `auth.log` files with their
+labels to `data/external/ait/`. If you downloaded it by hand, pass `--zip FILE`. The
+data is CC BY-NC-SA 4.0; it never enters this repository.
 
 ---
 
-## Web paneli
+## Web panel
 
 ```bash
 phantom-core --db phantom.db serve
-# tarayıcıda: http://127.0.0.1:8000/dashboard
+# in the browser: http://127.0.0.1:8000/dashboard
 ```
 
-| Ne gösterir | |
+| What it shows | |
 |---|---|
-| Çalıştırmalar | Geçmiş analizler, sayımlarıyla |
-| Özet | Toplam / geçerli / tekrar / hatalı kayıt, olay zinciri ve bulgu sayısı |
-| Bulgular | Puana göre sıralı, seviye renkleriyle |
-| **Puanın gerekçesi** | Seçili bulgunun 8 katkısı, gerekçeleriyle, işaretli çubuk grafik olarak |
-| Olay zincirleri | Aktörler, varlıklar ve aşamalar |
-| Karşılaştır | İki çalıştırma arasındaki fark **ve farkın kaynağı** (veri / konfig / kural seti / kod) |
-| Parmak izi | Çalıştırmanın beş bileşeni |
+| Runs | Past analyses with their counts |
+| Summary | Total / valid / duplicate / invalid records, incidents and findings |
+| Findings | Ordered by score, coloured by level |
+| **Why this score** | The 8 contributions of the selected finding with their reasons, as a signed bar chart |
+| Incidents | Actors, assets and stages |
+| Compare | The difference between two runs **and its cause** (data / configuration / rule set / code) |
+| Fingerprint | The five parts of the run |
 
-Zengin bir örnek için `data/samples/demo.json` seçin: 11 senaryo tek akışta, 9
-bulgu, 1 tekrar, 1 hatalı kayıt. `python scripts/build_demo_dataset.py` ile
-yeniden üretilir.
+For a rich example pick `data/samples/demo.json`: 11 scenarios in one stream, 9
+findings, 1 duplicate and 1 invalid record. `python scripts/build_demo_dataset.py`
+builds it again.
 
-Panelin harici bağımlılığı yok: CDN, çerçeve ve derleme adımı yok. Veriler
-sayfaya yalnızca `textContent` ile basılıyor ve sıkı bir CSP uygulanıyor;
-ayrıntılar [SECURITY.md](SECURITY.md) bölüm 4.1'de.
+The panel has no external dependency: no CDN, no framework, no build step. Data
+reaches the page only through `textContent` under a strict CSP; details are in
+[SECURITY.md](SECURITY.md), section 4.1.
 
 ---
 
-## Performans ve ölçekte kalite
+## Speed, and quality at scale
 
 ```bash
 python scripts/benchmark.py --events 100000 --seed 7
 ```
 
-Sabit tohumlu sentetik bir gün: 800 kullanıcı, 60 sunucu ve içine gömülmüş 4
-bilinen saldırı. 20 farklı tohumda sonuç:
+One synthetic day with a fixed seed: 800 users, 60 servers and 4 known attacks
+hidden inside. Results over 20 seeds:
 
 | | |
 |---|---|
-| Süre | ortalama **6,6 sn**, en kötü 7,3 sn (NFR-3 sınırı 60 sn) |
-| Gömülü saldırılar | **4/4**, her tohumda |
-| Yanlış alarm | 100 bin olayda 0-9, ortalama 3,2 |
-| Precision | ortalama 0,68 (0,40-1,00) |
-| "Yazım hatası olabilir" işaretliler ayrılınca | ortalama 0,95; işaretlenen saldırı yok |
+| Time | **6.6 s** on average, 7.3 s at worst (the limit of NFR-3 is 60 s) |
+| Planted attacks | **4 of 4** with every seed |
+| False alarms | 0-9 in 100 thousand events, 3.2 on average |
+| Precision | 0.68 on average (0.40-1.00) |
+| With "possibly a typing mistake" set aside | 0.95 on average; no attack carries that mark |
 
-Ölçek testi, küçük senaryoların göremediği üç tasarım hatasını ortaya çıkardı.
-İlk çalıştırmada 100 bin olayda **600 yanlış alarm** vardı ve bütün ortam tek bir
-91.415 olaylık olay zincirine bağlanıyordu. Bulunan hatalar ve düzeltmeleri:
-[TEST_REPORT.md](TEST_REPORT.md) bölüm 9, kararlar ARCHITECTURE ADR-9, 10, 11.
+The scale test exposed three design mistakes that small scenarios could not show. In
+the first run, 100 thousand events gave **600 false alarms** and the whole environment
+was joined into one incident of 91,415 events. The mistakes and their fixes are in
+[TEST_REPORT.md](TEST_REPORT.md) section 9; the decisions are ADR-9, 10 and 11 in
+ARCHITECTURE.
 
----
+### For the other participants: benchmark data to share
 
-### Diğer katılımcılar için: paylaşılabilir benchmark verisi
-
-`scripts/generate_benchmark_data.py` **tek dosya ve yalnızca standart
-kütüphane**; herhangi bir projeye kopyalanıp çalıştırılabilir. Sözleşmenin yedi
-alanında CSV ve JSON, ayrıca hangi olayın gömülü saldırıya ait olduğunu söyleyen
-bir `labels.json` üretir:
+`scripts/generate_benchmark_data.py` is **one file that needs only the standard
+library**; copy it into any project and run it. It writes CSV and JSON in the seven
+fields of the contract, and a `labels.json` that says which events belong to a planted
+attack:
 
 ```bash
 python scripts/generate_benchmark_data.py --events 100000 --seed 7 --out bench/
 ```
 
-Saldırı olaylarının kimliği `A`, arka plan olaylarınınki `B` ile başlar. Bir
-bulgunun kanıtı çoğunlukla `B` ise o bulgu sıradan trafikte verilmiş yanlış
-alarmdır. Küçük, elle yazılmış bir örnek bu sayıyı veremez. Bu platformu ölçen
-veri ile başkalarına verilen veri birebir aynıdır (aynı tohum, aynı çıktı;
+Ids of attack events start with `A`, ids of background events with `B`. If most of the
+evidence of a finding is `B`, that finding is a false alarm raised in ordinary traffic.
+A small hand-written example cannot give you that number. The data that measures this
+platform and the data given to others are identical (same seed, same output;
 `test_benchmark_generator.py`).
 
 ---
@@ -236,153 +238,31 @@ veri ile başkalarına verilen veri birebir aynıdır (aynı tohum, aynı çıkt
 phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 ```
 
-| Yöntem | Uç | Açıklama |
+| Method | Path | What it does |
 |---|---|---|
-| `GET` | `/api/v1/health` | Sağlık, şema ve kod sürümü, anahtar gerekip gerekmediği |
-| `GET` | `/api/v1/whoami` | Gönderilen anahtarın adı ve rolü |
-| `POST` | `/api/v1/analyses` | Analiz başlatır → `202` + `run_id` |
-| `GET` | `/api/v1/analyses/{run_id}` | Durum, sayımlar, parmak izi |
-| `GET` | `/api/v1/analyses/{run_id}/findings` | Bulgular (`min_score`, `level` filtreleri) |
-| `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/explanation` | Bulgunun sade dille açıklaması (ADR-14) |
-| `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/evidence` | Kanıt olaylarının kendisi, zaman sırasıyla (`limit` ≤ 1000) |
-| `POST` | `/api/v1/analyses/{run_id}/findings/{finding_id}/decisions` | Analist kararı kaydeder: `open`, `confirmed`, `false_positive` + gerekçe (ADR-15) |
-| `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/decisions` | Kararın geçmişi: kim, ne zaman, neden |
-| `GET` | `/api/v1/triage/summary` | Kural başına, karar verilmiş bulgulardaki isabet |
-| `GET` | `/api/v1/analyses/{run_id}/incidents` | Olay zincirleri |
+| `GET` | `/api/v1/health` | Health, schema and code version, whether a key is needed |
+| `GET` | `/api/v1/whoami` | Name and role of the key that was sent |
+| `POST` | `/api/v1/analyses` | Starts an analysis → `202` + `run_id` |
+| `GET` | `/api/v1/analyses/{run_id}` | State, counts, fingerprint |
+| `GET` | `/api/v1/analyses/{run_id}/findings` | Findings (filters `min_score`, `level`) |
+| `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/explanation` | The finding in plain words (ADR-14) |
+| `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/evidence` | The evidence events themselves, in order of time (`limit` ≤ 1000) |
+| `POST` | `/api/v1/analyses/{run_id}/findings/{finding_id}/decisions` | Records an analyst decision: `open`, `confirmed`, `false_positive` + reason (ADR-15) |
+| `GET` | `/api/v1/analyses/{run_id}/findings/{finding_id}/decisions` | History of the decision: who, when, why |
+| `GET` | `/api/v1/triage/summary` | Per rule, how many decided findings were real |
+| `GET` | `/api/v1/analyses/{run_id}/incidents` | Incidents |
 | `GET` | `/api/v1/analyses/{run_id}/report` | `?format=json\|csv\|attack-layer\|pdf` |
-| `GET` | `/api/v1/runs` | Çalıştırma geçmişi |
-| `GET` | `/api/v1/runs/diff` | `?a=&b=` — fark ve farkın kaynağı |
-| `GET` | `/api/v1/plugins` | Keşfedilen kurallar |
-| `GET` | `/api/v1/sources` | Okunabilir olay dosyaları |
-| `GET` | `/dashboard` | Web paneli |
+| `GET` | `/api/v1/runs` | History of runs |
+| `GET` | `/api/v1/runs/diff` | `?a=&b=`: the difference and its cause |
+| `GET` | `/api/v1/plugins` | The rules that were discovered |
+| `GET` | `/api/v1/sources` | Event files that may be read |
+| `GET` | `/metrics` | Measurements for Prometheus (ADR-19) |
+| `GET` | `/dashboard` | The web panel |
 
-Analiz işi isteği bloklamaz. İş, kimliği verildiği anda veritabanına yazılır:
-kuyruktayken de sorgulanabilir, veri okunmadan başarısız olursa nedenini söyler,
-sunucu yeniden başlarsa yarım kalan iş sessizce kaybolmaz, "başarısız" olarak
-işaretlenir (AIL-028).
-
-### Kanıt zaman çizelgesi
-
-Panelde bulguya tıklayınca kanıt olayları varlık başına bir şeritte, zaman
-sırasıyla görünür: parola denemesi tek şeritte sık noktalar, yanal hareket
-şeritten şeride inen bir merdivendir. Komut satırında:
-
-```bash
-phantom-core evidence RUN_ID [FINDING_ID]     # varsayılan: en yüksek puanlı bulgu
-```
-
-### Ön değerlendirme: yazım hatası mı? (ADR-17)
-
-P-1 rehberin kuralı: 5 dakikada 3 başarısız giriş, arada ne olduğuna bakmadan.
-Sıradan trafikte bu çoğu zaman yanılan, giren, sonra yine yanılan biridir. Parola
-denemesinde ise hatalar arka arkaya gelir. Arada başarılı giriş varsa ve arka
-arkaya hata sayısı eşiğe hiç ulaşmıyorsa bulgu **"yazım hatası olabilir"** diye
-işaretlenir: API ve JSON'da `hint`, CSV, PDF, `triage list` ve panelde. Bulgu
-silinmez, puanı değişmez; panelde istersen gizlersin. Aynı zincirde başka bir
-kural da tetiklendiyse işaret konmaz.
-
-### Eşik duyarlılığı (ADR-16)
-
-"Eşik neden 3? 4 olsaydı ne kaçardı?" sorusunun cevabı, kendi verinizde:
-
-```bash
-phantom-core sensitivity data/samples/demo.json
-phantom-core sensitivity olaylar.json --key correlation.failed_login_threshold --values 2,3,4,5
-```
-
-```
-setting                                      now  same findings for    what changes outside it
-correlation.failed_login_threshold             3  3 to 5               at 2: +1 P-1; at 6: -1 P-1, -1 P-4
-correlation.spray_distinct_actors              5  5 to 8               at 4: +1 P-3; at 10: -1 P-3
-```
-
-Her seferinde tek ayar değişir, hiçbir şey kaydedilmez. Yalnızca denenen değerler
-hakkında konuşur. Bizim verimizdeki etiketli ölçüm ve her varsayılanın gerekçesi:
-[docs/ESIKLER.md](docs/ESIKLER.md). 100 bin olayda bütün ayarlar yaklaşık 3 dakika sürer.
-
-### Analist kararı (ADR-15)
-
-Bir bulguya bakan kişi "gerçek tehdit" ya da "yanlış alarm" diyebilir: panelde
-**Analist kararı** bölümü, API'de `…/decisions`, komut satırında:
-
-```bash
-phantom-core triage list RUN_ID
-phantom-core triage set RUN_ID FINDING_ID false_positive --note "yedekleme hesabı"
-phantom-core triage history RUN_ID FINDING_ID
-phantom-core triage summary          # kural başına isabet
-```
-
-- Karar puanı, parmak izini ve raporları değiştirmez; bulguyu gizlemez.
-- Yeniden çalıştırmada ve ayar değişikliğinde korunur. Olay kimlikleri aynı ama
-  içeriği farklı başka bir veriye **taşınmaz**.
-- Geçmiş yalnızca eklenir. Kararı verenin adı API anahtarından gelir, istekten değil.
-- `summary` yalnızca karar verilmiş bulguları sayar; bakılmamış bulgular hakkında
-  bir şey söylemez.
-
-### AI destekli açıklama (ADR-14)
-
-`GET /api/v1/analyses/{run_id}/findings/{finding_id}/explanation`, panelde
-**Açıkla** düğmesi, komut satırında `phantom-core explain RUN_ID [FINDING_ID]`.
-
-Varsayılan olarak katkı tablosundan **kural tabanlı** bir paragraf üretir.
-`explain.enabled: true` ile Ollama uyumlu **yerel** bir model kullanılır:
-
-- Puanı, seviyeyi ve parmak izini asla değiştirmez; açıklama karar girdisi değil.
-- Model adresi bu makinede olmak zorunda (`127.0.0.1`, `::1`, `localhost`);
-  başka bir adres yazılırsa sunucu hiç başlamaz. Yönlendirme izlenmez. Bulgu
-  makineden çıkmaz.
-- Çıktı gösterilmeden **doğrulanır**: metindeki her sayı ve her kural/ATT&CK
-  kimliği bulguda geçmeli, "puan X" iddiası gerçek puanla eşleşmeli. Uyuşmayan
-  kısım "doğrulanamayan" diye işaretlenir, gizlenmez.
-- Bulgu başlıkları girdi dosyasından gelen adlar taşır, yani komut enjeksiyonu
-  veriden gelebilir. Veri modele ayrı bir blokta "talimat değil, veri" diye
-  verilir ve dönen metin yine aynı doğrulamadan geçer.
-- **Gerçek modellerle denendi** (TEST_REPORT 9.5). Önerilen `llama3.1`; ekran kartı
-  olmayan makinede bir yanıt 40-100 sn sürer. 1 ve 3 milyar parametreli küçük
-  modellerin Türkçesi kullanışlı değil.
-- Model yoksa ya da cevap vermezse kural tabanlı metne düşer ve bunu söyler.
-
-```yaml
-explain:
-  enabled: true
-  endpoint: "http://127.0.0.1:11434"   # ollama serve
-  model: "llama3.1"
-```
-
-### API anahtarları ve roller (ADR-13)
-
-Varsayılan kapalı: tek kişilik yerel kurulum aynen çalışır. Açıldığında her
-istek bir anahtar ister ve anahtarın rolü neye izin verildiğini belirler.
-
-| Rol | Ne yapabilir |
-|---|---|
-| `viewer` | Sonuçları okur: çalıştırmalar, bulgular, olay zincirleri, raporlar, farklar |
-| `analyst` | + Ayarlanmış konfigürasyonla analiz başlatır, bulgulara karar verir |
-| `admin` | + Tek bir analiz için puanlama ayarlarını değiştirir (`config_overrides`, yine izinli liste ve aralık içinde) |
-
-```bash
-phantom-core --db phantom.db keys create --name "SOC ekibi" --role analyst   # anahtar bir kez gösterilir
-phantom-core --db phantom.db keys list                                       # id, ad, rol; sır asla
-phantom-core --db phantom.db keys revoke 7c1cf552d8a4                        # anında geçersiz
-phantom-core --db phantom.db serve --auth
-curl -H "Authorization: Bearer pck_…" 127.0.0.1:8000/api/v1/runs
-```
-
-- Ayar değişikliği neden `admin`: eşiği düşürebilen bir analist, bir bulguyu
-  başkasının kuyruğundan kaybettirebilir. Ayar puanın anlamını değiştirir.
-- Anahtar yönetimi bilerek API'de **yok**, yalnızca veritabanının bulunduğu
-  makinedeki CLI'da: çalınan bir anahtar yeni anahtar üretemez.
-- Veritabanında yalnızca sırrın SHA-256 özeti durur; anahtar loglanmaz, panel onu
-  URL'ye ya da sayfaya yazmaz (oturum deposunda tutar).
-- Bir adres bir dakika içinde 10 hatalı deneme yaparsa 60 saniyeye kadar `429` alır.
-- `serve`, anahtarlar kapalıyken `127.0.0.1` dışına dinlemeyi **reddeder**;
-  güvenilir bir ağ için `--allow-unauthenticated` açık bir tercih olarak verilir.
-- Hatalar: anahtar yok ya da geçersiz → `401 AUTH_REQUIRED`, rol yetmiyor →
-  `403 ROLE_FORBIDDEN`.
-
-API yalnızca `api.allowed_source_dirs` altındaki dosyaları okur (varsayılan
-`data/`). Yol önce çözümlenir, sonra kontrol edilir; `../` ve dışarı işaret eden
-sembolik bağlar `SOURCE_FORBIDDEN` ile reddedilir.
+An analysis does not block the request. The job is written to the database the moment
+it gets its id: it can be queried while it waits, it says why if it fails before the
+data is read, and after a restart an unfinished job does not vanish silently, it is
+marked as failed (AIL-028).
 
 ```bash
 curl -X POST localhost:8000/api/v1/analyses \
@@ -393,9 +273,133 @@ curl -X POST localhost:8000/api/v1/analyses \
 curl localhost:8000/api/v1/analyses/job-.../findings
 ```
 
-Etkileşimli dokümantasyon: `http://127.0.0.1:8000/docs`.
+Interactive documentation: `http://127.0.0.1:8000/docs`. The API reads only files under
+`api.allowed_source_dirs` (default `data/`). The path is resolved first and checked
+afterwards, so `../` and symbolic links that lead outside get `SOURCE_FORBIDDEN`.
 
-### Hata sözleşmesi
+### Evidence timeline
+
+Click a finding in the panel and its evidence events appear on one lane per asset, in
+order of time: password guessing is a dense row of dots on one lane, lateral movement is
+a staircase from lane to lane. On the command line:
+
+```bash
+phantom-core evidence RUN_ID [FINDING_ID]     # default: the highest-scoring finding
+```
+
+### A hint for triage: a typing mistake? (ADR-17)
+
+P-1 is the rule of the guide: 3 failed logins in 5 minutes, whatever happened in
+between. In ordinary traffic that is usually someone who mistypes, gets in, and mistypes
+again. In password guessing the failures follow each other. If there is a successful
+login in between and the run of failures never reaches the threshold, the finding is
+marked **"possibly a typing mistake"**: as `hint` in the API and JSON, and in the CSV,
+the PDF, `triage list` and the panel. The finding is not removed and its score does not
+change; the panel can hide the marked ones. No mark is given if another rule also fired
+in the same incident.
+
+### Threshold sensitivity (ADR-16)
+
+"Why is the threshold 3? What would we miss with 4?", answered on your own data:
+
+```bash
+phantom-core sensitivity data/samples/demo.json
+phantom-core sensitivity events.json --key correlation.failed_login_threshold --values 2,3,4,5
+```
+
+```
+setting                                      now  same findings for    what changes outside it
+correlation.failed_login_threshold             3  3 to 5               at 2: +1 P-1; at 6: -1 P-1, -1 P-4
+correlation.spray_distinct_actors              5  5 to 8               at 4: +1 P-3; at 10: -1 P-3
+```
+
+One setting changes at a time and nothing is saved. It speaks only about the values that
+were tried. The labelled measurement on our own data, and the reason for each default:
+[docs/THRESHOLDS.md](docs/THRESHOLDS.md). For 100 thousand events, all settings take
+about 3 minutes.
+
+### Analyst decisions (ADR-15)
+
+Whoever looks at a finding can call it a real threat or a false alarm: **Analyst
+decision** in the panel, `…/decisions` in the API, or on the command line:
+
+```bash
+phantom-core triage list RUN_ID
+phantom-core triage set RUN_ID FINDING_ID false_positive --note "backup account"
+phantom-core triage history RUN_ID FINDING_ID
+phantom-core triage summary          # per rule, how many were real
+```
+
+- A decision does not change the score, the fingerprint or the reports, and it does not
+  hide the finding.
+- It survives a new run and a changed setting. It is **not** carried over to other data
+  that has the same event ids with different content.
+- The history only grows. The name of the person comes from the API key, not from the
+  request.
+- `summary` counts only findings with a decision and says nothing about the others.
+
+### AI-assisted explanation (ADR-14)
+
+`GET /api/v1/analyses/{run_id}/findings/{finding_id}/explanation`, the **Explain** button
+in the panel, or `phantom-core explain RUN_ID [FINDING_ID]`.
+
+By default it writes a paragraph **by fixed rules** from the contribution table. With
+`explain.enabled: true` it uses a **local** model that speaks the Ollama API:
+
+- It never changes the score, the level or the fingerprint; an explanation is not an input
+  to any decision.
+- The model must be on this machine (`127.0.0.1`, `::1`, `localhost`); with any other
+  address the server does not start. Redirects are not followed. The finding never leaves
+  the machine.
+- The answer is **checked** before it is shown: every number and every rule or ATT&CK id in
+  it must occur in the finding, and a claim about the score must match the score. What does
+  not match is marked "not verified"; it is not hidden.
+- Titles of findings carry names from the input file, so an instruction to the model can
+  arrive through the data. The data is given to the model in a separate block marked as data
+  and not instructions, and the answer goes through the same check.
+- **Tried with real models** (TEST_REPORT 9.5). `llama3.1` is recommended; on a machine
+  without a graphics card one answer takes 40-100 seconds.
+- Without a model, or without an answer, it falls back to the rule-based text and says so.
+
+```yaml
+explain:
+  enabled: true
+  endpoint: "http://127.0.0.1:11434"   # ollama serve
+  model: "llama3.1"
+```
+
+### API keys and roles (ADR-13)
+
+Off by default: a local installation for one person works as it is. When it is on, every
+request needs a key and the role of the key decides what is allowed.
+
+| Role | What it may do |
+|---|---|
+| `viewer` | Read results: runs, findings, incidents, reports, differences, metrics |
+| `analyst` | + start an analysis with the configured settings, decide on findings |
+| `admin` | + change scoring settings for one analysis (`config_overrides`, still within the allowed list and ranges) |
+
+```bash
+phantom-core --db phantom.db keys create --name "SOC team" --role analyst   # the key is shown once
+phantom-core --db phantom.db keys list                                      # id, name, role; never the secret
+phantom-core --db phantom.db keys revoke 7c1cf552d8a4                       # invalid at once
+phantom-core --db phantom.db serve --auth
+curl -H "Authorization: Bearer pck_…" 127.0.0.1:8000/api/v1/runs
+```
+
+- Why changing settings needs `admin`: an analyst who can move a threshold can make a finding
+  disappear from someone else's queue. A setting changes what the score means.
+- Key management is deliberately **not** in the API, only in the CLI on the machine that holds
+  the database: a stolen key cannot create new keys.
+- The database holds only the SHA-256 digest of the secret. The key is never logged, and the
+  panel does not put it in a URL or in the page (it stays in session storage).
+- After 10 wrong attempts within a minute, an address gets `429` for up to 60 seconds.
+- Without keys, `serve` **refuses** to listen on anything but `127.0.0.1`; on a trusted network
+  `--allow-unauthenticated` makes that an explicit choice.
+- Errors: no key or an invalid one → `401 AUTH_REQUIRED`; the role is not enough →
+  `403 ROLE_FORBIDDEN`.
+
+### Error contract
 
 ```json
 { "error_code": "SOURCE_UNREADABLE", "message": "...", "details": null }
@@ -405,19 +409,17 @@ Etkileşimli dokümantasyon: `http://127.0.0.1:8000/docs`.
 `RUN_NOT_FOUND` 404 · `UNSUPPORTED_FORMAT` 415 · `SOURCE_UNREADABLE` / `CONFIGURATION_ERROR` 422 ·
 `STORAGE_ERROR` 503.
 
-### Ayar değişikliği (`config_overrides`)
+**A failing plugin is not an HTTP error.** The analysis completes and the plugin appears as
+`failed` under `plugin_runs`. One broken rule must not hide the findings of the others.
 
-İstek, tek bir analiz için ayar değiştirebilir; değişiklik parmak izine girer.
-Yalnızca `api.allowed_overrides` listesindeki ayarlar, listedeki aralıkta ve
-sayı olarak kabul edilir. Örnek: `correlation.window_seconds` 10-86400 sn,
-`risk.rule_priors.*` 0-25. Eklentileri kapatmak, kural seti sürümünü ya da
-okunabilir dizinleri değiştirmek API'den yapılamaz; istek kuyruğa girmeden
-`400 OVERRIDE_NOT_ALLOWED` alır. Komut satırındaki `--set` yerel kullanıcının
-tercihi olduğu için sınırlanmaz.
+### Changing settings (`config_overrides`)
 
-**Eklenti hatası HTTP hatası değildir.** Analiz tamamlanır, hatalı eklenti
-`plugin_runs` altında `failed` görünür. Tek bir kuralın çökmesi, diğer kuralların
-bulgularını görünmez yapmamalı.
+A request can change settings for one analysis, and the change enters the fingerprint. Only
+settings in `api.allowed_overrides` are accepted, within the range given there and as numbers.
+Examples: `correlation.window_seconds` 10-86400 s, `risk.rule_priors.*` 0-25. Disabling plugins,
+changing the rule set version or the readable folders is not possible through the API; the
+request gets `400 OVERRIDE_NOT_ALLOWED` before it reaches the queue. `--set` on the command line
+is the choice of the local user and is not limited.
 
 ---
 
@@ -428,90 +430,112 @@ docker compose up --build
 curl localhost:8000/api/v1/health
 ```
 
-Port yalnızca makinenin kendi adresinde (`127.0.0.1:8000`) yayınlanır, çünkü
-imaj API anahtarı olmadan başlar. Ağa açmak için anahtarları açın (aşağıda).
+The port is published only on the machine itself (`127.0.0.1:8000`), because the image starts
+without API keys. Switch the keys on before you open it to a network.
 
-### PostgreSQL ile (ADR-18)
+The image is built in stages; there is no build tool at run time and it runs as a user named
+`phantom` that is not root. Dependencies are installed from the **pinned versions** in
+`requirements/runtime.lock`, so the same commit gives the same image next month. CI, on purpose,
+installs from the ranges in `pyproject.toml`: if a new version of a dependency breaks something,
+CI sees it first.
 
-Varsayılan depo tek bir SQLite dosyası; sunucu gerekmez. Aynı geçmişi PostgreSQL'de
-tutmak için kod değişmez, yalnızca adres değişir:
+### With PostgreSQL (ADR-18)
+
+The default store is one SQLite file and needs no server. To keep the same history in
+PostgreSQL, only the address changes, not the code:
 
 ```bash
 pip install -e ".[postgres]"
 phantom-core --db postgresql://phantom@localhost:5432/phantom analyze data/samples/acceptance.csv
 
-# ya da Docker ile, sunucusu dahil
-export POSTGRES_PASSWORD=kendi-parolan
+# or with Docker, server included
+export POSTGRES_PASSWORD=your-own-password
 docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
 ```
 
-Adres sırası: `--db`, sonra `PHANTOM_CORE_DB`, sonra konfigdeki `storage.database_url`.
-Parolayı adrese yazmak yerine `PGPASSWORD` ya da `~/.pgpass` kullan. Entegrasyon ve
-kabul testleri CI'da iki veritabanında da çalışır. 100 bin olay SQLite'ta 5,4 sn,
-aynı makinedeki PostgreSQL'de 10,3 sn. Bir veritabanına tek `serve` bağlanmalı.
+The address is taken from `--db`, then `PHANTOM_CORE_DB`, then `storage.database_url` in the
+configuration. Use `PGPASSWORD` or `~/.pgpass` instead of writing the password into the address.
+The integration and acceptance tests run on both databases in CI. 100 thousand events take 5.4 s
+on SQLite and 10.3 s on a PostgreSQL server on the same machine. Connect only one `serve` to a
+database.
 
-İmaj çok aşamalı; çalışma zamanında derleme aracı yok ve `phantom` adlı root
-olmayan kullanıcı ile çalışıyor. Bağımlılıklar `requirements/runtime.lock`
-dosyasındaki **sabit sürümlerden** kurulur, yani aynı commit bugün de bir ay
-sonra da aynı imajı üretir. CI ise bilerek `pyproject.toml` aralıklarından
-kurar: yeni bir bağımlılık sürümü bir şeyi bozarsa bunu teslimden önce CI
-görür.
+### With Prometheus and Grafana (ADR-19)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up --build
+# Grafana: http://127.0.0.1:3000   Prometheus: http://127.0.0.1:9090
+```
+
+`/metrics` says how the platform itself is doing: requests and their duration, jobs waiting,
+running and failed, the time each stage of an analysis takes, records read and rejected,
+findings per rule and level, size of the database. Two things come with it:
+
+- **A dashboard with 12 panels**, loaded into Grafana by itself
+  ([phantom-core.json](deploy/monitoring/grafana/dashboards/phantom-core.json)).
+- **Six alerts** ([alerts.yml](deploy/monitoring/alerts.yml)): the service does not answer, it
+  cannot reach its database, more than one in five analyses fails, analyses wait and none
+  finishes, one in ten takes longer than the 60 s limit, more than a quarter of the records is
+  rejected. Each one is tested with invented measurements, both that it fires and that it stays
+  quiet (`promtool test rules`).
+
+No value from an event file ever becomes a label: an account name in a log cannot reach your
+monitoring, and a file with a million names cannot fill it. With keys switched on, `/metrics`
+needs a key like every other path. CI starts all three containers, runs an analysis and checks
+that Prometheus collects it and that every query of the dashboard runs.
 
 ---
 
-## Veri sözleşmesi
+## Data contract
 
-| Alan | Tür |
+| Field | Type |
 |---|---|
-| `event_id` | benzersiz metin kimliği; tekrarlar yönetilir |
-| `timestamp` | ISO 8601, UTC — zaman dilimsiz damga **reddedilir** |
+| `event_id` | unique text id; duplicates are handled |
+| `timestamp` | ISO 8601, UTC; a stamp without a time zone is **rejected** |
 | `source` | `auth`, `app`, `file` … |
-| `asset_id` | varlık kimliği (örn. `LAB-01`) |
+| `asset_id` | id of the asset (for example `LAB-01`) |
 | `event_type` | `login_failed`, `login_success`, `file_changed` … |
-| `severity` | tam sayı, 0-4 |
-| `actor` | kurgusal kullanıcı/işlem kimliği |
+| `severity` | integer, 0-4 |
+| `actor` | id of a fictional user or process |
 
-CSV ve JSON (dizi veya JSON Lines) desteklenir. Aynı olay kümesi iki biçimde de
-**aynı parmak izine** düşer: `data_hash` dosya adından ve satır sırasından
-bağımsız.
+CSV and JSON (an array or JSON Lines) are supported. The same set of events gives **the same
+fingerprint** in both formats: `data_hash` depends on neither the file name nor the order of the
+rows.
 
-Yalnızca yerel/sentetik veri işlenir — ayrıntı: [SECURITY.md](SECURITY.md).
+Only local, synthetic data is processed: [SECURITY.md](SECURITY.md).
 
 ---
 
-## Tespit kuralları
+## Detection rules
 
-| Kural | Nerede | Ne yakalar | MITRE ATT&CK |
+| Rule | Where | What it catches | MITRE ATT&CK |
 |---|---|---|---|
-| **P-1** | `failed_login_threshold` eklentisi | Aynı actor+asset, 5 dk içinde ≥3 `login_failed` — *sözleşmenin asgari kuralı* | T1110.001 |
-| **P-2** | Korelatör | Yatay hareket: bir aktör 10 dk içinde **kendisi için nadir** ≥3 varlığa giriyor | T1021, T1078 |
-| **P-3** | Korelatör | Parola püskürtme: bir varlıkta ≥5 farklı aktör başarısız | T1110.003 |
-| **P-4** | Korelatör | Ele geçirme zinciri: başarısız girişler → başarılı giriş → erişim sonrası etkinlik | T1110, T1078 |
-| **P-5** | `post_access_activity` eklentisi | Erişim sonrası etkinlik yığılması (≥1 olay şiddet ≥3) | T1078 |
-| **P-6** | `sustained_pressure` eklentisi | Uzun pencereli süreklilik: 2 saatte ≥15 başarısız giriş | T1110.001 |
-| **P-7** | Korelatör | Filo çapında püskürtme: ≥8 aktör, ≥2 varlık | T1110.003 |
-| **P-8** | `account_pressure` eklentisi | Tek hesabın başarısız girişleri, bütün varlıklar toplanarak: 2 saatte ≥15 | T1110.001 |
-| **P-9** | `slow_spray` eklentisi | Yavaş püskürtme: bir varlıkta 2 saatte, başarısız olup sonra da giremeyen ≥12 hesap | T1110.003 |
+| **P-1** | plugin `failed_login_threshold` | Same actor and asset, ≥3 `login_failed` in 5 min (*the minimum rule of the contract*) | T1110.001 |
+| **P-2** | correlator | Lateral movement: within 10 min an actor enters ≥3 assets that are **rare for that actor** | T1021, T1078 |
+| **P-3** | correlator | Password spraying: ≥5 different actors fail on one asset | T1110.003 |
+| **P-4** | correlator | Compromise chain: failed logins → successful login → activity afterwards | T1110, T1078 |
+| **P-5** | plugin `post_access_activity` | A cluster of activity after access (≥1 event of severity ≥3) | T1078 |
+| **P-6** | plugin `sustained_pressure` | Persistence over a long window: ≥15 failed logins in 2 hours | T1110.001 |
+| **P-7** | correlator | A spray across the fleet: ≥8 actors, ≥2 assets | T1110.003 |
+| **P-8** | plugin `account_pressure` | Failed logins of one account added up over all assets: ≥15 in 2 hours | T1110.001 |
+| **P-9** | plugin `slow_spray` | A slow spray: ≥12 accounts that fail on one asset within 2 hours and do not get in later either | T1110.003 |
 
-Hiçbir eşik kodda sabit değil; tümü [`config/default.yaml`](config/default.yaml)
-içinde ve konfigürasyon parmak izine giriyor.
+No threshold is fixed in code; all of them are in [`config/default.yaml`](config/default.yaml) and
+enter the configuration fingerprint.
 
-ATT&CK etiketi JSON raporunda ve API'de `attack`, CSV raporunda
-`attack_techniques` olarak her bulguda yer alır ve panelde gösterilir. Etiket
-puanlamaya girmez; tablo `src/phantom_core/report/attack.py` içinde, her kural
-kanıtının desteklediği en dar tekniğe eşlenmiş durumda.
+The ATT&CK label is on every finding: `attack` in JSON and the API, `attack_techniques` in CSV, and
+in the panel. It does not enter the score. The table is `src/phantom_core/report/attack.py`; each
+rule is mapped to the narrowest technique its evidence supports.
 
-`--report attack-layer` (API'de `?format=attack-layer`) aynı teknikleri
-[ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) katmanı
-(biçim 4.5) olarak verir: Navigator'da "Open Existing Layer" ile açılan dosyada
-her teknik, arkasındaki en yüksek bulgu puanıyla renklenir; yorumunda hangi
-kuralların ve bulguların olduğu yazar. Dosya parmak iziyle adlandırılır; aynı
-veri ve ayar, bayt düzeyinde aynı dosyayı verir.
+`--report attack-layer` (`?format=attack-layer` in the API) gives the same techniques as a layer for
+the [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) (format 4.5). Open it with
+"Open Existing Layer": each technique is coloured by the highest score behind it, and its comment
+names the rules and findings. The file is named after the fingerprint; the same data and settings
+give the same file, byte for byte.
 
-### Yeni kural eklemek
+### Adding a rule
 
-Bir dosya ve bir konfig satırı. P-6, P-8 ve P-9 eklenirken çekirdekte değişen satır sayısı:
-**sıfır**.
+One file and one line of configuration. Lines changed in the core when P-6, P-8 and P-9 were added:
+**zero**.
 
 ```python
 # src/phantom_core/plugins/builtin/my_rule.py
@@ -535,127 +559,142 @@ plugins:
   enabled: [failed_login_threshold, post_access_activity, sustained_pressure, my_rule]
 ```
 
-Eklenti, uyum test takımını geçmek zorunda — determinizm, girdiyi değiştirmeme,
-kanıt bütünlüğü, boş girdi ve izolasyon:
+The plugin must pass the conformance suite: deterministic, does not change its input, evidence is
+intact, copes with empty input, isolated from the others:
 
 ```bash
 pytest tests/unit/test_plugin_contract.py
 ```
 
-Kural ayrı bir pakette de yaşayabilir; bu repoya dokunmak gerekmez:
+The suite applies itself to every plugin it discovers, so nobody has to remember to write those tests
+for a new rule. A rule can also live in its own package, without touching this repository:
 
 ```bash
 phantom-core plugins new error_storm
 pip install -e phantom-plugin-error-storm
-phantom-core plugins check error_storm      # aynı sözleşme, pytest'siz
+phantom-core plugins check error_storm      # the same contract, without pytest
 ```
 
-Kurulan paket yerleşik bir kuralın adını alamaz: `P-1` sessizce değiştirilemez. CI her
-seferinde bu üç komutla gerçek bir paket kurup `src/` altında değişiklik olmadığını denetler.
-
-Takım, keşfedilen her eklenti üzerinde otomatik parametrelenir; yeni kural için
-test yazmayı hatırlamak gerekmez.
+An installed package cannot take the name of a built-in rule: `P-1` cannot be replaced silently. Every
+CI run installs a real package with these three commands and checks that nothing under `src/` changed.
 
 ---
 
-## Mimari
+## Architecture
 
 ```
-            ┌──────────── adaptörler ────────────┐
+            ┌───────────── adapters ─────────────┐
    CSV/JSON │                                     │ FastAPI
-   SQLite   │   ports (Protocol) ← core → domain  │ JSON/CSV rapor
+   SQLite   │   ports (Protocol) ← core → domain  │ JSON/CSV/PDF
             └─────────────────────────────────────┘
 ```
 
-Bağımlılık **içeri** akar. `domain` ve `core` hiçbir adaptör modülü import etmez;
-bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan bir
-kural.
+Dependencies point **inwards**. `domain` and `core` import no adapter module; that is not a habit but a
+rule enforced by `tests/unit/test_dependency_boundaries.py`.
 
-Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on sekiz
-mimari karar (ADR-1 … ADR-18) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+Full diagrams, the data model, the schema, details of the algorithms and nineteen architecture decisions
+(ADR-1 … ADR-19) are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
-## Testler
+## Tests
 
 ```bash
-pytest                                      # 590 test (6 tanesi PostgreSQL ister, yoksa atlanır)
-pytest -m unit                              # 375 (Hypothesis özellik testleri dahil)
-pytest -m integration                       # 184
+pytest                                      # 607 tests (6 of them need PostgreSQL and are skipped without it)
+pytest -m unit                              # 377 (Hypothesis property tests included)
+pytest -m integration                       # 199
 pytest -m e2e                               # 7  (AC-1 … AC-6)
-pytest -m quality -s                        # 24 (senaryo kütüphanesi, ölçekte kalite, eşikler)
-python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
+pytest -m quality -s                        # 24 (scenario library, quality at scale, thresholds)
+python scripts/benchmark.py --events 100000 # NFR-3: time, true and false alarms
 pytest --cov=phantom_core --cov-fail-under=85
 mypy && ruff check src tests scripts
-python scripts/risk_scale_check.py          # risk ölçeği doğrulaması
+python scripts/risk_scale_check.py          # checks the risk scale without the engine
 ```
 
-Üç test türü özellikle anlatılmaya değer:
+Three kinds of test are worth describing:
 
-- **Özellik testleri** (`test_properties.py`, Hypothesis): örnek seçmek yerine
-  "her kayıt ya kabul ya ret edilir, ikisi birden asla", "olayların sırası
-  korelasyonu değiştirmez", "puan tekdüze ve sınırlı" gibi kuralları yüzlerce
-  rastgele girdide dener. Pencere testinin gücü, eski bir hatayı geri koyup
-  testin onu yakaladığı görülerek doğrulandı (AIL-020).
-- **Doküman = davranış testleri** (`test_docs_match_behaviour.py`): README'deki
-  katkı tablosu, örnek çıktı satırları, uç noktalar, kural listesi, `--set`
-  anahtarları ve ARCHITECTURE'daki konfig alıntısı gerçek kodla karşılaştırılır.
-  Bu dosyadaki bir sayı değişip kod değişmezse CI kırılır.
-- **Ölçekte kalite** (`test_scale_quality.py`): 30 bin olaylık gerçekçi trafikte
-  4 saldırının bulunduğunu ve yanlış alarm sayısını sabitler.
+- **Property tests** (`test_properties.py`, Hypothesis): instead of picking examples, they try rules
+  such as "every record is either accepted or rejected, never both", "the order of the events does not
+  change the correlation" and "the score is monotonic and bounded" on hundreds of random inputs. The
+  strength of the window test was shown by putting an old bug back and watching the test catch it
+  (AIL-020).
+- **Tests that the documents are true** (`test_docs_match_behaviour.py`): the contribution table, the
+  sample output, the paths, the list of rules and the `--set` keys of this README, and the quoted
+  configuration in ARCHITECTURE, are compared with the real code. If a number here moves away from the
+  code, CI fails.
+- **Quality at scale** (`test_scale_quality.py`): 30 thousand events of realistic traffic fix that 4
+  attacks are found and how many false alarms there are.
 
-Gerçek çıktılar, karşılanmayan maddeler, geliştirme sırasında testlerin ve
-benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
+Real output, requirements that are not met, and the mistakes that tests and benchmarks caught during
+development: [TEST_REPORT.md](TEST_REPORT.md).
 
 ---
 
-## Dokümanlar
+## Documents
 
-| Dosya | İçerik |
+| File | Content |
 |---|---|
-| [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [TESLIM.md](TESLIM.md) | **Buradan başla:** rehberin her maddesi ve kanıtının yeri |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-18 |
-| [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
-| [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 41 kayıt, **36'sı ret ya da düzeltme**, her biri gerçek commit'e bağlı |
-| [docs/ESIKLER.md](docs/ESIKLER.md) | Her tespit eşiğinin ölçülmüş gerekçesi; koddan üretilir |
-| [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
-| [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
-| [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |
-| [docs/DEMO.mp4](docs/DEMO.mp4) | 4 dk 35 sn'lik demo, sessiz ve altyazılı; AI açıklaması sahnesinde sahte bir yerel model çalışır |
-| [docs/TEKNIK_RAPOR.pdf](docs/TEKNIK_RAPOR.pdf) | 3 sayfalık teknik rapor: mimari, algoritma, test özeti, AI kullanımı, sınırlamalar. `scripts/build_report.py` ile koddan üretilir; örnek puan tablosu motor çalıştırılarak hesaplanır |
+| [DELIVERY.md](DELIVERY.md) | **Start here:** every item of the challenge guide and where its evidence is |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | User scenarios, FR/NFR, acceptance criteria, out of scope |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-19 |
+| [ROADMAP.md](ROADMAP.md) | Phases, state, own contributions, known gaps |
+| [AI_GUIDELINES.md](AI_GUIDELINES.md) | Rules for the AI, project context, constraints |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 43 entries, **38 of them a rejection or a correction**, each tied to a real commit |
+| [docs/THRESHOLDS.md](docs/THRESHOLDS.md) | The measured reason for every detection threshold; generated from code |
+| [TEST_REPORT.md](TEST_REPORT.md) | Commands, environment, real results, limits |
+| [SECURITY.md](SECURITY.md) | Scope, data policy, input safety |
+| [CHANGELOG.md](CHANGELOG.md) | Versions and changes |
+| [docs/DEMO.mp4](docs/DEMO.mp4) | The demo, 4 min 35 s, silent with captions; in the AI scene a scripted stand-in plays the local model |
+| [docs/TECHNICAL_REPORT.pdf](docs/TECHNICAL_REPORT.pdf) | 3 pages: architecture, algorithm, tests, use of AI, limits. `scripts/build_report.py` generates it from code, and the example score table is computed by running the engine |
 
 ---
 
-## Bilinen sınırlamalar
+## Known limitations
 
-Teslim raporunda da açıkça yazılı:
-
-1. API anahtarları ve roller var (ADR-13) ama kullanıcı hesabı, parola ya da tek
-   oturum açma (SSO) yok; anahtarlar CLI ile dağıtılır. TLS yok: ağa açarken
-   önüne TLS sonlandıran bir ters vekil (reverse proxy) konmalı, yoksa anahtar
-   ağda açık metin gider.
-2. Taban çizgisi öğrenmesi varsayılan kapalı; açıkken tekrarlanabilirlik parmak
-   izi üzerinden korunuyor ama öğrenme sonrası çalıştırma yeni bir çalıştırma
-   sayılıyor (ADR-7).
-3. İş kuyruğu tek süreçte (ADR-3). PostgreSQL geçmişi paylaşır, işi paylaştırmaz:
-   ikinci bir `serve`, açılırken birincinin süren işlerini "yarım kaldı" sayar.
-4. **F1 = 1.000, senaryo kütüphanesinin tavanıdır, gerçekliğin değil.**
-   Kütüphaneyi de tespit mantığını da aynı kişi yazdı. İlk ölçüm 0.824'tü;
-   bilerek zorlayıcı senaryolar eklendikten sonra üç boşluk bulunup kapatıldı.
-   Ayrıntı: TEST_REPORT bölüm 5.
-5. Ölçekte yanlış alarmların çoğu sözleşme kuralı P-1'den geliyor (5 dk'da 3
-   kez şifre yanlış giren kullanıcılar); kural değiştirilmedi. Benchmark
-   sonuçları üretecin varsayımları kadar gerçekçi (TEST_REPORT bölüm 9.3).
-6. `auth.log` adaptörü yalnızca sshd ve sudo satırlarını okur. Kaynak IP okunur
-   ama sözleşmede onu koyacak alan yoktur; IP tabanlı analiz bir sözleşme
-   genişletmesi gerektirir, daha akıllı bir adaptör değil. Adaptör gerçek AIT
-   dosyalarıyla değil, onların biçimindeki sentetik satırlarla test edildi:
-   kurallar gerçek veri ve kişisel bilgi yüklemeyi yasaklıyor.
+1. There are API keys and roles (ADR-13), but no user accounts, passwords or single sign-on; keys are
+   handed out with the CLI. There is no TLS: put a reverse proxy that ends TLS in front before opening
+   it to a network, or the key travels in clear text.
+2. Learning a baseline is off by default. When it is on, repeatability is kept through the fingerprint,
+   but a run after learning counts as a new run (ADR-7).
+3. The job queue lives in one process (ADR-3). PostgreSQL shares the history, not the work: a second
+   `serve` marks the running jobs of the first one as interrupted when it starts.
+4. **F1 = 1.000 is the ceiling of the scenario library, not of reality.** The same side wrote both the
+   library and the detection logic. The first measurement was 0.824; after deliberately hard scenarios
+   were added, three gaps were found and closed. Details: TEST_REPORT section 5.
+5. Most false alarms at scale come from P-1, the rule of the contract (users who mistype a password 3
+   times in 5 minutes); the rule was not changed. Benchmark results are only as realistic as the
+   assumptions of the generator (TEST_REPORT section 9.3).
+6. The `auth.log` adapter reads only sshd and sudo lines. It reads the source IP, but the contract has no
+   field for it; analysis by IP needs an extension of the contract, not a cleverer adapter. The adapter was
+   tested with synthetic lines in the format of the AIT files, not with the real files: the rules forbid
+   uploading real data and personal information.
 
 ---
 
-## Lisans
+## Türkçe özet
 
-MIT — bkz. [LICENSE](LICENSE).
+Phantom Core, sentetik güvenlik olaylarını okuyan, eklentilerle analiz eden, ilişkili bulguları olay
+zincirlerinde birleştiren ve her bulguya **açıklanabilir, tekrar üretilebilir** bir risk puanı veren bir
+platform. Sonuçlar REST API, web paneli ve JSON / CSV / PDF rapor olarak alınır.
+
+- **Puan sekiz isimli katkıdan oluşur;** her katkı puanı neden oynattığını söyler.
+- **Her çalıştırmanın bir parmak izi vardır:** veri, konfigürasyon, kural seti, kod ve taban çizgisi.
+- **Dokuz kural (P-1 … P-9),** MITRE ATT&CK eşlemesiyle; yeni kural çekirdeğe dokunmadan eklenir.
+- **100 bin olay yaklaşık 7 saniye;** 20 farklı tohumda gömülü 4 saldırının 4'ü de bulundu, 100 bin olayda
+  ortalama 3,2 yanlış alarm.
+- **PostgreSQL, Docker, Prometheus ve Grafana** desteği isteğe bağlıdır; varsayılan kurulum tek bir SQLite
+  dosyasıyla çalışır.
+
+```bash
+pip install -e ".[dev]"
+phantom-core --db phantom.db analyze data/samples/acceptance.csv
+phantom-core --db phantom.db serve      # panel: http://127.0.0.1:8000/dashboard
+```
+
+Yarışma rehberinin her maddesi ve kanıtının yeri: [DELIVERY.md](DELIVERY.md).
+
+---
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

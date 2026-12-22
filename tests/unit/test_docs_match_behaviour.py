@@ -130,7 +130,7 @@ def test_documented_rule_priors_match_the_config() -> None:
 
     config = yaml.safe_load((ROOT / "config" / "default.yaml").read_text(encoding="utf-8"))
     priors = config["risk"]["rule_priors"]
-    claimed = re.search(r"\*\*Karar\.\*\* Kural başına yapılandırılmış bir `rule_prior` katkısı "
+    claimed = re.search(r"\*\*Decision\.\*\* A configured `rule_prior` contribution per rule "
                         r"\(0-25\):\s*(.+?)\.", ARCHITECTURE, flags=re.DOTALL)
     assert claimed is not None
     for rule, value in re.findall(r"(P-\d) (\d+)", claimed.group(1)):
@@ -142,7 +142,7 @@ def test_architecture_config_excerpt_matches_the_real_config() -> None:
     import yaml
 
     block = re.search(
-        r"## 12\. Konfigürasyon.*?```yaml\n(.*?)```", ARCHITECTURE, flags=re.DOTALL
+        r"## 12\. Configuration.*?```yaml\n(.*?)```", ARCHITECTURE, flags=re.DOTALL
     )
     assert block is not None, "ARCHITECTURE section 12 has no yaml block"
     quoted = yaml.safe_load(block.group(1))
@@ -179,16 +179,15 @@ def test_headline_precision_matches_the_benchmark_table() -> None:
         assert float(precision) == round(int(right) / found, 3)
     precisions = [float(p) for *_, p in rows]
 
-    headline = re.search(r"^\| \*\*Tespit kalitesi\*\* \|(.+)\|$", README, re.MULTILINE)
+    headline = re.search(r"^\| \*\*Detection quality\*\* \|(.+)\|$", README, re.MULTILINE)
     assert headline is not None
     text = headline.group(1)
-    mean = re.search(r"precision ortalama (\d),(\d+) \((\d),(\d+)-(\d),(\d+)\)", text)
+    mean = re.search(r"mean precision (\d\.\d+) \((\d\.\d+)-(\d\.\d+)\)", text)
     assert mean is not None, "headline must quote the benchmark precision"
-    claimed_mean = float(f"{mean.group(1)}.{mean.group(2)}")
-    assert claimed_mean == round(sum(precisions) / len(precisions), 2)
-    assert float(f"{mean.group(3)}.{mean.group(4)}") == min(precisions)
-    assert float(f"{mean.group(5)}.{mean.group(6)}") == max(precisions)
-    assert "tavan" in text, "the scenario F1 must be labelled as the library's ceiling"
+    assert float(mean.group(1)) == round(sum(precisions) / len(precisions), 2)
+    assert float(mean.group(2)) == min(precisions)
+    assert float(mean.group(3)) == max(precisions)
+    assert "ceiling" in text, "the scenario F1 must be labelled as the library's ceiling"
 
 
 def test_every_ai_log_entry_names_its_real_commit() -> None:
@@ -212,7 +211,7 @@ def test_every_ai_log_entry_names_its_real_commit() -> None:
 
 
 def test_the_delivery_page_points_at_things_that_exist() -> None:
-    text = (ROOT / "TESLIM.md").read_text(encoding="utf-8")
+    text = (ROOT / "DELIVERY.md").read_text(encoding="utf-8")
     links = [link for link in re.findall(r"\]\(([^)]+)\)", text) if "://" not in link]
     assert len(links) > 30
     assert [link for link in links if not (ROOT / link).exists()] == []

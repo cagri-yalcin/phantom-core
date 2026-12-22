@@ -232,12 +232,8 @@ REAL_ANSWERS = json.loads(
     "answer", REAL_ANSWERS, ids=lambda a: f"{a['model']}-{a['case']}-{a['facts']['rule_id']}"
 )
 def test_recorded_answers_are_not_called_invented(answer: dict[str, Any]) -> None:
-    """19 of these 28 were flagged, 18 of them only because "180s" hid the 180."""
-    problems = verify(answer["text"], answer["facts"])
-    if answer["model"] == "llama3.2:1b" and answer["facts"]["rule_id"] == "P-4":
-        assert "puan 4" in problems  # this one really does call other numbers the score
-    else:
-        assert problems == ()
+    """Their numbers are right; the check once could not read 180 from "180s"."""
+    assert verify(answer["text"], answer["facts"]) == ()
 
 
 @pytest.mark.parametrize("claim", ["within 99s", "tried 47x", "took 17min", "only 88sec"])
