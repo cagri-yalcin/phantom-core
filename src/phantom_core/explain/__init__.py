@@ -323,7 +323,7 @@ def explain(finding: Finding, settings: Mapping[str, Any]) -> Explanation:
             finding,
             endpoint=str(cfg.get("endpoint", "http://127.0.0.1:11434")),
             model=str(cfg.get("model", "llama3.1")),
-            timeout=float(cfg.get("timeout_seconds", 120)),
+            timeout=float(cfg.get("timeout_seconds", 180)),
         )
     except ConfigurationError:
         raise

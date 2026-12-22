@@ -53,13 +53,13 @@ Dokuz modülün kod karşılığı [ARCHITECTURE.md](ARCHITECTURE.md) bölüm 3.
 |---|---|---|
 | Web arayüzü | ✅ | [test_panel.py](tests/integration/test_panel.py) |
 | Görselleştirme | ✅ katkı çubukları, zaman çizelgesi | [panel.png](docs/assets/panel.png) |
-| AI destekli açıklama | 🟦 yazıldı; **gerçek bir dil modeliyle henüz denenmedi**, sahte yerel sunucuyla test edildi | [test_explain.py](tests/unit/test_explain.py) |
+| AI destekli açıklama | ✅ üç gerçek yerel modelle denendi | [test_explain.py](tests/unit/test_explain.py), [real-model.yml](.github/workflows/real-model.yml), [TEST_REPORT.md](TEST_REPORT.md) bölüm 9.5 |
 | Rol tabanlı yetkilendirme | ✅ | [test_auth.py](tests/integration/test_auth.py) |
 | Performans ölçümü | ✅ | [benchmark.py](scripts/benchmark.py), [TEST_REPORT.md](TEST_REPORT.md) bölüm 9 |
 | PDF raporlama | ✅ | [test_report_pdf.py](tests/unit/test_report_pdf.py) |
 | Geliştiriciye açık eklenti arayüzü | ✅ `plugins new`, `plugins check` | [test_plugin_tools.py](tests/unit/test_plugin_tools.py) |
 
-Rehberde olmayan ekler (EK-1 … EK-23) [ROADMAP.md](ROADMAP.md)'de.
+Rehberde olmayan ekler (EK-1 … EK-24) [ROADMAP.md](ROADMAP.md)'de.
 
 ## Belgeler
 

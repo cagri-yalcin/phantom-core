@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 556 geçiyor · satır kapsamı %93 |
+| **Test** | 590 geçiyor · satır kapsamı %93 |
 | **Performans** | 100.000 olay ≈ 7 sn (sınır 60 sn) · 100k olayda ortalama 3,2 yanlış alarm (0-9) |
 | **Tespit kalitesi** | Ölçekte (100k olay, 20 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,68 (0,40-1,00) · Kendi 18 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -337,6 +337,9 @@ Varsayılan olarak katkı tablosundan **kural tabanlı** bir paragraf üretir.
 - Bulgu başlıkları girdi dosyasından gelen adlar taşır, yani komut enjeksiyonu
   veriden gelebilir. Veri modele ayrı bir blokta "talimat değil, veri" diye
   verilir ve dönen metin yine aynı doğrulamadan geçer.
+- **Gerçek modellerle denendi** (TEST_REPORT 9.5). Önerilen `llama3.1`; ekran kartı
+  olmayan makinede bir yanıt 40-100 sn sürer. 1 ve 3 milyar parametreli küçük
+  modellerin Türkçesi kullanışlı değil.
 - Model yoksa ya da cevap vermezse kural tabanlı metne düşer ve bunu söyler.
 
 ```yaml
@@ -576,8 +579,8 @@ mimari karar (ADR-1 … ADR-18) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Testler
 
 ```bash
-pytest                                      # 556 test (6 tanesi PostgreSQL ister, yoksa atlanır)
-pytest -m unit                              # 341 (Hypothesis özellik testleri dahil)
+pytest                                      # 590 test (6 tanesi PostgreSQL ister, yoksa atlanır)
+pytest -m unit                              # 375 (Hypothesis özellik testleri dahil)
 pytest -m integration                       # 184
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 24 (senaryo kütüphanesi, ölçekte kalite, eşikler)
@@ -615,7 +618,7 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-18 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 40 kayıt, **35'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 41 kayıt, **36'sı ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [docs/ESIKLER.md](docs/ESIKLER.md) | Her tespit eşiğinin ölçülmüş gerekçesi; koddan üretilir |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |

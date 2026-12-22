@@ -80,6 +80,7 @@ görevdir; proje sahibinin yazdığı bir prompt gibi okunmamalı.
 | AIL-028 | Kuyruktaki iş görünmüyordu (404), veri okunmadan başarısız olan iş sonsuza dek 404 kalıyordu | **Düzeltme** | Panel headless Chromium'da kullanılırken konsolda tek bir 404 görüldü |
 | AIL-029 | Açıklama doğrulaması "puan 3" gibi bir iddiayı geçiriyordu | **Düzeltme** | Komut enjeksiyonu testi yazılıp çalıştırıldı; uydurma puan doğrulamadan geçti |
 | AIL-030 | Analist kararının yalnızca `finding_id`'ye bağlanması | **Düzeltme** | Kimliğin neyi kapsadığı okundu (yalnızca olay kimlikleri); çakışma testle üretildi |
+| AIL-041 | Sahte modelle sınanan açıklama özelliği yeterli | **Düzeltme** | Üç gerçek model çalıştırıldı: denetleyici doğru yanıtları işaretliyor, süre yetmiyordu |
 | AIL-040 | Eklenti keşfinde son bulunanın kazanması | **Düzeltme** | Sahte paketle denendi: zorunlu P-1 kuralı sessizce değişiyordu |
 | AIL-039 | İki veritabanını karşılaştıran ilk test | **Düzeltme (testin kendisi)** | Koruma bilerek kaldırıldı, test yine geçti |
 | AIL-038 | "Önce sor, yoksa yaz" yeterli | **Düzeltme** | Dört iş parçacıklı test çöktü; yayındaki sürümde de üretildi |
@@ -93,9 +94,9 @@ görevdir; proje sahibinin yazdığı bir prompt gibi okunmamalı.
 | AIL-026 | PDF raporunda girdi metninin kaçışlanması | Kabul, bozma denemesiyle | Kaçışlama kaldırıldı: reportlab saldırgan `<img>` etiketindeki yerel dosyayı gerçekten açmaya çalıştı |
 | AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**40 kayıt: 5 kabul, 35 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**41 kayıt: 5 kabul, 36 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-35 düzeltmenin 25'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+36 düzeltmenin 26'sı yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
 gözüyle bulundu.
 
@@ -1061,7 +1062,7 @@ değiştirmek isteyeceği şey tam olarak puandı.
 
 **Sınır.** Gerçek bir yerel modelle değil, Ollama'nın `/api/generate`
 sözleşmesini konuşan sahte bir sunucuyla test edildi: bu ortamda model
-indirilemiyor. Doğrulama ve ağ kısıtları modelden bağımsız olduğu için asıl
+indirilemiyor (AIL-041'de denendi). Doğrulama ve ağ kısıtları modelden bağımsız olduğu için asıl
 sınananlar onlar; bir modelin cümle kalitesi sınanmadı.
 
 **Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_explain.py` → 24 passed
@@ -1281,3 +1282,24 @@ oranlık tablo TEST_REPORT 9.3'e, ölçüm seçeneği betiğe eklendi.
 **Test komutu ve sonuç.** `pytest tests/unit/test_plugin_tools.py` → 26 passed
 
 **Commit.** `5031f2a`
+
+---
+## AIL-041 · 2026-12-22 · Faz 06 · Gerçek modellerin gösterdikleri
+
+**Yönerge özeti.** Proje sahibi: Ollama'yı kendi bilgisayarına kurmadan bonus tamamlanabilir mi?
+
+**Görev.** Açıklama özelliğini gerçek dil modelleriyle denemek (EK-24).
+
+**AI varsayımı.** AIL-029'da "doğrulama modelden bağımsız, sahte sunucu yeter" denmişti.
+
+**Doğrulama.** Ollama ve üç model GitHub Actions'ta çalıştırıldı. 28 yanıtın 19'u
+işaretlendi; tek tek okununca 18'inin sayıları doğru çıktı. Denetleyici başlıktaki
+"180s"den 180'i okuyamıyordu. Aynı hata ters yönde uydurma "99s"yi geçirirdi.
+
+**Karar.** Sayı kuralı, uzunluk sınırı ve süre düzeltildi; katkı sıralaması modelden
+alındı. Gerçek yanıtlar kalıcı test verisi oldu. Ders: denetleyici de, kendisini
+yazanın aklına gelmeyen girdiyle sınanmalı.
+
+**Test komutu ve sonuç.** `pytest tests/unit/test_explain.py` → 58 passed
+
+**Commit.** `77afab8`

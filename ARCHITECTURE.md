@@ -1010,8 +1010,11 @@ flowchart LR
   başına güvence değildir; asıl güvence dönen metnin doğrulanmasıdır.
 - Sıcaklık 0 ve sabit tohum: aynı bulgu, modelin izin verdiği ölçüde aynı metin.
 
-**Bilinen sınır.** Gerçek bir modelle değil, Ollama sözleşmesini konuşan sahte
-bir yerel sunucuyla test edildi. Doğrulama cümlenin *doğru* olduğunu değil,
+- Puanı en çok yükselten üç katkı modele **hazır sıralı** verilir (v0.17.0). Tam tablo
+  verildiğinde gerçek modeller sıklıkla yanlış katkıyı seçti; sıralama modelin işi değil.
+- Yanıt uzunluğu sınırlıdır; bir model aynı cümleyi sonsuza dek yineleyebiliyor.
+
+**Bilinen sınır.** Üç gerçek modelle denendi (TEST_REPORT 9.5, AIL-041). Doğrulama cümlenin *doğru* olduğunu değil,
 bulguda olmayan bir sayı ya da kimlik içermediğini garanti eder.
 
 ---

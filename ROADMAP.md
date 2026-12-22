@@ -154,6 +154,7 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | EK-20 | P-8 ve P-9: birçok makineye ya da saatlere yayılmış başarısız girişler; çekirdek değişmeden iki eklenti | Önceki kurallar hesap ve varlık başına, dakikalar içinde sayıyordu | 06 ✅ |
 | EK-21 | P-1 bulgularında "yazım hatası olabilir" işareti ve benchmark varsayımının duyarlılık ölçümü (ADR-17) | Yanlış alarmların çoğu P-1; zorunlu kuralı bozmadan analistin işini azaltır | 06 ✅ |
 | EK-22 | PostgreSQL desteği: tek repository, iki veritabanı; aynı testler CI'da ikisinde de (ADR-18) | "Adaptör değişir, çekirdek değişmez" iddiasını kanıta çevirir; bulduğu yarış hatası SQLite'ta da vardı | 06 ✅ |
+| EK-24 | AI açıklamasının GitHub'ın makinesinde üç gerçek modelle denenmesi; yanıtlar test verisi oldu | Sahte sunucu yalnızca bizim hayal ettiğimizi sınıyordu; gerçek modeller üç hata buldu | 06 ✅ |
 | EK-23 | Eklenti geliştirici araçları: `plugins new` (kurulabilir paket), `plugins check` (sözleşme denetimi), yerleşik kuralların adının korunması | Rehberin önerdiği "geliştiriciye açık eklenti arayüzü"; CI her seferinde ayrı bir paket kurar | 06 ✅ |
 
 ---

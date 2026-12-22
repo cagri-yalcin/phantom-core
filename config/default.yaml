@@ -156,8 +156,8 @@ explain:
   enabled: false
   endpoint: "http://127.0.0.1:11434"
   model: "llama3.1"
-  # Without a graphics card an 8-billion-parameter model took 31-62 s an answer.
-  timeout_seconds: 120
+  # Without a graphics card an 8-billion-parameter model took 40-100 s an answer.
+  timeout_seconds: 180
 
 logging:
   level: "INFO"

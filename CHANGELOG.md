@@ -6,7 +6,18 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-22
+
+### Fixed
+- AI açıklamasını denetleyen kod birime bitişik sayıları ("180s") görmüyordu: doğru
+  yanıtları işaretliyor, uydurma "99s"yi kaçırıyordu
+- Model yanıtının uzunluk sınırı yoktu; varsayılan süre (30 sn) ekran kartsız makinede yetmiyordu
+
+### Changed
+- Puanı en çok yükselten katkılar modele hazır sıralı verilir
+
 ### Added
+- `real-model.yml` ve `scripts/try_real_model.py`: açıklama üç gerçek modelle denendi (EK-24)
 - `TESLIM.md`: rehberin her maddesi ve kanıtının yeri; bağlantıları bir test denetler
 - `docs/DEMO.mp4`: v0.16.0 ile kaydedilmiş 4 dk 35 sn'lik demo
 

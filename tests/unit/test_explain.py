@@ -2,7 +2,8 @@
 
 No real model runs in these tests; ``scripts/try_real_model.py`` does that in its
 own workflow, and answers it recorded are replayed here. A small HTTP server on
-127.0.0.1 speaks Ollama's ``/api/generate`` contract and returns canned answers, which is enough to test
+127.0.0.1 speaks Ollama's ``/api/generate`` contract and returns canned
+answers, which is enough to test
 what this module is responsible for: what is sent, where it may be sent, and
 how the answer is checked before anyone sees it.
 """
