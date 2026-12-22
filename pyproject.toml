@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phantom-core"
-version = "0.15.0"
+version = "0.16.0"
 description = "Modular security event analysis platform with explainable, reproducible risk scoring"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -37,6 +37,8 @@ dependencies = [
 [project.optional-dependencies]
 # `--report pdf` / `?format=pdf`. Optional so the core install stays small.
 pdf = ["reportlab>=4.0"]
+# `--db postgresql://...` (ADR-18). LGPL-3.0, used unmodified as a dependency.
+postgres = ["psycopg[binary]>=3.1"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=4.1",
@@ -89,6 +91,7 @@ markers = [
     "integration: tests crossing module boundaries (db, api)",
     "e2e: full pipeline acceptance tests",
     "quality: detection-quality measurement harness",
+    "postgres: needs a PostgreSQL server (PHANTOM_TEST_POSTGRES)",
 ]
 
 [tool.coverage.run]
@@ -102,6 +105,12 @@ exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedE
 # reportlab ships no type information; the PDF module is the only user.
 module = ["reportlab", "reportlab.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Optional extra: type checking must also work without it installed.
+module = ["psycopg", "psycopg.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
 
 [tool.mypy]
 python_version = "3.10"
@@ -122,6 +131,7 @@ select = ["E", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RET", "ARG", "PTH"]
 # contract being honoured, not dead code.
 "src/phantom_core/plugins/builtin/*.py" = ["ARG002"]
 "tests/unit/test_plugin_contract.py" = ["ARG002"]
+"tests/unit/test_plugin_tools.py" = ["ARG002"]
 # The report builder is mostly Turkish prose and table rows; wrapping each sentence
 # at 100 columns would make the text harder to proofread, not the code clearer.
 "scripts/build_report.py" = ["E501"]

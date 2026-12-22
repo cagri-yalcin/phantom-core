@@ -1,0 +1,32 @@
+# The same service with its history in PostgreSQL instead of a file (ADR-18):
+#   export POSTGRES_PASSWORD=choose-one
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up
+services:
+  api:
+    environment:
+      PHANTOM_CORE_DB: postgresql://phantom@db:5432/phantom
+      # Read by the PostgreSQL client itself, so it is in no command line or log.
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD first}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    # No "ports": only the api container can reach it.
+    environment:
+      POSTGRES_USER: phantom
+      POSTGRES_DB: phantom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD first}
+    volumes:
+      - phantom-postgres:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the first start answers on the socket before it is ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "phantom"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  phantom-postgres:

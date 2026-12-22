@@ -46,5 +46,5 @@ ENTRYPOINT ["phantom-core"]
 # which `serve` refuses without keys (ADR-13). docker-compose.yml publishes the
 # port on the host's loopback only, so this is still a local service. Publishing
 # it wider: replace --allow-unauthenticated with --auth and create keys with
-# `docker compose exec api phantom-core --db /data/phantom_core.db keys create`.
-CMD ["--db", "/data/phantom_core.db", "serve", "--host", "0.0.0.0", "--allow-unauthenticated"]
+# `docker compose exec api phantom-core keys create`.
+CMD ["serve", "--host", "0.0.0.0", "--allow-unauthenticated"]

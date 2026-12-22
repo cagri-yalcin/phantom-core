@@ -45,7 +45,7 @@ from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus, Verdi
 from phantom_core.domain.triage import decision_dict
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import get_logger
-from phantom_core.persist.sqlite import SCHEMA_VERSION, SqliteAnalysisRepository
+from phantom_core.persist import SCHEMA_VERSION, SqlAnalysisRepository, open_repository
 from phantom_core.report.attack import techniques_for
 from phantom_core.report.hints import hints_for
 from phantom_core.report.writers import writer_for
@@ -111,7 +111,7 @@ def create_app(
     allowed_hosts: Iterable[str] | None = None,
     auth_enabled: bool | None = None,
 ) -> FastAPI:
-    repository = SqliteAnalysisRepository(database)
+    repository = open_repository(database)
     repository.initialise()
 
     api_settings = settings.get("api", {})
@@ -633,7 +633,7 @@ def create_app(
     return app
 
 
-def _require_run(repository: SqliteAnalysisRepository, run_id: str) -> RunMeta:
+def _require_run(repository: SqlAnalysisRepository, run_id: str) -> RunMeta:
     run = repository.get_run(run_id)
     if run is None:
         raise RunNotFoundError(f"no run with id '{run_id}'")

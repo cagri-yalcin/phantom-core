@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import unicodedata
 from collections.abc import Sequence
@@ -36,8 +37,11 @@ from phantom_core.domain.models import Verdict
 from phantom_core.domain.triage import clean_note
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import configure_logging
-from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.persist import open_repository
+from phantom_core.persist.database import database_target
+from phantom_core.plugins.conformance import check_plugin
 from phantom_core.plugins.manager import discover_plugins
+from phantom_core.plugins.scaffold import create_plugin_package
 from phantom_core.report.hints import hints_for
 from phantom_core.report.writers import writer_for
 
@@ -87,7 +91,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"phantom-core {CODE_VERSION}")
     parser.add_argument("--config", type=Path, default=None, help="path to the YAML config")
-    parser.add_argument("--db", type=Path, default=Path("phantom_core.db"), help="SQLite path")
+    parser.add_argument(
+        "--db",
+        default=None,
+        help="SQLite file or postgresql:// URL "
+        "(default: PHANTOM_CORE_DB, then storage.database_url in the config)",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     analyze = sub.add_parser("analyze", help="run an analysis over an event file")
@@ -125,7 +134,13 @@ def _build_parser() -> argparse.ArgumentParser:
     diff.add_argument("run_a")
     diff.add_argument("run_b")
 
-    sub.add_parser("plugins", help="list discovered plugins")
+    plugins = sub.add_parser("plugins", help="list, check or start writing plugins")
+    plugins_sub = plugins.add_subparsers(dest="plugins_command")
+    check = plugins_sub.add_parser("check", help="does a rule keep the plugin contract?")
+    check.add_argument("plugin_id")
+    new = plugins_sub.add_parser("new", help="create an installable package for a new rule")
+    new.add_argument("name", help="for example error_storm")
+    new.add_argument("--out", type=Path, default=Path(), help="parent folder (default: here)")
 
     explain_cmd = sub.add_parser(
         "explain", help="plain-language explanation of one finding (see the explain config)"
@@ -213,7 +228,7 @@ def _format_from_path(path: Path, explicit: str | None) -> str:
 
 def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
     settings = apply_overrides(settings, _parse_overrides(args.overrides))
-    repository = SqliteAnalysisRepository(args.db)
+    repository = open_repository(args.db)
     repository.initialise()
 
     reference = None
@@ -263,7 +278,7 @@ def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
 
 
 def _cmd_runs(args: argparse.Namespace) -> int:
-    repository = SqliteAnalysisRepository(args.db)
+    repository = open_repository(args.db)
     repository.initialise()
     runs = repository.list_runs(args.limit)
     if not runs:
@@ -279,7 +294,7 @@ def _cmd_runs(args: argparse.Namespace) -> int:
 
 
 def _cmd_diff(args: argparse.Namespace) -> int:
-    repository = SqliteAnalysisRepository(args.db)
+    repository = open_repository(args.db)
     repository.initialise()
     run_a = repository.get_run(args.run_a)
     run_b = repository.get_run(args.run_b)
@@ -311,8 +326,24 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _cmd_plugins() -> int:
+def _cmd_plugins(args: argparse.Namespace, settings: dict[str, object]) -> int:
+    if args.plugins_command == "new":
+        folder = create_plugin_package(args.name, args.out)
+        _say(f"created {folder}")
+        _say(f"next: pip install -e {folder} && phantom-core plugins check {args.name}")
+        return EXIT_OK
     registry = discover_plugins()
+    if args.plugins_command == "check":
+        if args.plugin_id not in registry:
+            raise ConfigurationError(
+                f"unknown plugin '{args.plugin_id}'; available: {', '.join(sorted(registry))}"
+            )
+        problems = check_plugin(registry[args.plugin_id], settings)
+        for problem in problems:
+            _say(f"- {problem}")
+        verdict = "breaks" if problems else "keeps"
+        _say(f"{args.plugin_id} {verdict} the plugin contract")
+        return EXIT_ERROR if problems else EXIT_OK
     if not registry:
         _say("no plugins discovered")
         return EXIT_OK
@@ -342,7 +373,7 @@ def check_exposure(host: str, auth_enabled: bool, allow_unauthenticated: bool) -
 def _cmd_explain(args: argparse.Namespace, settings: dict[str, object]) -> int:
     from phantom_core.explain import explain
 
-    repository = SqliteAnalysisRepository(args.db)
+    repository = open_repository(args.db)
     run_id = repository.resolve_run_id(args.run_id)
     findings = sorted(
         repository.get_findings(run_id),
@@ -370,7 +401,7 @@ def _cmd_explain(args: argparse.Namespace, settings: dict[str, object]) -> int:
 
 
 def _cmd_evidence(args: argparse.Namespace) -> int:
-    repository = SqliteAnalysisRepository(args.db)
+    repository = open_repository(args.db)
     repository.initialise()
     if repository.get_run(args.run_id) is None:
         raise RunNotFoundError(f"no run with id '{args.run_id}'")
@@ -441,7 +472,7 @@ def _cmd_sensitivity(args: argparse.Namespace, settings: dict[str, object]) -> i
 
 
 def _cmd_triage(args: argparse.Namespace) -> int:
-    repository = SqliteAnalysisRepository(args.db)
+    repository = open_repository(args.db)
     repository.initialise()
     if args.triage_command == "summary":
         rules = repository.triage_summary()
@@ -537,6 +568,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         settings = load_config(args.config)
         configure_logging(settings)
+        args.db = database_target(args.db, os.environ.get("PHANTOM_CORE_DB"), settings)
 
         if args.command == "analyze":
             return _cmd_analyze(args, settings)
@@ -545,7 +577,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "diff":
             return _cmd_diff(args)
         if args.command == "plugins":
-            return _cmd_plugins()
+            return _cmd_plugins(args, settings)
         if args.command == "serve":
             return _cmd_serve(args, settings)
         if args.command == "keys":

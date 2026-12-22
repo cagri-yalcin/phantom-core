@@ -15,7 +15,7 @@ from phantom_core.config import apply_overrides
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.domain.models import AnalysisResult, Verdict
 from phantom_core.ingest.readers import source_for
-from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.persist import SqlAnalysisRepository
 from phantom_core.report.writers import writer_for
 from tests.conftest import SAMPLES
 
@@ -23,13 +23,13 @@ pytestmark = pytest.mark.integration
 
 
 def _run(
-    repository: SqliteAnalysisRepository, path: Path, settings: dict[str, Any]
+    repository: SqlAnalysisRepository, path: Path, settings: dict[str, Any]
 ) -> AnalysisResult:
     return AnalysisEngine(repository).run(source_for("csv", path), settings)
 
 
 def _decide(
-    repository: SqliteAnalysisRepository, result: AnalysisResult, verdict: Verdict, note: str = ""
+    repository: SqlAnalysisRepository, result: AnalysisResult, verdict: Verdict, note: str = ""
 ) -> str:
     from datetime import datetime, timezone
 
@@ -42,7 +42,7 @@ def _decide(
 
 
 def test_a_decision_changes_neither_score_nor_fingerprint_nor_report(
-    repository: SqliteAnalysisRepository, acceptance_csv: Path, settings: dict[str, Any]
+    repository: SqlAnalysisRepository, acceptance_csv: Path, settings: dict[str, Any]
 ) -> None:
     before = _run(repository, acceptance_csv, settings)
     _decide(repository, before, Verdict.FALSE_POSITIVE)
@@ -54,7 +54,7 @@ def test_a_decision_changes_neither_score_nor_fingerprint_nor_report(
 
 
 def test_a_decision_survives_a_rerun_and_a_config_change(
-    repository: SqliteAnalysisRepository, acceptance_csv: Path, settings: dict[str, Any]
+    repository: SqlAnalysisRepository, acceptance_csv: Path, settings: dict[str, Any]
 ) -> None:
     first = _run(repository, acceptance_csv, settings)
     finding_id = _decide(repository, first, Verdict.CONFIRMED)
@@ -69,7 +69,7 @@ def test_a_decision_survives_a_rerun_and_a_config_change(
 
 
 def test_a_decision_does_not_leak_to_other_data_with_the_same_event_ids(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
     acceptance_csv: Path,
     settings: dict[str, Any],
     tmp_path: Path,
@@ -94,7 +94,7 @@ def test_a_decision_does_not_leak_to_other_data_with_the_same_event_ids(
 
 
 def test_history_is_append_only_and_the_summary_counts_the_latest(
-    repository: SqliteAnalysisRepository, acceptance_csv: Path, settings: dict[str, Any]
+    repository: SqlAnalysisRepository, acceptance_csv: Path, settings: dict[str, Any]
 ) -> None:
     result = _run(repository, acceptance_csv, settings)
     finding_id = _decide(repository, result, Verdict.FALSE_POSITIVE, "test account")
@@ -115,7 +115,7 @@ def test_history_is_append_only_and_the_summary_counts_the_latest(
 
 @pytest.fixture
 def analysed(
-    repository: SqliteAnalysisRepository, acceptance_csv: Path, settings: dict[str, Any]
+    repository: SqlAnalysisRepository, acceptance_csv: Path, settings: dict[str, Any]
 ) -> AnalysisResult:
     return _run(repository, acceptance_csv, settings)
 
@@ -210,7 +210,7 @@ def _typing_mistakes(tmp_path: Path) -> Path:
 
 
 def test_hint_reaches_the_api_and_the_cli_after_a_round_trip_through_storage(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
     database: Path,
     settings: dict[str, Any],
     tmp_path: Path,

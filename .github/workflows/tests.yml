@@ -49,6 +49,33 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
         run: pytest --cov=phantom_core --cov-report=term --cov-fail-under=85 -q
 
+  postgres:
+    name: same tests on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: phantom
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U phantom"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      PHANTOM_TEST_POSTGRES: postgresql://phantom:ci-only@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,postgres]"
+      - name: Integration and acceptance tests
+        run: pytest tests/integration tests/e2e
+
   static-analysis:
     name: types and lint
     runs-on: ubuntu-latest
@@ -103,6 +130,23 @@ jobs:
           echo "findings before=$before after=$after"
           test "$before" = "$after"
 
+      - name: A rule from its own package, core untouched
+        shell: bash
+        run: |
+          phantom-core plugins new error_storm --out "$RUNNER_TEMP"
+          pip install -q "$RUNNER_TEMP/phantom-plugin-error-storm"
+          phantom-core plugins check error_storm
+          (cd "$RUNNER_TEMP/phantom-plugin-error-storm" && pytest -q)
+          sed 's/^    - slow_spray$/    - slow_spray\n    - error_storm/' config/default.yaml > own.yaml
+          python - <<'EOF'
+          rows = ["event_id,timestamp,source,asset_id,event_type,severity,actor"]
+          rows += [f"E{i},2026-01-01T10:00:{i:02d}Z,app,LAB-01,error,2,svc" for i in range(12)]
+          open("errors.csv", "w").write("\n".join(rows) + "\n")
+          EOF
+          phantom-core --config own.yaml --db own.db analyze errors.csv --report csv --out own.csv
+          grep -q "X-ERROR-STORM" own.csv
+          git diff --exit-code -- src
+
       - uses: actions/upload-artifact@v4
         with:
           name: acceptance-reports
@@ -143,3 +187,22 @@ jobs:
           curl -fsS -o report.pdf "http://127.0.0.1:8000/api/v1/analyses/$job/report?format=pdf"
           head -c 5 report.pdf | grep -q '%PDF-'
           docker rm -f pc
+      - name: The same image on PostgreSQL
+        env:
+          POSTGRES_PASSWORD: ci-only
+        run: |
+          docker tag phantom-core:ci phantom-core:local
+          compose="docker compose -f docker-compose.yml -f docker-compose.postgres.yml"
+          $compose up -d --no-build --wait
+          curl -fsS -X POST http://127.0.0.1:8000/api/v1/analyses \
+            -H 'content-type: application/json' \
+            -d '{"source":{"type":"csv","path":"data/samples/acceptance.csv"}}'
+          for i in $(seq 1 30); do
+            found=$($compose exec -T db psql -U phantom -tAc "SELECT rule_id FROM findings" || true)
+            [ "$found" = "P-1" ] && break
+            sleep 1
+          done
+          echo "findings in PostgreSQL: $found"
+          test "$found" = "P-1"
+          if $compose logs api | grep -q "ci-only"; then echo "password in the log"; exit 1; fi
+          $compose down -v

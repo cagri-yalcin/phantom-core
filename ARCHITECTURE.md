@@ -147,7 +147,8 @@ dışarı çıkan hiçbir `import` yoktur; adaptörler içeriyi import eder, ter
 | Plugin Manager | `phantom_core.plugins.manager` | Eklenti keşfi ve konfigden seçim | `ports` |
 | Correlation | `phantom_core.correlate.graph` | Olay grafiği, bileşenler, zincir örüntüleri | `domain` |
 | Risk | `phantom_core.risk.model` | Katkı üretimi, doygunluk, gerekçe | `domain` |
-| Persist | `phantom_core.persist.sqlite` | Repository gerçekleştirimi, şema göçü | `ports`, `sqlite3` |
+| Persist | `phantom_core.persist.repository` | Repository, ortak SQL ve şema (ADR-18) | `ports` |
+| Veritabanı | `phantom_core.persist.database` | SQLite ve PostgreSQL farkları: bağlantı, yazma kilidi, tipler | `sqlite3`, isteğe bağlı `psycopg` |
 | Report | `phantom_core.report` | JSON/CSV serileştirme | `domain`, `ports` |
 | API | `phantom_core.api` | HTTP uçları, iş başlatma, hata eşleme | `ports`, FastAPI |
 | Observability | `phantom_core.observability` | Yapılandırılmış log, `run_id` bağlamı | stdlib |
@@ -1100,6 +1101,39 @@ sürümün kaydettiği bulgularda işaret yoktur.
 
 ---
 
+## 13.8 İkinci veritabanı (v0.16.0)
+
+### ADR-18 — Tek repository, iki veritabanı
+
+**Bağlam.** ADR-4 "PostgreSQL'e geçişte yalnızca adaptör değişir" diyordu. Bu hiç
+denenmemiş bir iddiaydı.
+
+**Seçenekler.** (a) İkinci bir repository sınıfı; (b) SQLAlchemy gibi bir ORM;
+(c) ortak SQL, farkları taşıyan küçük bir `Database` arayüzü.
+
+**Karar.** (c). (a) 700 satırlık iki kopya demek ve zamanla ayrışır. (b) çalışan SQL'i
+yeniden yazdırır ve büyük bir bağımlılık getirir. Fark gerçekte üç yerde: bağlanma,
+yazma işlemini başlatma, sütun tipleri.
+
+**İddianın denenmesinin gösterdikleri.**
+- Çekirdek, korelasyon ve risk koduna **dokunulmadı**. Tek istisna motorda bir satır:
+  `create_run` artık saklanan çalıştırmayı döndürüyor.
+- O satır gerçek bir hatayı kapattı: aynı anda başlayan iki aynı analizden biri
+  tekil parmak izine çarpıp çöküyordu. SQLite'ta da vardı (AIL-038).
+- `REAL` PostgreSQL'de 4 bayttır; puanlar yuvarlanmış dönerdi. `DOUBLE PRECISION`.
+- PostgreSQL metni sunucunun diline göre sıralar; bulgu ve kanıt sırası makineye
+  bağlı olurdu. Metin sütunları `COLLATE "C"`. Testler bilerek Türkçe sıralı bir
+  veritabanında koşar.
+- SQLite'ın `BEGIN IMMEDIATE`'i tek yazar garantisi veriyordu; karşılığı işlem
+  boyunca süren bir advisory lock.
+
+**Bilinen sınır.** Kuyruk hâlâ süreç içinde (ADR-3): bir veritabanına tek `serve`.
+PostgreSQL metinde NUL karakteri tutamaz; böyle bir olay taşıyan analiz SQLite'ta
+çalışır, PostgreSQL'de `STORAGE_ERROR` verir ve geride kısmi sonuç bırakmaz. SQLite
+geçmişini PostgreSQL'e taşıyan bir araç yok; dosyalar yeniden analiz edilir.
+
+---
+
 ## 14. Karar özeti
 
 | ADR | Karar | Reddedilen | Ana gerekçe |
@@ -1107,7 +1141,7 @@ sürümün kaydettiği bulgularda işaret yoktur.
 | ADR-1 | Hexagonal mimari | Katmanlı, olay güdümlü | US-06 ve FR-5.2 yapısal garanti ister |
 | ADR-2 | Doygunluk sınırlaması | Klipleme | Klipleme öncelik sırasını yok eder |
 | ADR-3 | Süreç içi asyncio kuyruk | Celery + Redis | Broker kurulum ve CI şartlarını bozar |
-| ADR-4 | SQLite + repository portu | Doğrudan PostgreSQL | Sıfır işletim; Postgres adaptör olarak açık kalır |
+| ADR-4 | SQLite + repository portu | Doğrudan PostgreSQL | Sıfır işletim; Postgres adaptör olarak açık kalır (ADR-18'de eklendi) |
 | ADR-5 | Olay grafiği + union-find | Tek boyutlu gruplama | Yatay hareket ve püskürtme gruplamada görünmez |
 | ADR-6 | Veriden türeyen referans zaman | `datetime.now()` | Duvar saati tekrarlanabilirliği bozar |
 | ADR-7 | Taban çizgisi öğrenmesi varsayılan kapalı; açıkken parmak izine girer | Öğrenmeyi parmak izi dışında tutmak | Sessizce değişen puan tasarım tezine aykırı |
@@ -1121,3 +1155,4 @@ sürümün kaydettiği bulgularda işaret yoktur.
 | ADR-15 | Analist kararı ayrı ve yalnızca eklenen bir tabloda; bulgu kimliği + kanıt içeriği özetine bağlı | Puanı düşürmek/gizlemek; çalıştırmaya ya da yalnızca bulgu kimliğine bağlamak | Puan saf fonksiyon kalmalı; aynı olay kimlikli başka veriye karar sızmamalı |
 | ADR-16 | Eşik duyarlılığı: tek ayar değişir, bulgular ortak kanıtla eşleşir, hiçbir şey kaydedilmez, yalnızca CLI | Bulgu kimliğiyle karşılaştırma; sonuçları çalıştırma olarak saklama; API ucu | Kimlik kanıtla değişir; varsayımsal çalıştırma gerçek geçmişi kirletmemeli; tek istek onlarca analiz demek |
 | ADR-17 | P-1 bulgusuna "yazım hatası olabilir" işareti; puan ve bulgu değişmez | Bulguyu üretmemek; puanı düşürmek | P-1 sözleşmenin kuralı; yorum, ölçülmüş katkı gibi gösterilmemeli |
+| ADR-18 | Ortak SQL + küçük `Database` arayüzü; SQLite varsayılan, PostgreSQL seçenek | İkinci repository kopyası; ORM | Kopyalar ayrışır; ORM çalışan SQL'i yeniden yazdırır |

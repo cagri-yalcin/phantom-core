@@ -1,7 +1,7 @@
-# Runtime dependencies resolved in a clean Python 3.13 venv (Linux) from pyproject.toml with the [pdf] extra.
+# Runtime dependencies resolved in a clean Python 3.13 venv (Linux) from pyproject.toml with the [pdf] and [postgres] extras.
 # Used by the Dockerfile so the image is reproducible. CI deliberately installs
 # from the version ranges instead, to catch breakage from newer releases early.
-# Regenerate: python -m venv .lock && .lock/bin/pip install ".[pdf]" && .lock/bin/pip freeze --exclude phantom-core
+# Regenerate: python -m venv .lock && .lock/bin/pip install ".[pdf,postgres]" && .lock/bin/pip freeze --exclude phantom-core
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
@@ -13,6 +13,8 @@ httptools==0.9.0
 idna==3.22
 opentelemetry-api==1.46.2
 pillow==13.0.0
+psycopg==3.3.10
+psycopg-binary==3.3.10
 pydantic==2.14.4
 pydantic_core==2.50.5
 python-dotenv==1.2.4

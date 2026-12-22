@@ -1,8 +1,9 @@
-"""SQLite adapter: persistence, idempotency and error translation."""
+"""Storage adapter: persistence, idempotency and error translation."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -12,20 +13,20 @@ from phantom_core.core.engine import AnalysisEngine
 from phantom_core.domain.errors import StorageError
 from phantom_core.domain.models import RunStatus
 from phantom_core.ingest.readers import source_for
-from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.persist import SqlAnalysisRepository, open_repository
 
 pytestmark = pytest.mark.integration
 
 
 def test_initialise_is_idempotent(database: Path) -> None:
-    repository = SqliteAnalysisRepository(database)
+    repository = open_repository(database)
     repository.initialise()
     repository.initialise()
     assert repository.list_runs() == ()
 
 
 def test_round_trip_preserves_findings_and_contributions(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     result = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
     stored = repository.get_findings(result.run.run_id)
@@ -43,7 +44,7 @@ def test_round_trip_preserves_findings_and_contributions(
 
 
 def test_evidence_order_survives_the_round_trip(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     result = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
     (finding,) = repository.get_findings(result.run.run_id)
@@ -51,7 +52,7 @@ def test_evidence_order_survives_the_round_trip(
 
 
 def test_rejected_records_keep_every_reason(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     result = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
     summary = repository.get_ingest_summary(result.run.run_id)
@@ -61,7 +62,7 @@ def test_rejected_records_keep_every_reason(
 
 
 def test_welford_baseline_matches_the_textbook_result(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
 ) -> None:
     for observation in (3.0, 5.0, 4.0):
         repository.update_baseline("actor_asset", "u1|LAB-01", "P-1", observation)
@@ -71,12 +72,23 @@ def test_welford_baseline_matches_the_textbook_result(
     assert variance == pytest.approx(1.0)
 
 
-def test_unseen_baseline_reports_no_samples(repository: SqliteAnalysisRepository) -> None:
+def test_the_loser_of_a_race_gets_the_id_that_was_stored_first(
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+) -> None:
+    """No threads: the second caller simply never heard of the first."""
+    first = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings).run
+    late = replace(first, run_id="run-late", created_at=first.created_at + timedelta(hours=1))
+    stored = repository.create_run(late)
+    assert (stored.run_id, stored.created_at) == (first.run_id, first.created_at)
+    assert [r.run_id for r in repository.list_runs()] == [first.run_id]
+
+
+def test_unseen_baseline_reports_no_samples(repository: SqlAnalysisRepository) -> None:
     assert repository.baseline_for("actor_asset", "nobody|nowhere", "P-1") == (0, 0.0, 0.0)
 
 
 def test_baseline_digest_changes_only_when_the_baseline_changes(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
 ) -> None:
     empty = repository.baseline_digest()
     repository.update_baseline("actor_asset", "u1|LAB-01", "P-1", 3.0)
@@ -86,7 +98,7 @@ def test_baseline_digest_changes_only_when_the_baseline_changes(
 
 
 def test_orphaned_runs_are_recovered_rather_than_left_running(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     result = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
     repository.update_run_status(result.run.run_id, RunStatus.RUNNING)
@@ -99,7 +111,7 @@ def test_orphaned_runs_are_recovered_rather_than_left_running(
 
 
 def test_a_missing_run_is_absent_not_an_exception(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
 ) -> None:
     assert repository.get_run("run-nope") is None
 
@@ -108,11 +120,11 @@ def test_an_unreachable_database_raises_a_storage_error(tmp_path: Path) -> None:
     """Infrastructure failures must not leak ``sqlite3`` types into the core."""
     unreachable = tmp_path / "no_such_directory" / "phantom.db"
     with pytest.raises(StorageError):
-        SqliteAnalysisRepository(unreachable).initialise()
+        open_repository(unreachable).initialise()
 
 
 def test_run_alias_resolves_to_the_canonical_run(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     """A job queued under one id must stay pollable after the engine reuses a run."""
     first = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
@@ -127,7 +139,7 @@ def test_run_alias_resolves_to_the_canonical_run(
 
 
 def test_list_runs_is_ordered_and_bounded(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
     runs = repository.list_runs(limit=1)

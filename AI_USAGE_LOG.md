@@ -43,6 +43,11 @@ GitHub sayfasına bakarak yakaladı.
 Kayıt alanları: tarih/faz · görev · prompt veya yönerge özeti · öneri · karar ·
 gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 
+**Prompt'lar hakkında açık not.** AIL-019'dan sonra proje sahibinin yönergeleri kısaydı
+("devam", "her gün biraz daha özellik ekleyeceğiz", "önerileri bitireceğiz"). Bu
+kayıtlardaki **Görev** satırı, ajanın o yönergeden çıkardığı ve kendine verdiği sınırlı
+görevdir; proje sahibinin yazdığı bir prompt gibi okunmamalı.
+
 ## Özet
 
 | Kayıt | Konu | Karar | Nasıl yakalandı |
@@ -75,6 +80,10 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-028 | Kuyruktaki iş görünmüyordu (404), veri okunmadan başarısız olan iş sonsuza dek 404 kalıyordu | **Düzeltme** | Panel headless Chromium'da kullanılırken konsolda tek bir 404 görüldü |
 | AIL-029 | Açıklama doğrulaması "puan 3" gibi bir iddiayı geçiriyordu | **Düzeltme** | Komut enjeksiyonu testi yazılıp çalıştırıldı; uydurma puan doğrulamadan geçti |
 | AIL-030 | Analist kararının yalnızca `finding_id`'ye bağlanması | **Düzeltme** | Kimliğin neyi kapsadığı okundu (yalnızca olay kimlikleri); çakışma testle üretildi |
+| AIL-040 | Eklenti keşfinde son bulunanın kazanması | **Düzeltme** | Sahte paketle denendi: zorunlu P-1 kuralı sessizce değişiyordu |
+| AIL-039 | İki veritabanını karşılaştıran ilk test | **Düzeltme (testin kendisi)** | Koruma bilerek kaldırıldı, test yine geçti |
+| AIL-038 | "Önce sor, yoksa yaz" yeterli | **Düzeltme** | Dört iş parçacıklı test çöktü; yayındaki sürümde de üretildi |
+| AIL-037 | "Her kayıt gerçek commit'e bağlı" | **Düzeltme** | Kayıtlar betikle tarandı: 18'inde commit yoktu |
 | AIL-036 | "Benchmark sonucu sistemin tespit kalitesini gösteriyor" | **Düzeltme** | Üretecin yeniden deneme oranı değiştirildi: %50'de precision 0,12 |
 | AIL-035 | P-1 yanlış alarmlarını azaltmak için kuralı ya da puanı değiştirmek | **Ret** | 56 yanlış alarm tek tek sayıldı; ayıran bilgi bulundu, bulgunun yanına yazıldı |
 | AIL-034 | "Precision ortalama 0,79" (5 tohum) | **Düzeltme** | 20 tohumla ölçüldü: 0,68; en kötü gün 0,40 |
@@ -84,9 +93,9 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-026 | PDF raporunda girdi metninin kaçışlanması | Kabul, bozma denemesiyle | Kaçışlama kaldırıldı: reportlab saldırgan `<img>` etiketindeki yerel dosyayı gerçekten açmaya çalıştı |
 | AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**36 kayıt: 5 kabul, 31 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**40 kayıt: 5 kabul, 35 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-31 düzeltmenin 21'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+35 düzeltmenin 25'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
 gözüyle bulundu.
 
@@ -763,7 +772,9 @@ güvenilirliğini de götürür. Doğru anlatılan süreç ise savunulabilir: ko
 insanın her satırı okumasıyla değil, hiçbir iddianın çalıştırılmadan kabul
 edilmemesiyle sağlandı ve bunu zorlayan kapılar repoda duruyor.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_docs_match_behaviour.py` → 9 passed
+
+**Commit.** `ae4998a`
 
 ---
 ## AIL-020 · 2026-12-21 · Faz 06 · Zayıf bir özellik testi
@@ -790,7 +801,9 @@ de yakalandı). Ayrıntı: TEST_REPORT bölüm 10.
 yalnızca kodun bir şey yaptığını söyler. Özellik testi "rastgele girdi" olduğu
 için güçlü *görünür*; gücü sorulan özelliğe bağlıdır.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_properties.py` → 7 passed
+
+**Commit.** `ae4998a`
 
 ---
 ## AIL-021 · 2026-12-21 · Faz 06 · Yılı olmayan zaman damgası
@@ -819,7 +832,9 @@ yazılmış sentetik satırlarla test edildi. Rehber gerçek kayıtları AI serv
 yüklemeyi yasaklıyor; gerçek veriyle doğrulama proje sahibinin kendi makinesinde
 yapılabilir.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_syslog_auth.py` → 29 passed
+
+**Commit.** `ae4998a`
 
 ---
 ## AIL-022 · 2026-12-21 · Faz 06 · Jüri gözüyle dış inceleme
@@ -853,7 +868,9 @@ DejaVu fontları yok), `mypy --strict` ve `ruff` temiz. GitHub Actions'ta henüz
 **Sınır.** ATT&CK eşlemesini AI önerdi; teknik seçimini proje sahibi savunmada
 gerekçelendirebilmeli (her satırın gerekçesi `report/attack.py` içinde).
 
-**Commit.** bu kaydı içeren commit ve önceki üç commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_report_csv_safety.py tests/integration/test_host_allow_list.py tests/unit/test_attack_mapping.py` → 42 passed
+
+**Commit.** `c06fd04`, `b8c7ab3`, `78b4fc6`, `c885de8`
 
 ---
 
@@ -883,7 +900,9 @@ CLI `--set` sınırlanmadı: yerel kullanıcının kendi makinesindeki tercihi.
 ayar testi; varsayılan her değerin kendi aralığında olduğu da test ediliyor.
 `pytest` 311 test (1 atlama: yerelde font yok), `mypy --strict`, `ruff` temiz.
 
-**Commit.** bu kaydı içeren commit ve bir önceki
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/integration/test_api_overrides.py tests/unit/test_docs_match_behaviour.py` → 32 passed
+
+**Commit.** `4158266`, `a3b43e8`
 
 ---
 
@@ -913,7 +932,9 @@ MD5 eşleşmesi denenmedi, arşivin iç yolları kaydın açıklamasından alın
 Katman Navigator'a yüklenerek denenmedi; alanlar biçim 4.5 belgesine göre
 kontrol edildi.
 
-**Commit.** bu kaydı içeren commit ve bir önceki
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_fetch_ait.py tests/unit/test_attack_layer.py` → 20 passed
+
+**Commit.** `f2d1fce`, `3ca3552`
 
 ---
 ## AIL-025 · 2026-12-21 · Faz 06 · RBAC: önce ret, sonra doğru tasarım
@@ -945,7 +966,9 @@ panel testi eklendi.
 **Gerekçe.** Bir önceki ret kaydı (teknik rapor) yanlış bir genellemeydi; bu
 kayıt onu düzeltir.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/integration/test_auth.py tests/integration/test_panel.py` → 61 passed
+
+**Commit.** `63b5b63`
 
 ---
 ## AIL-026 · 2026-12-21 · Faz 06 · PDF raporu ve etkisiz kalması gereken girdi
@@ -969,7 +992,9 @@ nesnesi ve bağlantı olmadığını, etiketin düz metin olarak göründüğün
 Türkçe karakterler için DejaVu fontları pakete kondu; PDF'in temel fontları
 ğ, ş, ı ve İ çizemez.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_report_pdf.py` → 9 passed
+
+**Commit.** `8a1bf4b`
 
 ---
 ## AIL-027 · 2026-12-21 · Faz 06 · Parmak izine girmemesi gereken ayarlar
@@ -988,7 +1013,9 @@ unutulup sessizce dışarıda kalamasın.
 **Bedel.** Eski çalıştırmaların `config_hash` değeri yeni sürümle üretilenlerle
 eşleşmez; v1.0.0 öncesi bir ön sürümde kabul edilebilir, CHANGELOG'da yazılı.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_config_and_logging.py` → 15 passed
+
+**Commit.** `ec0b8fc`
 
 ---
 ## AIL-028 · 2026-12-21 · Faz 06 · Görünmeyen iş
@@ -1011,7 +1038,9 @@ döner.
 istemcinin zamanlamasında görünüyordu. README'deki iddia testle değil, bir
 konsol satırıyla çürüdü.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/integration/test_jobs.py` → 5 passed
+
+**Commit.** `ec0b8fc`
 
 ---
 ## AIL-029 · 2026-12-21 · Faz 06 · AI açıklaması ve doğrulamasının açığı
@@ -1035,7 +1064,9 @@ sözleşmesini konuşan sahte bir sunucuyla test edildi: bu ortamda model
 indirilemiyor. Doğrulama ve ağ kısıtları modelden bağımsız olduğu için asıl
 sınananlar onlar; bir modelin cümle kalitesi sınanmadı.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_explain.py` → 24 passed
+
+**Commit.** `ec0b8fc`
 
 ---
 ## AIL-030 · 2026-12-22 · Faz 06 · Analist kararı neye bağlanmalı
@@ -1057,7 +1088,9 @@ Test, aktör adı değiştirilmiş ikinci bir dosyayla bu çakışmayı gerçekt
 yolunu tanıyordu; yeni `POST …/decisions` ucu viewer'a açık olacaktı. Kural artık
 yönteme bakıyor: okuma dışındaki her istek en az `analyst` ister.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/integration/test_triage.py` → 8 passed
+
+**Commit.** `577baed`
 
 ---
 ## AIL-031 · 2026-12-22 · Faz 06 · Terminale ham yazılan adlar
@@ -1077,7 +1110,9 @@ olmadığını denetler: yeni bir komut kaçışlamayı unutamaz. İlk düzeltme
 `explain` metni satırlara bölündüğü için ada konan bir satır sonu hâlâ sahte satır
 üretebiliyordu; test bunu yakaladı.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/integration/test_evidence.py tests/integration/test_cli.py` → 24 passed
+
+**Commit.** `180d5fd`
 
 ---
 ## AIL-032 · 2026-12-22 · Faz 06 · Ölçülmemiş eşikler
@@ -1103,7 +1138,9 @@ için değiştirilmedi.
 **Aynı işte.** Yeni komutun JSON çıktısı kaçışlama işlevini atlıyordu; AIL-031'de
 yazılan koruma testi yakaladı.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/quality/test_thresholds.py tests/unit/test_sensitivity.py` → 32 passed
+
+**Commit.** `22981ac`
 
 ---
 ## AIL-033 · 2026-12-22 · Faz 06 · Toplanmayan denemeler
@@ -1121,7 +1158,9 @@ püskürtmeye bakar. P-9'un ilk taslağı yalnızca başarısız hesapları say�
 bir günde bir sunucuda iki saatte 26 kişi yanıldığı için bu kullanılamazdı. Sonra
 giriş yapanlar çıkarılınca en yüksek değer 8, eşik 12.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_spread_failures.py` → 10 passed
+
+**Commit.** `19e87a3`
 
 ---
 ## AIL-034 · 2026-12-22 · Faz 06 · Beş tohumluk ortalama
@@ -1137,7 +1176,9 @@ tohumda aynı sonucu veriyor, yani yeni kurallardan değil. 20 tohumla ortalama 
 **Karar.** Bütün dokümanlarda rakam düzeltildi, 20 tohumun tablosu TEST_REPORT 9.1'de.
 Ders: ortalama yazarken örnek sayısı ve en kötü değer de yazılır.
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_docs_match_behaviour.py` → 9 passed
+
+**Commit.** `19e87a3`
 
 ---
 ## AIL-035 · 2026-12-22 · Faz 06 · Zorunlu kuralın yanlış alarmı
@@ -1152,7 +1193,9 @@ var, gömülü saldırıların hiçbirinde yok.
 **Karar.** Gözlem doğru, öneri **reddedildi**. P-1 rehberin asgari kuralı; susturmak
 sözleşmeyi bozar. Aynı bilgi bulgunun yanına işaret olarak yazıldı (ADR-17).
 
-**Commit.** bu kaydı içeren commit
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/unit/test_hints.py` → 12 passed
+
+**Commit.** `ecb647a`
 
 ---
 ## AIL-036 · 2026-12-22 · Faz 06 · Ölçümün dayandığı varsayım
@@ -1166,5 +1209,75 @@ sözleşmeyi bozar. Aynı bilgi bulgunun yanına işaret olarak yazıldı (ADR-1
 
 **Karar.** Eşikler oynatılmadı; bu yine üretece göre ayar olurdu (AIL-017). Beş
 oranlık tablo TEST_REPORT 9.3'e, ölçüm seçeneği betiğe eklendi.
+
+**Test komutu ve sonuç** (22 Aralık'ta, v0.15.0 üzerinde). `pytest tests/quality/test_scale_quality.py` → 6 passed
+
+**Commit.** `ecb647a`
+
+---
+## AIL-037 · 2026-12-22 · Faz 06 · Günlüğün kendi eksikleri
+
+**Yönerge özeti.** Proje sahibi: rehberde ne yazıyorsa yapılsın, bonuslar bitsin, üstüne konsun.
+
+**Görev.** Repoyu rehberle satır satır yeniden karşılaştırmak.
+
+**AI varsayımı.** README "her kayıt gerçek commit'e bağlı" diyordu.
+
+**Doğrulama.** Kayıtlar betikle tarandı: AIL-019'dan sonraki 18 kayıtta commit yerine "bu kaydı içeren commit" yazıyordu ve hiçbirinde çalıştırılabilir test sonucu yoktu.
+
+**Karar.** Commitler git geçmişinden bulundu. Eski test çıktıları yeniden üretilemeyeceği için komutlar bugün çalıştırıldı ve öyle yazıldı. Bir test artık eksik kaydı kabul etmiyor.
+
+**Test komutu ve sonuç.** `pytest tests/unit/test_docs_match_behaviour.py` → 10 passed
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-038 · 2026-12-22 · Faz 06 · Aynı anda iki aynı analiz
+
+**Yönerge özeti.** Proje sahibi: rehberde ne yazıyorsa yapılsın, bonuslar bitsin, üstüne konsun.
+
+**Görev.** Repository'yi PostgreSQL'de çalıştırmak (EK-22).
+
+**AI varsayımı.** Önce "bu parmak izi var mı?" diye sorup yoksa yazmak yeterli.
+
+**Doğrulama.** PostgreSQL için yazılan dört iş parçacıklı test çöktü. Aynı deneme yayındaki v0.15.0'da SQLite ile yapıldı: 20 denemenin 4'ünde aynı hata.
+
+**Karar.** Kontrol yazma kilidinin içine alındı; ilk yazan kazanır, ikinci onun kimliğini kullanır. Düzeltmeden sonra 20 denemede hata yok.
+
+**Test komutu ve sonuç.** `pytest tests/integration/test_repository.py` → 13 passed
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-039 · 2026-12-22 · Faz 06 · Yeşil kalan koruma testi
+
+**Yönerge özeti.** Proje sahibi: rehberde ne yazıyorsa yapılsın, bonuslar bitsin, üstüne konsun.
+
+**Görev.** İki veritabanının aynı sonucu verdiğini kanıtlamak.
+
+**AI çıktısı.** Türkçe adlı olaylarla bir karşılaştırma testi ve metin sütunlarında `COLLATE "C"`.
+
+**Doğrulama.** `COLLATE` bilerek kaldırıldı: test **yine geçti**. Olayların saniyeleri farklıydı, sıra hiç kimliğe kalmıyordu.
+
+**Karar.** Olaylar aynı saniyeye alındı; koruma kaldırılınca test artık kırmızı. AIL-020'deki dersin aynısı.
+
+**Test komutu ve sonuç.** `pytest tests/integration/test_databases.py` → 11 passed
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-040 · 2026-12-22 · Faz 06 · Yerleşik kuralın yerine geçen eklenti
+
+**Yönerge özeti.** Proje sahibi: rehberde ne yazıyorsa yapılsın, bonuslar bitsin, üstüne konsun.
+
+**Görev.** Dışarıdan kurulan eklentinin gerçekten çalıştığını göstermek (EK-23).
+
+**AI çıktısı.** Keşif kodu bulunan her sınıfı kimliğiyle sözlüğe yazıyordu; sonuncusu kazanıyordu.
+
+**Doğrulama.** Kod okununca görüldü, sahte bir paketle denendi: kimliği `failed_login_threshold` olan bir eklenti rehberin zorunlu P-1 kuralının yerini uyarısız alıyordu.
+
+**Karar.** İlk gelen kalır, yerleşikler her zaman öncedir, çakışma loglanır. Bu, kötü niyetli bir pakete karşı koruma değildir (SECURITY.md).
+
+**Test komutu ve sonuç.** `pytest tests/unit/test_plugin_tools.py` → 26 passed
 
 **Commit.** bu kaydı içeren commit

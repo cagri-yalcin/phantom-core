@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 516 geçiyor · satır kapsamı %93 |
+| **Test** | 555 geçiyor · satır kapsamı %93 |
 | **Performans** | 100.000 olay ≈ 7 sn (sınır 60 sn) · 100k olayda ortalama 3,2 yanlış alarm (0-9) |
 | **Tespit kalitesi** | Ölçekte (100k olay, 20 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,68 (0,40-1,00) · Kendi 18 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -100,6 +100,8 @@ Puanın gerekçesi, raporun içinde:
 
 ```bash
 phantom-core plugins                              # keşfedilen kuralları listele
+phantom-core plugins check slow_spray             # kural sözleşmeye uyuyor mu?
+phantom-core plugins new error_storm              # yeni kural için kurulabilir paket iskeleti
 phantom-core --db phantom.db runs                 # çalıştırma geçmişi
 phantom-core --db phantom.db diff RUN_A RUN_B     # iki çalıştırmayı karşılaştır
 phantom-core --db phantom.db serve                # REST API'yi başlat
@@ -426,6 +428,25 @@ curl localhost:8000/api/v1/health
 Port yalnızca makinenin kendi adresinde (`127.0.0.1:8000`) yayınlanır, çünkü
 imaj API anahtarı olmadan başlar. Ağa açmak için anahtarları açın (aşağıda).
 
+### PostgreSQL ile (ADR-18)
+
+Varsayılan depo tek bir SQLite dosyası; sunucu gerekmez. Aynı geçmişi PostgreSQL'de
+tutmak için kod değişmez, yalnızca adres değişir:
+
+```bash
+pip install -e ".[postgres]"
+phantom-core --db postgresql://phantom@localhost:5432/phantom analyze data/samples/acceptance.csv
+
+# ya da Docker ile, sunucusu dahil
+export POSTGRES_PASSWORD=kendi-parolan
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+```
+
+Adres sırası: `--db`, sonra `PHANTOM_CORE_DB`, sonra konfigdeki `storage.database_url`.
+Parolayı adrese yazmak yerine `PGPASSWORD` ya da `~/.pgpass` kullan. Entegrasyon ve
+kabul testleri CI'da iki veritabanında da çalışır. 100 bin olay SQLite'ta 5,4 sn,
+aynı makinedeki PostgreSQL'de 10,3 sn. Bir veritabanına tek `serve` bağlanmalı.
+
 İmaj çok aşamalı; çalışma zamanında derleme aracı yok ve `phantom` adlı root
 olmayan kullanıcı ile çalışıyor. Bağımlılıklar `requirements/runtime.lock`
 dosyasındaki **sabit sürümlerden** kurulur, yani aynı commit bugün de bir ay
@@ -518,6 +539,17 @@ kanıt bütünlüğü, boş girdi ve izolasyon:
 pytest tests/unit/test_plugin_contract.py
 ```
 
+Kural ayrı bir pakette de yaşayabilir; bu repoya dokunmak gerekmez:
+
+```bash
+phantom-core plugins new error_storm
+pip install -e phantom-plugin-error-storm
+phantom-core plugins check error_storm      # aynı sözleşme, pytest'siz
+```
+
+Kurulan paket yerleşik bir kuralın adını alamaz: `P-1` sessizce değiştirilemez. CI her
+seferinde bu üç komutla gerçek bir paket kurup `src/` altında değişiklik olmadığını denetler.
+
 Takım, keşfedilen her eklenti üzerinde otomatik parametrelenir; yeni kural için
 test yazmayı hatırlamak gerekmez.
 
@@ -536,17 +568,17 @@ Bağımlılık **içeri** akar. `domain` ve `core` hiçbir adaptör modülü imp
 bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan bir
 kural.
 
-Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on altı
-mimari karar (ADR-1 … ADR-17) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on sekiz
+mimari karar (ADR-1 … ADR-18) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Testler
 
 ```bash
-pytest                                      # 516 test
-pytest -m unit                              # 313 (Hypothesis özellik testleri dahil)
-pytest -m integration                       # 172
+pytest                                      # 555 test (6 tanesi PostgreSQL ister, yoksa atlanır)
+pytest -m unit                              # 340 (Hypothesis özellik testleri dahil)
+pytest -m integration                       # 184
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 24 (senaryo kütüphanesi, ölçekte kalite, eşikler)
 python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
@@ -579,10 +611,10 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-17 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-18 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 36 kayıt, **31'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 40 kayıt, **35'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [docs/ESIKLER.md](docs/ESIKLER.md) | Her tespit eşiğinin ölçülmüş gerekçesi; koddan üretilir |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
@@ -602,7 +634,8 @@ Teslim raporunda da açıkça yazılı:
 2. Taban çizgisi öğrenmesi varsayılan kapalı; açıkken tekrarlanabilirlik parmak
    izi üzerinden korunuyor ama öğrenme sonrası çalıştırma yeni bir çalıştırma
    sayılıyor (ADR-7).
-3. Tek süreç; yatay ölçekleme kapsam dışı (ADR-3).
+3. İş kuyruğu tek süreçte (ADR-3). PostgreSQL geçmişi paylaşır, işi paylaştırmaz:
+   ikinci bir `serve`, açılırken birincinin süren işlerini "yarım kaldı" sayar.
 4. **F1 = 1.000, senaryo kütüphanesinin tavanıdır, gerçekliğin değil.**
    Kütüphaneyi de tespit mantığını da aynı kişi yazdı. İlk ölçüm 0.824'tü;
    bilerek zorlayıcı senaryolar eklendikten sonra üç boşluk bulunup kapatıldı.

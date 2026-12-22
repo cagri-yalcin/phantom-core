@@ -25,17 +25,16 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
-import sqlite3
 import time
 from collections import deque
-from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 
-from phantom_core.domain.errors import ConfigurationError, StorageError
+from phantom_core.domain.errors import ConfigurationError
+from phantom_core.persist.database import Connection, open_database
 
 KEY_PREFIX = "pck"
 
@@ -96,26 +95,14 @@ CREATE TABLE IF NOT EXISTS api_keys (
 
 
 class KeyStore:
-    """API keys in the same SQLite file as the analyses, in their own table."""
+    """API keys in the same database as the analyses, in their own table."""
 
     def __init__(self, database: Path | str) -> None:
-        self._path = str(database)
-        with self._connect() as connection:
-            connection.executescript(_KEYS_SCHEMA)
+        self._database = open_database(database)
+        self._database.run_script(_KEYS_SCHEMA)
 
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        try:
-            connection = sqlite3.connect(self._path, isolation_level=None)
-        except sqlite3.Error as exc:
-            raise StorageError(f"cannot open database {self._path}: {exc}") from exc
-        try:
-            connection.row_factory = sqlite3.Row
-            yield connection
-        except sqlite3.Error as exc:
-            raise StorageError(f"key store operation failed: {exc}") from exc
-        finally:
-            connection.close()
+    def _connect(self) -> AbstractContextManager[Connection]:
+        return self._database.connect()
 
     def create(self, name: str, role: Role) -> tuple[KeyRecord, str]:
         """Returns the record and the full key. The key is shown once, never stored."""

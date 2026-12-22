@@ -15,7 +15,7 @@ from phantom_core.cli import main
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.domain.models import AnalysisResult
 from phantom_core.ingest.readers import source_for
-from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.persist import SqlAnalysisRepository
 from tests.conftest import SAMPLES
 
 pytestmark = pytest.mark.integration
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.integration
 
 @pytest.fixture
 def analysed(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any]
+    repository: SqlAnalysisRepository, settings: dict[str, Any]
 ) -> AnalysisResult:
     return AnalysisEngine(repository).run(source_for("json", SAMPLES / "demo.json"), settings)
 
@@ -94,7 +94,7 @@ def test_cli(analysed: AnalysisResult, database: Path, capsys: pytest.CaptureFix
 
 
 def test_cli_on_a_run_without_findings(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
     database: Path,
     settings: dict[str, Any],
     tmp_path: Path,

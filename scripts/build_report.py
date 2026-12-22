@@ -181,7 +181,7 @@ def _diagram(width: float) -> Drawing:
     _box(d, xs[1], 30, inner_w, 34, "Eklentiler", "P-1/5/6/8/9", core_fill)
     _box(d, xs[2], 30, inner_w, 34, "Korelatör", "graf · P-2/3/4/7", core_fill)
     _box(d, xs[3], 30, inner_w, 34, "Risk modeli", "8 katkı", core_fill)
-    _box(d, width - side, 52, side, 26, "SQLite", "repository portu", white)
+    _box(d, width - side, 52, side, 26, "SQLite / PG", "repository portu", white)
     _box(d, width - side, 18, side, 26, "API · panel · CLI", "FastAPI", white)
 
     _arrow(d, side, 65, xs[0])
@@ -244,7 +244,7 @@ def build() -> Path:
             [
                 ["Ölçüt", "Sonuç", "Kanıt"],
                 ["Kabul senaryoları AC-1 … AC-6", "6/6 geçiyor", "tests/e2e, CI'da CLI üzerinden ayrıca"],
-                ["Testler", "516 geçiyor, satır kapsamı %93", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
+                ["Testler", "555 geçiyor, satır kapsamı %93", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
                 ["100.000 olay (NFR-3, sınır 60 sn)", "ort. 6,6 sn, en kötü 7,3 sn", "scripts/benchmark.py, 5 tohum"],
                 ["Ölçekte tespit", "4/4 saldırı, 20 tohumun 20'sinde; ort. 3,2 yanlış alarm (0-9)", "TEST_REPORT §9"],
                 ["Statik denetim", "mypy --strict ve ruff temiz", "CI 'types and lint' işi"],
@@ -276,7 +276,7 @@ def build() -> Path:
             "olayları ve puan katkıları ayrı tablolardadır. Aynı parmak izli tekrar çalıştırma "
             "yeni satır üretmez, takma adla aynı çalıştırmaya bağlanır. "
             "İş kuyruğu süreç içi asyncio'dur (ADR-3: Redis/Celery kurulum şartını bozardı). "
-            "On yedi kararın hepsi reddedilen seçeneği ve gerekçesiyle ARCHITECTURE.md'de.",
+            "On sekiz kararın hepsi reddedilen seçeneği ve gerekçesiyle ARCHITECTURE.md'de.",
             s["body"],
         ),
     ]
@@ -351,8 +351,8 @@ def build() -> Path:
         _table(
             [
                 ["Tür", "Sayı", "Ne kanıtlıyor"],
-                ["unit", "313", "Pencere semantiği, risk, korelasyon, adaptör, bağımlılık sınırı, Hypothesis özellikleri, doküman = davranış"],
-                ["integration", "172", "SQLite, REST API, CLI, panel, Host ve kaynak izin listeleri, API anahtarları ve roller"],
+                ["unit", "340", "Pencere semantiği, risk, korelasyon, adaptör, bağımlılık sınırı, Hypothesis özellikleri, doküman = davranış"],
+                ["integration", "184", "SQLite ve PostgreSQL, REST API, CLI, panel, Host ve kaynak izin listeleri, API anahtarları ve roller"],
                 ["e2e", "7", "Rehberin AC-1 … AC-6 kabul ölçütleri"],
                 ["quality", "24", "Etiketli 18 senaryoda F1 = 1.000; 30 bin olayda 4 saldırı ve yanlış alarm sınırı; 12 eşiğin her birinin ölçülmüş yeri (docs/ESIKLER.md)"],
             ],
@@ -408,7 +408,7 @@ def build() -> Path:
         ),
         Spacer(1, 3),
         para(
-            "Günlükte 36 kayıt var: 5 kabul, 31 ret veya düzeltme. Düzeltmelerin 21'i yalnızca "
+            "Günlükte 40 kayıt var: 5 kabul, 35 ret veya düzeltme. Düzeltmelerin 25'i yalnızca "
             "bir şey çalıştırılarak bulundu, biri (AIL-018) yalnızca insan gözüyle. Bu ikincisi "
             "yöntemin sınırını gösteriyor: otomatik kapılar yalnızca sorulan soruları yakalar. "
             "Gerçek kayıt, kişisel bilgi veya gizli anahtar hiçbir AI servisine verilmedi; "
@@ -429,7 +429,7 @@ def build() -> Path:
                 ["F1 = 1.000", "Kendi 18 senaryoluk kütüphanemizin tavanı, gerçekliğin değil; senaryoyu da kuralı da aynı taraf yazdı."],
                 ["Ölçekte yanlış alarm", "Çoğu sözleşme kuralı P-1'den; kural değiştirilmedi. 20 tohumun 4'ünde bir yanlış alarm bir saldırının üstünde; ölçen üretece göre ince ayar yapılmadı (AIL-017). Analist bulguyu yanlış alarm olarak işaretleyebilir; karar puanı değiştirmez (ADR-15)."],
                 ["auth.log adaptörü", "Yalnızca sshd ve sudo. Kaynak IP okunur ama sözleşmede alanı yok. Gerçek AIT dosyalarıyla değil, o biçimdeki sentetik satırlarla test edildi."],
-                ["Ölçek", "Tek süreç, SQLite. PostgreSQL repository portu arkasında açık (ADR-4)."],
+                ["Ölçek", "SQLite varsayılan, PostgreSQL seçenek (ADR-18); iş kuyruğu tek süreçte (ADR-3)."],
             ],
             [width * 0.24, width * 0.76],
         ),

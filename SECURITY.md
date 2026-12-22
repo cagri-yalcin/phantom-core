@@ -13,7 +13,11 @@ güvenlik olaylarını okur, ilişkilendirir, puanlar ve raporlar.
 ### Kapsam içi
 - Yerel dosyadan (JSON/CSV) sentetik olay okuma.
 - Yerel REST API (varsayılan `127.0.0.1:8000`).
-- Yerel SQLite veritabanı.
+- Yerel SQLite veritabanı ya da kullanıcının verdiği PostgreSQL sunucusu.
+- PostgreSQL parolası hata iletisinde ve logda gösterilmez; TLS isteniyorsa adrese
+  `?sslmode=verify-full` eklenir.
+- Eklenti, analizi çalıştıranın yetkileriyle çalışan Python kodudur. Dışarıdan kurulan
+  paket yerleşik bir kuralın yerine geçemez ama kötü niyetli olmasını hiçbir şey engellemez.
 
 ### Kapsam dışı — bilinçli ve kesin
 - **Gerçek hedef taraması yok.** Platform hiçbir ağ hedefine bağlanmaz.
@@ -92,7 +96,7 @@ yüzeyi budur.
 | Eski bir "yanlış alarm" kararının gerçek bir saldırıyı örtmesi | Karar bulguyu gizlemez, puanı düşürmez; kanıt olaylarının içerik özetine bağlıdır, aynı olay kimliklerini kullanan başka veriye taşınmaz (ADR-15) | `test_a_decision_does_not_leak_to_other_data_with_the_same_event_ids` |
 | Karar geçmişinde sahte imza ya da terminal kaçış dizisi | Karar verenin adı anahtardan gelir; gerekçede kontrol karakteri reddedilir | `test_roles_and_attribution`, `test_api_round_trip`, `test_cli` |
 | Terminal kaçış dizisi taşıyan aktör ya da varlık adı (ekranı silme, sahte "temiz" satırı) | CLI insan için yazdığı her metni tek bir işlevden geçirir; kontrol ve görünmez biçim karakterleri `\x1b` gibi yazıyla gösterilir (AIL-031) | `test_a_hostile_actor_name_cannot_drive_the_terminal`, `test_the_cli_has_one_place_that_prints` |
-| Veritabanı erişilemez | `sqlite3` hataları `StorageError`'a çevrilir; çekirdeğe `sqlite3` tipi sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
+| Veritabanı erişilemez | Sürücü hataları `StorageError`'a çevrilir; çekirdeğe sürücü tipi sızmaz | `test_an_unreachable_database_raises_a_storage_error` |
 
 ### Bilinçli olarak **yapılmayanlar**
 

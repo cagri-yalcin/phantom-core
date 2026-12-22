@@ -162,7 +162,7 @@ def test_runs_subcommand_on_an_empty_database(
 def test_diff_attributes_a_configuration_change(
     database: Path, acceptance_csv: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from phantom_core.persist.sqlite import SqliteAnalysisRepository
+    from phantom_core.persist import open_repository
 
     _run("analyze", str(acceptance_csv), "--out", str(tmp_path / "a.json"), database=database)
     _run(
@@ -171,7 +171,7 @@ def test_diff_attributes_a_configuration_change(
     )
     capsys.readouterr()
 
-    repository = SqliteAnalysisRepository(database)
+    repository = open_repository(database)
     runs = repository.list_runs()
     assert len(runs) == 2
 

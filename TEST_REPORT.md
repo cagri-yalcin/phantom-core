@@ -1,6 +1,6 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.15.0
+**Sürüm:** 0.16.0
 **Tarih:** 2026-12-22
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
@@ -42,22 +42,34 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-502 passed in 33.34s
+555 passed, 6 skipped in 41.80s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 313 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)**, **dağıtık ve yavaş denemeler (10)**, **ön değerlendirme (12)** |
-| `integration` | 172 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu**, **analist kararları (7)**, **kanıt zaman çizelgesi ve terminal güvenliği (7)** |
+| `unit` | 340 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)**, **dağıtık ve yavaş denemeler (10)**, **ön değerlendirme (12)**, **eklenti araçları (26)** |
+| `integration` | 184 | SQLite ve PostgreSQL repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu**, **analist kararları (7)**, **kanıt zaman çizelgesi ve terminal güvenliği (7)** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
 | `quality` | 24 | Tespit kalitesi: senaryo kütüphanesi (4), **ölçekte kalite** (5), **eşiklerin yeri ve ölçülmüş olması (14)** |
-| **Toplam** | **516** | |
+| **Toplam** | **555** | |
+
+### İki veritabanı (v0.16.0)
+
+`PHANTOM_TEST_POSTGRES` bir sunucu gösterdiğinde aynı entegrasyon ve kabul testleri
+PostgreSQL 16 üzerinde koşar: **197 test geçiyor** (184 + yalnızca PostgreSQL isteyen 6 +
+e2e 7). Sunucu yoksa 6 test atlanır. Korumalar tek tek bozularak denendi:
+
+| Bozulan | Sonuç |
+|---|---|
+| `DOUBLE PRECISION` → `REAL` | 3 test kırmızı |
+| `COLLATE "C"` kaldırıldı | ilk hâliyle test **yeşil kaldı**; test sertleştirildi, şimdi 2 test kırmızı |
+| Yazma kilidi kaldırıldı | 1 test kırmızı |
 
 ### Statik denetim
 
 ```
 $ mypy
-Success: no issues found in 46 source files
+Success: no issues found in 50 source files
 
 $ ruff check src tests scripts
 All checks passed!
@@ -265,7 +277,7 @@ kod incelemesi hiçbirini göstermemişti.
 | NFR-3 (100k olay < 60 sn) | **Karşılandı** | Ortalama 5,4 sn, en kötü 5,8 sn; bölüm 9 |
 | NFR-7 (F1 ≥ 0.85) | Karşılandı ama kütüphane küçük | Bölüm 5.1 |
 | Kimlik doğrulama / roller | **Karşılandı** (EK-14) | `test_auth.py`: rol başına izin, geçersiz/iptal edilmiş anahtar, `429`, anahtarın loglanmadığı ve düz saklanmadığı, `serve` koruması; panel gerçek tarayıcıda (headless Chromium) anahtarla denendi |
-| PostgreSQL | Uygulanmadı | Repository portu arkasında açık (ADR-4) |
+| Birden çok `serve` | Uygulanmadı | PostgreSQL geçmişi paylaşır, kuyruk süreç içinde kalır (ADR-3, ADR-18) |
 | Ham log adaptörü (EK-6) | **Karşılandı**, kısmen | sshd + sudo; IP sözleşmede yok; gerçek AIT dosyalarıyla değil, biçimindeki sentetik satırlarla test edildi |
 
 ---

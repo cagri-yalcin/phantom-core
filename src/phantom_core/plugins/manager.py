@@ -47,18 +47,32 @@ def discover_plugins() -> dict[str, type[AnalysisPlugin]]:
         module = importlib.import_module(f"{BUILTIN_PACKAGE}.{module_info.name}")
         for _, obj in inspect.getmembers(module, _is_plugin_class):
             found[str(obj.plugin_id)] = obj
+    builtin = frozenset(found)
 
     try:  # third-party plugins, installed separately
         from importlib.metadata import entry_points
 
-        for entry in entry_points(group=ENTRY_POINT_GROUP):
+        for entry in sorted(entry_points(group=ENTRY_POINT_GROUP), key=lambda e: (e.name, e.value)):
             try:
                 obj = entry.load()
             except Exception as exc:  # noqa: BLE001 - a bad plugin must not break discovery
                 _logger.warning("plugin entry point %s failed to load: %s", entry.name, exc)
                 continue
-            if _is_plugin_class(obj):
-                found[str(obj.plugin_id)] = obj
+            if not _is_plugin_class(obj):
+                _logger.warning("plugin entry point %s is not a plugin class", entry.name)
+                continue
+            plugin_id = str(obj.plugin_id)
+            if plugin_id in found:
+                # First come, first kept. An installed package must not be able
+                # to replace a built-in rule, P-1 above all, by using its name.
+                _logger.warning(
+                    "plugin entry point %s ignored: the id %s is taken by %s",
+                    entry.name,
+                    plugin_id,
+                    "a built-in rule" if plugin_id in builtin else "another package",
+                )
+                continue
+            found[plugin_id] = obj
     except Exception as exc:  # noqa: BLE001
         _logger.debug("entry point discovery unavailable: %s", exc)
 

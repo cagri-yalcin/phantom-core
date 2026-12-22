@@ -6,6 +6,23 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-22
+
+### Added
+- **PostgreSQL desteği** (`--db postgresql://…`, `[postgres]` eki,
+  `docker-compose.postgres.yml`). SQLite varsayılan kalır (EK-22, ADR-18)
+- `phantom-core plugins new` ve `plugins check`: kuralı kendi paketinde yazma araçları (EK-23)
+- CI: entegrasyon ve kabul testleri PostgreSQL 16'da; ayrı paketteki kural; PostgreSQL'li compose
+
+### Fixed
+- Aynı anda başlayan iki aynı analizden biri `UNIQUE constraint failed` ile çöküyordu
+- `PHANTOM_CORE_DB` ve `storage.database_url` belgeliydi ama hiçbir kod okumuyordu
+- Kurulan bir eklenti yerleşik bir kuralın kimliğini alıp onu sessizce değiştirebiliyordu
+- AI günlüğünde 18 kayıtta gerçek commit ve test sonucu eksikti; artık bir test denetliyor
+
+### Changed
+- Docker imajı veritabanı yolunu `PHANTOM_CORE_DB`'den alır
+
 ## [0.15.0] — 2026-12-22
 
 ### Added

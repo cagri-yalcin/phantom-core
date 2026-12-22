@@ -18,14 +18,14 @@ import pytest
 from phantom_core.api.jobs import AsyncioJobQueue
 from phantom_core.domain.errors import SourceUnreadableError
 from phantom_core.domain.models import RunStatus
-from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.persist import SqlAnalysisRepository, open_repository
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-def repository(database: Path) -> SqliteAnalysisRepository:
-    repo = SqliteAnalysisRepository(database)
+def repository(database: Path) -> SqlAnalysisRepository:
+    repo = open_repository(database)
     repo.initialise()
     return repo
 
@@ -35,7 +35,7 @@ def _run(coro: Any) -> Any:
 
 
 def test_a_job_is_visible_as_queued_before_any_worker_runs(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
 ) -> None:
     async def scenario() -> None:
         queue = AsyncioJobQueue(repository, lambda _id, _p: None)
@@ -47,7 +47,7 @@ def test_a_job_is_visible_as_queued_before_any_worker_runs(
 
 
 def test_a_job_that_fails_before_the_data_is_read_reports_why(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
 ) -> None:
     def handler(_run_id: str, _payload: Mapping[str, Any]) -> None:
         raise SourceUnreadableError("cannot open events.csv: permission denied")
@@ -67,7 +67,7 @@ def test_a_job_that_fails_before_the_data_is_read_reports_why(
     assert "permission denied" in str(job["error_message"])
 
 
-def test_a_finished_job_is_marked_completed(repository: SqliteAnalysisRepository) -> None:
+def test_a_finished_job_is_marked_completed(repository: SqlAnalysisRepository) -> None:
     async def scenario() -> None:
         queue = AsyncioJobQueue(repository, lambda _id, _p: None, max_workers=1)
         await queue.start()
@@ -80,7 +80,7 @@ def test_a_finished_job_is_marked_completed(repository: SqliteAnalysisRepository
 
 
 def test_jobs_left_queued_by_a_restart_are_failed_not_forgotten(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
 ) -> None:
     repository.create_job("job-4", "2026-12-21T10:00:00+00:00")
     assert repository.reset_orphaned_runs() == 0  # counts runs; jobs are reset too

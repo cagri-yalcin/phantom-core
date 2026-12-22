@@ -142,7 +142,7 @@ farkın kaynağını (veri hash'i, konfig hash'i, kural seti sürümü) raporlar
   konfigürasyondan okunur.
 
 ### FR-5 — Kalıcılık
-- FR-5.1 SQLite; `events`, `findings`, `incidents`, `runs`, `contributions` tabloları.
+- FR-5.1 SQLite (v0.16.0'dan beri isteğe bağlı PostgreSQL); `events`, `findings`, `incidents`, `runs`, `contributions` tabloları.
 - FR-5.2 Repository arayüzü; veritabanı değişimi çekirdeği etkilemez.
 - FR-5.3 Tekrar kontrolü: aynı parmak izli çalıştırma yeni satır üretmez (idempotent).
 - FR-5.4 Analiz geçmişi kalıcıdır ve sorgulanabilir.

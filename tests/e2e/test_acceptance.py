@@ -6,7 +6,6 @@ over the sample from the guide, through the real database, with no fakes.
 
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +14,8 @@ import pytest
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.domain.models import RunStatus
 from phantom_core.ingest.readers import source_for
-from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.persist import SqlAnalysisRepository
+from phantom_core.persist.database import open_database
 from phantom_core.report.writers import writer_for
 
 pytestmark = pytest.mark.e2e
@@ -26,19 +26,16 @@ COUNTED_TABLES = (
 )
 
 
-def _row_counts(database: Path) -> dict[str, int]:
-    connection = sqlite3.connect(database)
-    try:
+def _row_counts(database: Path | str) -> dict[str, int]:
+    with open_database(database).connect() as connection:
         return {
-            table: int(connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+            table: int(connection.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"])
             for table in COUNTED_TABLES
         }
-    finally:
-        connection.close()
 
 
 def test_acceptance_ingest(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     """AC-1: 7 records yield 5 valid unique events, 1 duplicate, 1 invalid."""
     result = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
@@ -51,7 +48,7 @@ def test_acceptance_ingest(
 
 
 def test_acceptance_correlation(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     """AC-2: three failed logins for one actor and asset within five minutes correlate."""
     result = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
@@ -65,7 +62,7 @@ def test_acceptance_correlation(
 
 
 def test_acceptance_evidence(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     """AC-4: the finding keeps evidence ids E01, E02 and E03."""
     result = AnalysisEngine(repository).run(source_for("csv", acceptance_csv), settings)
@@ -77,7 +74,7 @@ def test_acceptance_evidence(
 
 
 def test_acceptance_risk(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     """AC-3: a bounded, explained, reproducible score."""
     engine = AnalysisEngine(repository)
@@ -99,7 +96,7 @@ def test_acceptance_risk(
 
 
 def test_acceptance_report(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     """AC-5: the report shows the three counts, the findings and the risk reasons."""
     import json
@@ -120,7 +117,7 @@ def test_acceptance_report(
 
 
 def test_acceptance_rerun_idempotent(
-    repository: SqliteAnalysisRepository,
+    repository: SqlAnalysisRepository,
     settings: dict[str, Any],
     database: Path,
     acceptance_csv: Path,
@@ -159,7 +156,7 @@ def test_acceptance_rerun_idempotent(
 
 
 def test_a_changed_setting_is_attributed_not_silent(
-    repository: SqliteAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
+    repository: SqlAnalysisRepository, settings: dict[str, Any], acceptance_csv: Path
 ) -> None:
     """US-08: 'why did the score change?' must be answerable from the record."""
     from phantom_core.config import apply_overrides

@@ -85,13 +85,13 @@ def test_readme_quick_start_output_is_real(acceptance_result: Any) -> None:
     assert published["incidents"] == len(acceptance_result.incidents)
 
 
-def test_every_documented_endpoint_exists() -> None:
+def test_every_documented_endpoint_exists(tmp_path: Path) -> None:
     import yaml
 
     from phantom_core.api.app import create_app
 
     settings = yaml.safe_load((ROOT / "config" / "default.yaml").read_text(encoding="utf-8"))
-    app = create_app(settings, ":memory:")
+    app = create_app(settings, tmp_path / "d.db")
     routes = {getattr(r, "path", "") for r in app.routes}
 
     documented = set(re.findall(r"\| `(?:GET|POST)` \| `(/[^`]+)`", README))
@@ -189,3 +189,23 @@ def test_headline_precision_matches_the_benchmark_table() -> None:
     assert float(f"{mean.group(3)}.{mean.group(4)}") == min(precisions)
     assert float(f"{mean.group(5)}.{mean.group(6)}") == max(precisions)
     assert "tavan" in text, "the scenario F1 must be labelled as the library's ceiling"
+
+
+def test_every_ai_log_entry_names_its_real_commit() -> None:
+    """The guide asks for the related commit of each entry.
+
+    An entry cannot know the commit that contains it, so the newest entries may
+    say so; the next commit fills them in. For 18 entries nobody did (AIL-037).
+    """
+    log = (ROOT / "AI_USAGE_LOG.md").read_text(encoding="utf-8")
+    parts = re.split(r"^## AIL-(\d+) ", log, flags=re.MULTILINE)
+    entries = {int(n): body for n, body in zip(parts[1::2], parts[2::2], strict=True)}
+    assert sorted(entries) == list(range(1, max(entries) + 1))
+    named = {
+        n for n, body in entries.items() if re.search(r"\*\*Commit\W.*`[0-9a-f]{7,}`", body)
+    }
+    waiting = set(entries) - named
+    assert all(n > max(named) for n in waiting), sorted(waiting)
+    assert len(waiting) <= 6, "fill in the commits of earlier entries"
+    for n in range(19, max(entries) + 1):
+        assert re.search(r"`pytest [^`]+` → \d+ passed", entries[n]), f"AIL-{n:03d}: no result"

@@ -8,7 +8,6 @@ analyses, admin also sends config_overrides.
 from __future__ import annotations
 
 import logging
-import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +18,7 @@ from phantom_core.api.app import create_app
 from phantom_core.api.auth import FailureLimiter, KeyStore, Role, is_public, parse_key
 from phantom_core.cli import check_exposure, main
 from phantom_core.domain.errors import ConfigurationError
+from phantom_core.persist.database import open_database
 
 pytestmark = pytest.mark.integration
 
@@ -173,11 +173,16 @@ def test_the_key_is_never_logged(
 
 
 def test_only_a_hash_of_the_secret_is_stored(database: Path, keys: dict[str, str]) -> None:
-    raw = Path(database).read_bytes()
+    with open_database(database).connect() as connection:
+        rows = connection.execute("SELECT * FROM api_keys").fetchall()
+    stored = " ".join(str(value) for row in rows for value in tuple(dict(row).values()))
     for key in keys.values():
-        assert key.split("_", 2)[2].encode() not in raw
-    rows = sqlite3.connect(database).execute("SELECT secret_hash FROM api_keys").fetchall()
-    assert all(len(h) == 64 for (h,) in rows)
+        assert key.split("_", 2)[2] not in stored
+    assert rows
+    assert all(len(row["secret_hash"]) == 64 for row in rows)
+    if isinstance(database, Path):  # a file can be searched as a whole, too
+        raw = database.read_bytes()
+        assert not any(key.split("_", 2)[2].encode() in raw for key in keys.values())
 
 
 # --- defaults and the serve guard ----------------------------------------------------

@@ -117,7 +117,7 @@ geçiyor. → **Karşılandı.**
 | 2-3 sayfalık teknik PDF rapor | 🟦 `docs/TEKNIK_RAPOR.pdf` var; v1.0.0'da yeniden üretilecek |
 | 3-5 dakikalık demo kaydı | ⬜ |
 | `v1.0.0` sürüm etiketi | ⬜ |
-| Sıfırdan kurulum doğrulaması (temiz ortam) | ⬜ |
+| Sıfırdan kurulum doğrulaması (temiz ortam) | 🟦 v0.15.0'da GitHub'dan yeni klon + yeni venv: 516 test geçti; v1.0.0'da yinelenecek |
 
 **Faz çıkış ölçütü:** Repo linki, sürüm etiketi, PDF ve demo hazır; kurulum
 komutları temiz bir makinede çalışıyor.
@@ -153,6 +153,8 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | EK-19 | Eşik duyarlılığı: her eşiğin yakınındaki değerlerde bulgular nasıl değişir; CLI, üretilen gerekçe dokümanı, CI denetimi (ADR-16) | "Neden bu eşik?" sorusunu görüşle değil ölçümle yanıtlar; ölçülmeyen iki ayarı buldu | 06 ✅ |
 | EK-20 | P-8 ve P-9: birçok makineye ya da saatlere yayılmış başarısız girişler; çekirdek değişmeden iki eklenti | Önceki kurallar hesap ve varlık başına, dakikalar içinde sayıyordu | 06 ✅ |
 | EK-21 | P-1 bulgularında "yazım hatası olabilir" işareti ve benchmark varsayımının duyarlılık ölçümü (ADR-17) | Yanlış alarmların çoğu P-1; zorunlu kuralı bozmadan analistin işini azaltır | 06 ✅ |
+| EK-22 | PostgreSQL desteği: tek repository, iki veritabanı; aynı testler CI'da ikisinde de (ADR-18) | "Adaptör değişir, çekirdek değişmez" iddiasını kanıta çevirir; bulduğu yarış hatası SQLite'ta da vardı | 06 ✅ |
+| EK-23 | Eklenti geliştirici araçları: `plugins new` (kurulabilir paket), `plugins check` (sözleşme denetimi), yerleşik kuralların adının korunması | Rehberin önerdiği "geliştiriciye açık eklenti arayüzü"; CI her seferinde ayrı bir paket kurar | 06 ✅ |
 
 ---
 

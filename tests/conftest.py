@@ -1,21 +1,26 @@
 """Shared fixtures.
 
-Every test gets its own database file. Nothing is shared between tests, so a
-failure is never caused by another test's leftovers.
+Every test gets its own database: a file, or, when PHANTOM_TEST_POSTGRES holds the
+URL of a server, a database created on it. The same tests then prove both.
+Nothing is shared between tests, so a failure is never caused by another test's
+leftovers.
 """
 
 from __future__ import annotations
 
+import os
+import uuid
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 import yaml
 
 from phantom_core.domain.models import Event
-from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.persist import SqlAnalysisRepository, open_repository
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = REPO_ROOT / "data" / "samples"
@@ -28,14 +33,44 @@ def settings() -> dict[str, Any]:
     return yaml.safe_load((REPO_ROOT / "config" / "default.yaml").read_text(encoding="utf-8"))
 
 
+POSTGRES = os.environ.get("PHANTOM_TEST_POSTGRES", "")
+
+
 @pytest.fixture
-def database(tmp_path: Path) -> Path:
+def postgres_url() -> Iterator[str]:
+    """A fresh database whose own text order is Turkish, unlike SQLite's.
+
+    A server's language must not decide the order of findings. With a "C" server
+    a missing COLLATE in the schema would pass every test.
+    """
+    if not POSTGRES:
+        pytest.skip("PHANTOM_TEST_POSTGRES is not set")
+    import psycopg
+
+    name = f"phantom_test_{uuid.uuid4().hex[:12]}"
+    with psycopg.connect(POSTGRES, autocommit=True) as admin:
+        admin.execute(
+            f"CREATE DATABASE {name} TEMPLATE template0 ENCODING 'UTF8' "
+            "LOCALE_PROVIDER icu ICU_LOCALE 'tr-TR' LOCALE 'C.UTF-8'"
+        )
+        yield urlunsplit(urlsplit(POSTGRES)._replace(path=f"/{name}"))
+        admin.execute(f"DROP DATABASE {name} WITH (FORCE)")
+
+
+@pytest.fixture
+def sqlite_database(tmp_path: Path) -> Path:
     return tmp_path / "phantom.db"
 
 
 @pytest.fixture
-def repository(database: Path) -> Iterator[SqliteAnalysisRepository]:
-    repo = SqliteAnalysisRepository(database)
+def database(request: pytest.FixtureRequest) -> Path | str:
+    """The store under test; see the module docstring."""
+    return request.getfixturevalue("postgres_url" if POSTGRES else "sqlite_database")
+
+
+@pytest.fixture
+def repository(database: Path | str) -> Iterator[SqlAnalysisRepository]:
+    repo = open_repository(database)
     repo.initialise()
     yield repo
 

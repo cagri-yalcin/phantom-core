@@ -121,13 +121,19 @@ class ReportWriter(Protocol):
 
 @runtime_checkable
 class AnalysisRepository(Protocol):
-    """Persistence boundary. Swapping SQLite for PostgreSQL stops here."""
+    """Persistence boundary. SQLite or PostgreSQL is decided behind it (ADR-18)."""
 
     def initialise(self) -> None: ...
 
     def find_run_by_fingerprint(self, fingerprint: str) -> RunMeta | None: ...
 
-    def create_run(self, run: RunMeta) -> None: ...
+    def create_run(self, run: RunMeta) -> RunMeta:
+        """Store the run and return it as stored.
+
+        If another caller stored the same fingerprint first, the returned run
+        carries that caller's id: the same analysis has one row, whoever wins.
+        """
+        ...
 
     def update_run_status(
         self,

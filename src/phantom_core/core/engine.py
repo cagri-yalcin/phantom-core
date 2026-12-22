@@ -137,7 +137,8 @@ class AnalysisEngine:
             duplicate_count=ingest.duplicate_count,
             invalid_count=ingest.invalid_count,
         )
-        self._repository.create_run(run)
+        run = self._repository.create_run(run)
+        resolved_run_id = run.run_id
 
         # Recorded after the run row exists, so the alias never points at a
         # missing row and is never collected by a cascade.
