@@ -1,0 +1,115 @@
+{
+  "name": "threshold_habitual_rounds",
+  "description": "One operator logs in to the same 3 machines every half hour, 4 rounds",
+  "events": [
+    {
+      "event_id": "TH00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-20",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH01",
+      "timestamp": "2026-03-01T09:02:00Z",
+      "source": "auth",
+      "asset_id": "LAB-21",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH02",
+      "timestamp": "2026-03-01T09:04:00Z",
+      "source": "auth",
+      "asset_id": "LAB-22",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH10",
+      "timestamp": "2026-03-01T09:30:00Z",
+      "source": "auth",
+      "asset_id": "LAB-20",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH11",
+      "timestamp": "2026-03-01T09:32:00Z",
+      "source": "auth",
+      "asset_id": "LAB-21",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH12",
+      "timestamp": "2026-03-01T09:34:00Z",
+      "source": "auth",
+      "asset_id": "LAB-22",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH20",
+      "timestamp": "2026-03-01T10:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-20",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH21",
+      "timestamp": "2026-03-01T10:02:00Z",
+      "source": "auth",
+      "asset_id": "LAB-21",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH22",
+      "timestamp": "2026-03-01T10:04:00Z",
+      "source": "auth",
+      "asset_id": "LAB-22",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH30",
+      "timestamp": "2026-03-01T10:30:00Z",
+      "source": "auth",
+      "asset_id": "LAB-20",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH31",
+      "timestamp": "2026-03-01T10:32:00Z",
+      "source": "auth",
+      "asset_id": "LAB-21",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    },
+    {
+      "event_id": "TH32",
+      "timestamp": "2026-03-01T10:34:00Z",
+      "source": "auth",
+      "asset_id": "LAB-22",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "operator"
+    }
+  ],
+  "expected": []
+}

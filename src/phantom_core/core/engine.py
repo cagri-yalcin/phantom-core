@@ -179,6 +179,46 @@ class AnalysisEngine:
         )
         return result
 
+    def evaluate(
+        self,
+        ingest: IngestResult,
+        settings: Mapping[str, object],
+        *,
+        reference_time: datetime | None = None,
+    ) -> AnalysisResult:
+        """Analyse events that are already read, and store nothing.
+
+        For asking "what if" many times over one input (``core.sensitivity``).
+        Same plugins, correlation and scoring as :meth:`run`; the learned
+        baseline is left out, because a hypothetical run must not depend on when
+        it is asked.
+        """
+        plugins = self._plugins.select(settings)
+        if self._explicit_risk_model is None:
+            self._risk = ExplainableRiskModel(None)
+        reference = reference_time or (
+            reference_time_of(ingest.events)
+            if ingest.events
+            else datetime.now(tz=timezone.utc)
+        )
+        run = RunMeta(
+            run_id="hypothetical",
+            fingerprint=Fingerprint(
+                data_hash=canonical_data_hash(ingest.events),
+                config_hash=config_hash(settings),
+                ruleset_version=_ruleset_version(settings, plugins),
+                code_version=CODE_VERSION,
+                baseline_state="disabled",
+            ),
+            created_at=reference,
+            status=RunStatus.RUNNING,
+            reference_time=reference,
+            valid_count=ingest.valid_count,
+            duplicate_count=ingest.duplicate_count,
+            invalid_count=ingest.invalid_count,
+        )
+        return self._analyse(run, ingest, plugins, settings, reference)
+
     # -------------------------------------------------------------- internals
 
     def _analyse(

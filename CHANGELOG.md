@@ -6,6 +6,23 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-22
+
+### Added
+- **Eşik duyarlılığı (ADR-16, EK-19):** `phantom-core sensitivity DOSYA` her tespit
+  eşiği için "yakınındaki hangi değerde bir bulgu kaybolur ya da eklenir"
+  sorusunu kendi verinizde yanıtlar; hiçbir şey kaydetmez
+- `docs/ESIKLER.md` ve onu üreten `scripts/threshold_report.py`: her varsayılanın
+  neden orada durduğu, etiketli senaryolarda ve 60 bin olayda ölçülerek
+- Dört yeni etiketli senaryo (`threshold_*`). İki ayar
+  (`spray_benign_success_ratio`, `lateral_rare_max_accesses`) o güne kadar hiçbir
+  senaryoda etkisizdi, yani ölçülmüyordu (AIL-032). Varsayılanlar değişmedi
+- CI denetimi: her eşik senaryolarda en iyi değerlerden biri olmalı, yalnızca o
+  tek değerde çalışmamalı ve en az bir senaryoda fark yaratmalı
+
+### Fixed
+- README ve teknik rapordaki integration testi sayısı eski kalmıştı (157 → 171)
+
 ## [0.12.0] — 2026-12-22
 
 ### Added

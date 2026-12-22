@@ -265,6 +265,103 @@ def scenario_shared_terminal_monday_morning() -> dict[str, Any]:
     }
 
 
+def scenario_threshold_shared_terminal() -> dict[str, Any]:
+    """The realistic shared terminal: not everybody comes back.
+
+    In the scenario above all six succeed, so any success ratio up to 1.0 passes
+    and the setting was never measured (EK-19). Here two of ten give up.
+    """
+    events = [
+        event(f"TT{i:02d}", i * 25, asset_id="LAB-15", actor=f"shift{i:02d}", severity=1)
+        for i in range(10)
+    ]
+    events.extend(
+        event(
+            f"TT1{i}",
+            260 + i * 30,
+            asset_id="LAB-15",
+            actor=f"shift{i:02d}",
+            event_type="login_success",
+            severity=1,
+        )
+        for i in range(8)
+    )
+    return {
+        "name": "threshold_shared_terminal",
+        "description": "10 staff mistype on a shared terminal, 8 then succeed, 2 give up",
+        "events": events,
+        "expected": [],
+    }
+
+
+def scenario_threshold_spray_with_hits() -> dict[str, Any]:
+    """The other side of the same setting: spraying that guesses some passwords."""
+    events = [
+        event(f"TS{i:02d}", i * 25, asset_id="LAB-16", actor=f"target{i:02d}") for i in range(10)
+    ]
+    events.extend(
+        event(
+            f"TS1{i}",
+            260 + i * 30,
+            asset_id="LAB-16",
+            actor=f"target{i:02d}",
+            event_type="login_success",
+            severity=1,
+        )
+        for i in range(3)
+    )
+    return {
+        "name": "threshold_spray_with_hits",
+        "description": "10 accounts sprayed on one asset, 3 of them guessed",
+        "events": events,
+        "expected": [{"rule_id": "P-3", "asset_id": "LAB-16"}],
+    }
+
+
+def scenario_threshold_habitual_rounds() -> dict[str, Any]:
+    """An operator who visits the same three machines all day is not moving laterally."""
+    events = [
+        event(
+            f"TH{r}{a}",
+            r * 1800 + a * 120,
+            asset_id=f"LAB-2{a}",
+            actor="operator",
+            event_type="login_success",
+            severity=1,
+        )
+        for r in range(4)
+        for a in range(3)
+    ]
+    return {
+        "name": "threshold_habitual_rounds",
+        "description": "One operator logs in to the same 3 machines every half hour, 4 rounds",
+        "events": events,
+        "expected": [],
+    }
+
+
+def scenario_threshold_lateral_twice() -> dict[str, Any]:
+    """Lateral movement where each machine is entered twice, as with a shell and a copy."""
+    events = [
+        event(
+            f"TL{a}{n}",
+            a * 150 + n * 20,
+            asset_id=f"LAB-3{a}",
+            actor="stolen_adm",
+            event_type="login_success",
+            severity=1,
+        )
+        for a in range(3)
+        for n in range(2)
+    ]
+    return {
+        "name": "threshold_lateral_twice",
+        "description": "One actor enters 3 machines it never used, twice each",
+        "events": events,
+        "expected": [{"rule_id": "P-2", "actor": "stolen_adm"}],
+    }
+
+
 SCENARIOS = (
     scenario_brute_force,
     scenario_password_spraying,
@@ -277,6 +374,10 @@ SCENARIOS = (
     scenario_slow_brute_force,
     scenario_distributed_spraying,
     scenario_shared_terminal_monday_morning,
+    scenario_threshold_shared_terminal,
+    scenario_threshold_spray_with_hits,
+    scenario_threshold_habitual_rounds,
+    scenario_threshold_lateral_twice,
 )
 
 

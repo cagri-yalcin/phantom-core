@@ -1,0 +1,129 @@
+{
+  "name": "threshold_spray_with_hits",
+  "description": "10 accounts sprayed on one asset, 3 of them guessed",
+  "events": [
+    {
+      "event_id": "TS00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target00"
+    },
+    {
+      "event_id": "TS01",
+      "timestamp": "2026-03-01T09:00:25Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target01"
+    },
+    {
+      "event_id": "TS02",
+      "timestamp": "2026-03-01T09:00:50Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target02"
+    },
+    {
+      "event_id": "TS03",
+      "timestamp": "2026-03-01T09:01:15Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target03"
+    },
+    {
+      "event_id": "TS04",
+      "timestamp": "2026-03-01T09:01:40Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target04"
+    },
+    {
+      "event_id": "TS05",
+      "timestamp": "2026-03-01T09:02:05Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target05"
+    },
+    {
+      "event_id": "TS06",
+      "timestamp": "2026-03-01T09:02:30Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target06"
+    },
+    {
+      "event_id": "TS07",
+      "timestamp": "2026-03-01T09:02:55Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target07"
+    },
+    {
+      "event_id": "TS08",
+      "timestamp": "2026-03-01T09:03:20Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target08"
+    },
+    {
+      "event_id": "TS09",
+      "timestamp": "2026-03-01T09:03:45Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_failed",
+      "severity": 2,
+      "actor": "target09"
+    },
+    {
+      "event_id": "TS10",
+      "timestamp": "2026-03-01T09:04:20Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "target00"
+    },
+    {
+      "event_id": "TS11",
+      "timestamp": "2026-03-01T09:04:50Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "target01"
+    },
+    {
+      "event_id": "TS12",
+      "timestamp": "2026-03-01T09:05:20Z",
+      "source": "auth",
+      "asset_id": "LAB-16",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "target02"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-3",
+      "asset_id": "LAB-16"
+    }
+  ]
+}

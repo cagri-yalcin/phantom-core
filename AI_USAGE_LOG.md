@@ -75,13 +75,14 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-028 | Kuyruktaki iş görünmüyordu (404), veri okunmadan başarısız olan iş sonsuza dek 404 kalıyordu | **Düzeltme** | Panel headless Chromium'da kullanılırken konsolda tek bir 404 görüldü |
 | AIL-029 | Açıklama doğrulaması "puan 3" gibi bir iddiayı geçiriyordu | **Düzeltme** | Komut enjeksiyonu testi yazılıp çalıştırıldı; uydurma puan doğrulamadan geçti |
 | AIL-030 | Analist kararının yalnızca `finding_id`'ye bağlanması | **Düzeltme** | Kimliğin neyi kapsadığı okundu (yalnızca olay kimlikleri); çakışma testle üretildi |
+| AIL-032 | "Bütün eşikler ölçüldü, hiçbiri kenarda değil" varsayımı | **Düzeltme** | Eşikler tek tek değiştirilip ölçüldü: iki ayar hiçbir senaryoda etkisiz, beşi aralığın ucunda |
 | AIL-031 | CLI, logdan gelen adları terminale ham yazıyordu | **Düzeltme** | Aktör adına `ESC[2J` konup komutlar çalıştırıldı; üçü de ham bastı |
 | AIL-026 | PDF raporunda girdi metninin kaçışlanması | Kabul, bozma denemesiyle | Kaçışlama kaldırıldı: reportlab saldırgan `<img>` etiketindeki yerel dosyayı gerçekten açmaya çalıştı |
 | AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**31 kayıt: 5 kabul, 26 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**32 kayıt: 5 kabul, 27 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-26 düzeltmenin 16'sı yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+27 düzeltmenin 17'si yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
 gözüyle bulundu.
 
@@ -1071,5 +1072,31 @@ biçim karakterlerini yazıyla gösterir. Bir test, dosyada başka `print` çağ
 olmadığını denetler: yeni bir komut kaçışlamayı unutamaz. İlk düzeltme yetmedi:
 `explain` metni satırlara bölündüğü için ada konan bir satır sonu hâlâ sahte satır
 üretebiliyordu; test bunu yakaladı.
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-032 · 2026-12-22 · Faz 06 · Ölçülmemiş eşikler
+
+**Görev.** "Bu eşik neden bu değerde?" sorusuna ölçümle cevap vermek (EK-19).
+
+**AI varsayımı.** F1 1.000 olduğuna göre senaryo kütüphanesi bütün ayarları
+sınıyordur ve varsayılanlar düz bölgenin ortasındadır.
+
+**Doğrulama.** On bir eşik tek tek değiştirilip kütüphane yeniden ölçüldü.
+`spray_benign_success_ratio` 0,1'den 1,0'a kadar hiçbir şeyi değiştirmedi;
+`lateral_rare_max_accesses` da öyle. Yani ikisi yazılmış ama hiç sınanmamıştı.
+Ardından yazılan "varsayılan kenarda olmamalı" testi de kırıldı: beş ayar
+çalışan aralığın bir ucunda duruyor (ör. `lateral_distinct_assets` 4 olsa üç
+makineli saldırı kaçar).
+
+**Karar.** Her ayarın iki yanını gösteren dört senaryo eklendi; varsayılanlar
+değişmeden doğru yerde çıktı. Kenarda duranlar `docs/ESIKLER.md` özetinde açıkça
+yazıyor. CI, hiçbir senaryoda fark yaratmayan bir ayarı artık kabul etmiyor.
+Ölçekte `failed_login_threshold: 4` daha az gürültülü; rehberin kuralı 3 dediği
+için değiştirilmedi.
+
+**Aynı işte.** Yeni komutun JSON çıktısı kaçışlama işlevini atlıyordu; AIL-031'de
+yazılan koruma testi yakaladı.
 
 **Commit.** bu kaydı içeren commit

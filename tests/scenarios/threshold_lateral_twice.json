@@ -1,0 +1,66 @@
+{
+  "name": "threshold_lateral_twice",
+  "description": "One actor enters 3 machines it never used, twice each",
+  "events": [
+    {
+      "event_id": "TL00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-30",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "stolen_adm"
+    },
+    {
+      "event_id": "TL01",
+      "timestamp": "2026-03-01T09:00:20Z",
+      "source": "auth",
+      "asset_id": "LAB-30",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "stolen_adm"
+    },
+    {
+      "event_id": "TL10",
+      "timestamp": "2026-03-01T09:02:30Z",
+      "source": "auth",
+      "asset_id": "LAB-31",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "stolen_adm"
+    },
+    {
+      "event_id": "TL11",
+      "timestamp": "2026-03-01T09:02:50Z",
+      "source": "auth",
+      "asset_id": "LAB-31",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "stolen_adm"
+    },
+    {
+      "event_id": "TL20",
+      "timestamp": "2026-03-01T09:05:00Z",
+      "source": "auth",
+      "asset_id": "LAB-32",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "stolen_adm"
+    },
+    {
+      "event_id": "TL21",
+      "timestamp": "2026-03-01T09:05:20Z",
+      "source": "auth",
+      "asset_id": "LAB-32",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "stolen_adm"
+    }
+  ],
+  "expected": [
+    {
+      "rule_id": "P-2",
+      "actor": "stolen_adm"
+    }
+  ]
+}

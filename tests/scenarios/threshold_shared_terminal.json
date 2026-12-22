@@ -1,0 +1,169 @@
+{
+  "name": "threshold_shared_terminal",
+  "description": "10 staff mistype on a shared terminal, 8 then succeed, 2 give up",
+  "events": [
+    {
+      "event_id": "TT00",
+      "timestamp": "2026-03-01T09:00:00Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift00"
+    },
+    {
+      "event_id": "TT01",
+      "timestamp": "2026-03-01T09:00:25Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift01"
+    },
+    {
+      "event_id": "TT02",
+      "timestamp": "2026-03-01T09:00:50Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift02"
+    },
+    {
+      "event_id": "TT03",
+      "timestamp": "2026-03-01T09:01:15Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift03"
+    },
+    {
+      "event_id": "TT04",
+      "timestamp": "2026-03-01T09:01:40Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift04"
+    },
+    {
+      "event_id": "TT05",
+      "timestamp": "2026-03-01T09:02:05Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift05"
+    },
+    {
+      "event_id": "TT06",
+      "timestamp": "2026-03-01T09:02:30Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift06"
+    },
+    {
+      "event_id": "TT07",
+      "timestamp": "2026-03-01T09:02:55Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift07"
+    },
+    {
+      "event_id": "TT08",
+      "timestamp": "2026-03-01T09:03:20Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift08"
+    },
+    {
+      "event_id": "TT09",
+      "timestamp": "2026-03-01T09:03:45Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_failed",
+      "severity": 1,
+      "actor": "shift09"
+    },
+    {
+      "event_id": "TT10",
+      "timestamp": "2026-03-01T09:04:20Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "shift00"
+    },
+    {
+      "event_id": "TT11",
+      "timestamp": "2026-03-01T09:04:50Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "shift01"
+    },
+    {
+      "event_id": "TT12",
+      "timestamp": "2026-03-01T09:05:20Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "shift02"
+    },
+    {
+      "event_id": "TT13",
+      "timestamp": "2026-03-01T09:05:50Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "shift03"
+    },
+    {
+      "event_id": "TT14",
+      "timestamp": "2026-03-01T09:06:20Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "shift04"
+    },
+    {
+      "event_id": "TT15",
+      "timestamp": "2026-03-01T09:06:50Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "shift05"
+    },
+    {
+      "event_id": "TT16",
+      "timestamp": "2026-03-01T09:07:20Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "shift06"
+    },
+    {
+      "event_id": "TT17",
+      "timestamp": "2026-03-01T09:07:50Z",
+      "source": "auth",
+      "asset_id": "LAB-15",
+      "event_type": "login_success",
+      "severity": 1,
+      "actor": "shift07"
+    }
+  ],
+  "expected": []
+}

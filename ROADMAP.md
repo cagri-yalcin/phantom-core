@@ -93,7 +93,7 @@ geçiyor. → **Karşılandı.**
 |---|---|
 | E2E kabul testleri (AC-1 … AC-6) | ✅ 7 test |
 | Sınır durum testleri (13 senaryo, bkz. TEST_REPORT bölüm 6) | ✅ |
-| Tespit kalitesi ölçüm düzeneği (precision / recall / F1) | ✅ 11 senaryo |
+| Tespit kalitesi ölçüm düzeneği (precision / recall / F1) | ✅ 11 senaryo (v0.13.0'da 15) |
 | GitHub Actions CI: Ubuntu + Windows, Python 3.10 ve 3.13, 4 iş | ✅ |
 | Kapsam eşiği (%85) ve F1 eşiği (0.85) CI'da zorlanır | ✅ |
 | SECURITY.md — kapsam, veri politikası, girdi güvenliği, sınırlamalar | ✅ |
@@ -150,6 +150,7 @@ Rehber bunları istemiyor; puan tablosundaki **Algoritma geliştirme (20)**,
 | EK-16 | AI destekli açıklama: yerel model (yalnızca loopback, yönlendirme yok), çıktıdaki her sayı ve kimlik bulguyla karşılaştırılır, puan iddiası puanla eşleşmeli; model yoksa kural tabanlı metin (ADR-14) | Rehberin önerdiği "AI destekli açıklama"; puanı değiştirmeden okunabilirlik, veriyi dışarı çıkarmadan | 06 ✅ |
 | EK-17 | Analist kararı: gerçek tehdit / yanlış alarm + gerekçe, eklenen geçmiş, kural başına isabet; API, CLI ve panel (ADR-15) | Ölçekte kalan yanlış alarmları yönetilebilir kılar; rehberde yok | 06 ✅ |
 | EK-18 | Kanıt zaman çizelgesi: bulgunun arkasındaki olaylar, varlık başına bir şerit; API, CLI, panel | Puanın gerekçesi kadar kanıtın kendisi de görünmeli; saldırının deseni şekilden okunur | 06 ✅ |
+| EK-19 | Eşik duyarlılığı: her eşiğin yakınındaki değerlerde bulgular nasıl değişir; CLI, üretilen gerekçe dokümanı, CI denetimi (ADR-16) | "Neden bu eşik?" sorusunu görüşle değil ölçümle yanıtlar; ölçülmeyen iki ayarı buldu | 06 ✅ |
 
 ---
 

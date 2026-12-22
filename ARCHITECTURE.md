@@ -1046,6 +1046,34 @@ Raporlar (JSON, CSV, PDF) kararı taşımaz; aynı çalıştırmanın aynı bayt
 
 ---
 
+## 13.6 Eşik duyarlılığı (v0.13.0)
+
+### ADR-16 — Eşik sorusu veriyle yanıtlanır, bulgular kanıtla eşleştirilir
+
+**Bağlam.** On bir tespit eşiği var ve her biri birinin seçimi. "Neden 3?"
+sorusuna elde yalnızca "F1 1.000" cevabı vardı; bu, 4'ün ya da 2'nin ne yapacağını
+söylemez.
+
+**Karar.** `core/sensitivity.py` tek ayarı değiştirip aynı olayları yeniden
+değerlendirir ve bulgu kümesini bugünkü ayarla karşılaştırır.
+
+- **Eşleştirme `finding_id` ile değil**, aynı kural + en az bir ortak kanıt olayı
+  iledir. Kimlik kanıttan türer; pencere genişleyince aynı tespit yeni kimlik alır
+  ve kimlikle karşılaştırma bir kayıp ile bir kazanç uydururdu.
+- **Hiçbir şey kaydedilmez.** `AnalysisEngine.evaluate` depoya dokunmaz; duyarlılık
+  çalışırken yerine her erişimde hata veren bir nesne konur. Varsayımsal
+  çalıştırmalar çalıştırma listesini doldurmaz.
+- **Çöken eklenti hatadır.** Çöken bir kural bulgu üretmez; bu "bulgu kayboldu"
+  diye raporlanamaz.
+- **Yalnızca CLI.** Bir istek onlarca analiz demek; API'ye açmak ucuz bir hizmet
+  engelleme yolu olurdu.
+
+**Bilinen sınır.** Tek seferde tek ayar değişir; iki eşiğin birlikte etkisi
+görünmez. Araç "daha iyi" demez, "farklı" der: etiketsiz veride hangi bulgunun
+doğru olduğunu bilemez. Etiketli ölçüm `docs/ESIKLER.md`'dedir.
+
+---
+
 ## 14. Karar özeti
 
 | ADR | Karar | Reddedilen | Ana gerekçe |
@@ -1065,3 +1093,4 @@ Raporlar (JSON, CSV, PDF) kararı taşımaz; aynı çalıştırmanın aynı bayt
 | ADR-13 | API anahtarı + üç rol; ayar değişikliği yalnızca admin; anahtar yönetimi yalnızca CLI; varsayılan kapalı ama kapalıyken ağa açılma reddedilir | Kullanıcı/parola hesapları; JWT; her zaman açık kimlik doğrulama | Hesap yönetimi kapsam dışı; JWT iptal edilemez; her zaman açık olsa yerel tek kişilik kullanım ve rehberin kabul akışı zorlaşırdı |
 | ADR-14 | AI açıklaması yalnızca yerel modelden, doğrulanmış ve puandan bağımsız; model yoksa kural tabanlı metin | Bulut LLM API'si; açıklamayı puana katmak; doğrulamasız gösterim | Veri dışarı çıkmamalı (rehber kuralı); puan deterministik kalmalı; model uydurabilir
 | ADR-15 | Analist kararı ayrı ve yalnızca eklenen bir tabloda; bulgu kimliği + kanıt içeriği özetine bağlı | Puanı düşürmek/gizlemek; çalıştırmaya ya da yalnızca bulgu kimliğine bağlamak | Puan saf fonksiyon kalmalı; aynı olay kimlikli başka veriye karar sızmamalı |
+| ADR-16 | Eşik duyarlılığı: tek ayar değişir, bulgular ortak kanıtla eşleşir, hiçbir şey kaydedilmez, yalnızca CLI | Bulgu kimliğiyle karşılaştırma; sonuçları çalıştırma olarak saklama; API ucu | Kimlik kanıtla değişir; varsayımsal çalıştırma gerçek geçmişi kirletmemeli; tek istek onlarca analiz demek |

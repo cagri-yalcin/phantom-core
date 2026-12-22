@@ -11,9 +11,9 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 440 geçiyor · satır kapsamı %93 |
+| **Test** | 471 geçiyor · satır kapsamı %93 |
 | **Performans** | 100.000 olay ≈ 5,4 sn (sınır 60 sn) · 100k olayda 0-4 yanlış alarm |
-| **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 11 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
+| **Tespit kalitesi** | Ölçekte (100k olay, 5 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,79 (0,60-1,00) · Kendi 15 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
 | **CI** | Ubuntu + Windows × Python 3.10 / 3.13 |
 
@@ -267,6 +267,25 @@ sırasıyla görünür: parola denemesi tek şeritte sık noktalar, yanal hareke
 phantom-core evidence RUN_ID [FINDING_ID]     # varsayılan: en yüksek puanlı bulgu
 ```
 
+### Eşik duyarlılığı (ADR-16)
+
+"Eşik neden 3? 4 olsaydı ne kaçardı?" sorusunun cevabı, kendi verinizde:
+
+```bash
+phantom-core sensitivity data/samples/demo.json
+phantom-core sensitivity olaylar.json --key correlation.failed_login_threshold --values 2,3,4,5
+```
+
+```
+setting                                      now  same findings for    what changes outside it
+correlation.failed_login_threshold             3  3 to 5               at 2: +1 P-1; at 6: -1 P-1, -1 P-4
+correlation.spray_distinct_actors              5  5 to 8               at 4: +1 P-3; at 10: -1 P-3
+```
+
+Her seferinde tek ayar değişir, hiçbir şey kaydedilmez. Yalnızca denenen değerler
+hakkında konuşur. Bizim verimizdeki etiketli ölçüm ve her varsayılanın gerekçesi:
+[docs/ESIKLER.md](docs/ESIKLER.md). 100 bin olayda bütün ayarlar yaklaşık 3 dakika sürer.
+
 ### Analist kararı (ADR-15)
 
 Bir bulguya bakan kişi "gerçek tehdit" ya da "yanlış alarm" diyebilir: panelde
@@ -503,19 +522,19 @@ Bağımlılık **içeri** akar. `domain` ve `core` hiçbir adaptör modülü imp
 bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan bir
 kural.
 
-Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on beş
-mimari karar (ADR-1 … ADR-15) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on altı
+mimari karar (ADR-1 … ADR-16) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Testler
 
 ```bash
-pytest                                      # 440 test
-pytest -m unit                              # 253 (Hypothesis özellik testleri dahil)
-pytest -m integration                       # 157
+pytest                                      # 471 test
+pytest -m unit                              # 271 (Hypothesis özellik testleri dahil)
+pytest -m integration                       # 171
 pytest -m e2e                               # 7  (AC-1 … AC-6)
-pytest -m quality -s                        # 9  (senaryo kütüphanesi + ölçekte kalite)
+pytest -m quality -s                        # 22 (senaryo kütüphanesi, ölçekte kalite, eşikler)
 python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
 pytest --cov=phantom_core --cov-fail-under=85
 mypy && ruff check src tests scripts
@@ -546,10 +565,11 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-15 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-16 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 31 kayıt, **26'sı ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 32 kayıt, **27'sı ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [docs/ESIKLER.md](docs/ESIKLER.md) | Her tespit eşiğinin ölçülmüş gerekçesi; koddan üretilir |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |
 | [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklik geçmişi |

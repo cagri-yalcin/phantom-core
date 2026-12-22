@@ -7,6 +7,7 @@ Subcommands:
 ``diff``      compare two runs and attribute the difference
 ``plugins``   list discovered plugins
 ``evidence``  show the events behind one finding
+``sensitivity``  show which findings depend on where a threshold is set
 ``triage``    record and review analyst decisions
 ``serve``     start the REST API
 """
@@ -135,6 +136,21 @@ def _build_parser() -> argparse.ArgumentParser:
     evidence.add_argument("run_id")
     evidence.add_argument("finding_id", nargs="?", help="default: the highest-scoring finding")
     evidence.add_argument("--limit", type=int, default=50)
+
+    what_if = sub.add_parser(
+        "sensitivity", help="would the findings change if a threshold were a little different?"
+    )
+    what_if.add_argument("path", type=Path, help="input file")
+    what_if.add_argument("--format", choices=("csv", "json", "sshd"), default=None)
+    what_if.add_argument("--year", type=int, default=None, help="as for analyze")
+    what_if.add_argument("--tz", default=None, help="as for analyze")
+    what_if.add_argument(
+        "--key", action="append", default=[],
+        help="setting to vary (repeatable); default: every number under correlation",
+    )
+    what_if.add_argument("--values", default=None, help="with one --key: values to try, as 2,3,4")
+    what_if.add_argument("--set", dest="overrides", action="append", default=[])
+    what_if.add_argument("--json", dest="as_json", action="store_true")
 
     triage = sub.add_parser("triage", help="record and review analyst decisions (ADR-15)")
     triage_sub = triage.add_subparsers(dest="triage_command", required=True)
@@ -378,6 +394,51 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_sensitivity(args: argparse.Namespace, settings: dict[str, object]) -> int:
+    from phantom_core.core.sensitivity import numeric_keys, sweep
+
+    settings = apply_overrides(settings, _parse_overrides(args.overrides))
+    values = None
+    if args.values is not None:
+        if len(args.key) != 1:
+            raise ConfigurationError("--values needs exactly one --key")
+        try:
+            values = [json.loads(v) for v in args.values.split(",")]
+        except json.JSONDecodeError:
+            raise ConfigurationError(f"--values must be numbers, got '{args.values}'") from None
+    source = source_for(
+        _format_from_path(args.path, args.format), args.path, year=args.year, tz=args.tz
+    )
+
+    def progress(key: str) -> None:
+        if sys.stderr.isatty():
+            _say(f"trying other values of {key} ...", file=sys.stderr)
+
+    keys = args.key or numeric_keys(settings)
+    study = sweep(source, settings, keys, values, progress=progress)
+
+    if args.as_json:
+        for line in json.dumps(study.as_dict(), indent=2).splitlines():
+            _say(line)
+        return EXIT_OK
+    _say(f"{study.events} events, {study.findings} finding(s) with the current settings")
+    _say()
+    width = max(len(s.key) for s in study.settings)
+    _say(f"{'setting':{width}}  {'now':>7}  {'same findings for':20} what changes outside it")
+    for s in study.settings:
+        low, high = s.stable_range
+        same = f"{low:g}" if low == high else f"{low:g} to {high:g}"
+        tried = [o.value for o in s.outcomes]
+        if low == min(tried) and high == max(tried):
+            same += " (all)"
+        changes = "; ".join(o.summary() for o in s.first_changes()) or "nothing in the values tried"
+        _say(f"{s.key:{width}}  {s.current:>7g}  {same:20} {changes}")
+    _say()
+    _say("Only values that were tried count. A setting that changes nothing here may matter "
+         "on other data.")
+    return EXIT_OK
+
+
 def _cmd_triage(args: argparse.Namespace) -> int:
     repository = SqliteAnalysisRepository(args.db)
     repository.initialise()
@@ -486,6 +547,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_keys(args)
         if args.command == "evidence":
             return _cmd_evidence(args)
+        if args.command == "sensitivity":
+            return _cmd_sensitivity(args, settings)
         if args.command == "triage":
             return _cmd_triage(args)
         if args.command == "explain":

@@ -1,7 +1,7 @@
 """Build data/samples/demo.json from the labelled scenario library.
 
 The contract sample has seven rows and one finding, which is right for an
-acceptance test and thin for a demonstration. This merges every scenario into one
+acceptance test and thin for a demonstration. This merges the scenarios into one
 synthetic event stream, then adds one duplicate and one invalid record so the
 panel shows the rejection path as well as detections.
 
@@ -29,7 +29,9 @@ SCENARIO_SPACING = timedelta(hours=3)
 
 def main() -> None:
     events: list[dict[str, object]] = []
-    for index, path in enumerate(sorted(SCENARIOS.glob("*.json"))):
+    # threshold_* scenarios pin one setting (docs/ESIKLER.md); they show nothing new.
+    paths = [p for p in sorted(SCENARIOS.glob("*.json")) if not p.name.startswith("threshold_")]
+    for index, path in enumerate(paths):
         shift = SCENARIO_SPACING * index
         for event in json.loads(path.read_text(encoding="utf-8"))["events"]:
             moved = dict(event)

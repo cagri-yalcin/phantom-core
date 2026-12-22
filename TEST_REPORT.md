@@ -1,7 +1,7 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.12.0
-**Tarih:** 2026-12-21
+**Sürüm:** 0.13.0
+**Tarih:** 2026-12-22
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
 
@@ -42,22 +42,22 @@ python scripts/generate_scenarios.py                # senaryo kütüphanesini ü
 
 ```
 $ pytest
-440 passed in 20.24s
+471 passed in 42.63s
 ```
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 253 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)** |
+| `unit` | 271 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)** |
 | `integration` | 171 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu**, **analist kararları (7)**, **kanıt zaman çizelgesi ve terminal güvenliği (7)** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
-| `quality` | 9 | Tespit kalitesi: senaryo kütüphanesi (4) ve **ölçekte kalite** (5) |
-| **Toplam** | **440** | |
+| `quality` | 22 | Tespit kalitesi: senaryo kütüphanesi (4), **ölçekte kalite** (5), **eşiklerin yeri ve ölçülmüş olması (13)** |
+| **Toplam** | **471** | |
 
 ### Statik denetim
 
 ```
 $ mypy
-Success: no issues found in 42 source files
+Success: no issues found in 43 source files
 
 $ ruff check src tests scripts
 All checks passed!
@@ -68,10 +68,10 @@ All checks passed!
 ### Kapsam
 
 ```
-TOTAL                                                         2022    145    512     68    91%
+TOTAL                                                         3130    166    822     98    93%
 ```
 
-Satır kapsamı **%91**, NFR-6 eşiği %85. CI'da `--cov-fail-under=85` ile zorlanır.
+Satır kapsamı **%93**, NFR-6 eşiği %85. CI'da `--cov-fail-under=85` ile zorlanır.
 
 En düşük kapsamlı modüller ve sebepleri:
 
@@ -217,7 +217,7 @@ Düzeltilmeyenler, dürüstçe:
 - **P-6 eşiği sabit.** Varlık başına normal yeniden deneme hacmi farklıdır;
   doğru eşik taban çizgisinden türemelidir. Taban çizgisi altyapısı var ama
   varsayılan kapalı (ADR-7).
-- **Senaryo kütüphanesi küçük.** 11 senaryo, 104 olay, 9 etiket. Gerçek bir
+- **Senaryo kütüphanesi küçük.** 15 senaryo, 153 olay, 11 etiket. Gerçek bir
   değerlendirme için büyüklük mertebesi daha fazlası gerekir.
 
 ---
