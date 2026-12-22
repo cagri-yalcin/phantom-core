@@ -20,6 +20,7 @@ import pytest
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.ingest.readers import source_for
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.report.hints import hints_for
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from generate_benchmark_data import generate  # noqa: E402
@@ -58,6 +59,11 @@ def test_every_injected_attack_is_detected(outcome: Any) -> None:
 def test_background_traffic_stays_quiet(outcome: Any) -> None:
     false_alarms = [f for f in outcome.findings if not _is_attack(f)]
     assert len(false_alarms) <= MAX_FALSE_ALARMS, [f.title for f in false_alarms]
+
+
+def test_no_injected_attack_is_marked_as_a_typing_mistake(outcome: Any) -> None:
+    hints = hints_for(outcome.findings)
+    assert not [f.title for f in outcome.findings if f.finding_id in hints and _is_attack(f)]
 
 
 def test_ordinary_users_do_not_trigger_lateral_movement(outcome: Any) -> None:

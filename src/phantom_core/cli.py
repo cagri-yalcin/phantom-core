@@ -38,6 +38,7 @@ from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import configure_logging
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
 from phantom_core.plugins.manager import discover_plugins
+from phantom_core.report.hints import hints_for
 from phantom_core.report.writers import writer_for
 
 EXIT_OK = 0
@@ -473,10 +474,14 @@ def _cmd_triage(args: argparse.Namespace) -> int:
             _say(f"{when}  {d.verdict.value:14} {d.decided_by}  {d.note}")
         return EXIT_OK
     decisions = repository.current_decisions(run_id)
-    for f in repository.get_findings(run_id):
+    findings = repository.get_findings(run_id)
+    hints = hints_for(findings)
+    for f in findings:
         verdict = decisions[f.finding_id].verdict if f.finding_id in decisions else Verdict.OPEN
         score = f.risk.score if f.risk else 0.0
         _say(f"{f.finding_id}  {score:6.2f}  {f.rule_id:4} {verdict.value:14} {f.title}")
+        if f.finding_id in hints:
+            _say(f"{'':26}{hints[f.finding_id].text}")
     return EXIT_OK
 
 

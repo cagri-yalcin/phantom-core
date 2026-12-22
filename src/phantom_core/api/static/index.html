@@ -79,6 +79,10 @@
         <div class="split">
           <section class="panel">
             <h2>Bulgular <span class="count" id="finding-count"></span></h2>
+            <label class="hint-filter muted" id="hint-filter" hidden>
+              <input type="checkbox" id="hide-hinted">
+              <span>Yazım hatası olabilecekleri gizle (<span id="hint-count"></span>)</span>
+            </label>
             <table class="findings">
               <thead>
                 <tr><th>Puan</th><th>Seviye</th><th>Kural</th><th>Başlık</th></tr>
@@ -93,6 +97,7 @@
             <div id="detail-body" hidden>
               <p class="detail-title" id="detail-title"></p>
               <p class="muted detail-attack" id="detail-attack"></p>
+              <p class="detail-hint" id="detail-hint" hidden></p>
               <div class="score-line">
                 <span class="big-score" id="detail-score"></span>
                 <span class="formula" id="detail-formula"></span>

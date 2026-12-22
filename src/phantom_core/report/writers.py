@@ -17,6 +17,7 @@ from typing import Any
 from phantom_core.domain.errors import UnsupportedFormatError
 from phantom_core.domain.models import AnalysisResult
 from phantom_core.report.attack import techniques_for
+from phantom_core.report.hints import hints_for
 
 #: A spreadsheet treats a cell that starts with one of these as a formula.
 #: Event fields come from the untrusted input file, so an ``event_id`` such as
@@ -52,6 +53,7 @@ class JsonReportWriter:
 
     def write(self, result: AnalysisResult) -> str:
         run = result.run
+        hints = hints_for(result.findings)
         payload: dict[str, Any] = {
             "run": {
                 "run_id": run.run_id,
@@ -97,6 +99,7 @@ class JsonReportWriter:
                     "evidence": list(f.evidence),
                     "attack": [t.as_dict() for t in techniques_for(f.rule_id)],
                     "details": dict(f.details),
+                    "hint": hints[f.finding_id].as_dict() if f.finding_id in hints else None,
                     "risk": None
                     if f.risk is None
                     else {
@@ -143,11 +146,13 @@ class CsvReportWriter:
             [
                 "run_id", "finding_id", "rule_id", "plugin", "incident_id", "score",
                 "level", "raw_score", "evidence", "title", "risk_justification",
-                "attack_techniques",
+                "attack_techniques", "hint",
             ]
         )
+        hints = hints_for(result.findings)
         for finding in result.findings:
             risk = finding.risk
+            hint = hints.get(finding.finding_id)
             justification = (
                 " | ".join(f"{c.name} {c.value:+.2f}: {c.reason}" for c in risk.contributions)
                 if risk
@@ -167,6 +172,7 @@ class CsvReportWriter:
                     _text_cell(finding.title),
                     _text_cell(justification),
                     _text_cell(";".join(t.technique_id for t in techniques_for(finding.rule_id))),
+                    _text_cell(hint.text if hint else ""),
                 ]
             )
         writer.writerow([])

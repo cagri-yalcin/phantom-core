@@ -244,7 +244,7 @@ def build() -> Path:
             [
                 ["Ölçüt", "Sonuç", "Kanıt"],
                 ["Kabul senaryoları AC-1 … AC-6", "6/6 geçiyor", "tests/e2e, CI'da CLI üzerinden ayrıca"],
-                ["Testler", "502 geçiyor, satır kapsamı %93", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
+                ["Testler", "516 geçiyor, satır kapsamı %93", "CI: Ubuntu + Windows × Python 3.10 / 3.13"],
                 ["100.000 olay (NFR-3, sınır 60 sn)", "ort. 6,6 sn, en kötü 7,3 sn", "scripts/benchmark.py, 5 tohum"],
                 ["Ölçekte tespit", "4/4 saldırı, 20 tohumun 20'sinde; ort. 3,2 yanlış alarm (0-9)", "TEST_REPORT §9"],
                 ["Statik denetim", "mypy --strict ve ruff temiz", "CI 'types and lint' işi"],
@@ -276,7 +276,7 @@ def build() -> Path:
             "olayları ve puan katkıları ayrı tablolardadır. Aynı parmak izli tekrar çalıştırma "
             "yeni satır üretmez, takma adla aynı çalıştırmaya bağlanır. "
             "İş kuyruğu süreç içi asyncio'dur (ADR-3: Redis/Celery kurulum şartını bozardı). "
-            "On altı kararın hepsi reddedilen seçeneği ve gerekçesiyle ARCHITECTURE.md'de.",
+            "On yedi kararın hepsi reddedilen seçeneği ve gerekçesiyle ARCHITECTURE.md'de.",
             s["body"],
         ),
     ]
@@ -351,10 +351,10 @@ def build() -> Path:
         _table(
             [
                 ["Tür", "Sayı", "Ne kanıtlıyor"],
-                ["unit", "301", "Pencere semantiği, risk, korelasyon, adaptör, bağımlılık sınırı, Hypothesis özellikleri, doküman = davranış"],
-                ["integration", "171", "SQLite, REST API, CLI, panel, Host ve kaynak izin listeleri, API anahtarları ve roller"],
+                ["unit", "313", "Pencere semantiği, risk, korelasyon, adaptör, bağımlılık sınırı, Hypothesis özellikleri, doküman = davranış"],
+                ["integration", "172", "SQLite, REST API, CLI, panel, Host ve kaynak izin listeleri, API anahtarları ve roller"],
                 ["e2e", "7", "Rehberin AC-1 … AC-6 kabul ölçütleri"],
-                ["quality", "23", "Etiketli 18 senaryoda F1 = 1.000; 30 bin olayda 4 saldırı ve yanlış alarm sınırı; 12 eşiğin her birinin ölçülmüş yeri (docs/ESIKLER.md)"],
+                ["quality", "24", "Etiketli 18 senaryoda F1 = 1.000; 30 bin olayda 4 saldırı ve yanlış alarm sınırı; 12 eşiğin her birinin ölçülmüş yeri (docs/ESIKLER.md)"],
             ],
             [width * 0.13, width * 0.07, width * 0.8],
             numeric_cols=(1,),
@@ -367,7 +367,7 @@ def build() -> Path:
             "görünmüyordu: tek bir 91.415 olaylık incident (→ ADR-9, en büyük incident artık "
             "&lt;100), yatay hareket kuralında 598 yanlış alarm (→ ADR-10, şimdi 0) ve gerçek "
             "saldırganın listenin en sonunda çıkması (→ ADR-11, kural başına örüntü önceliği). "
-            "Başlangıçta precision 0,01 idi, şimdi 20 tohumda ortalama 0,68.",
+            "Başlangıçta precision 0,01 idi, şimdi 20 tohumda ortalama 0,68. Bu, yanılanların %90'ının sonra girdiği varsayımıyla; yarısı giremezse 0,12.",
             s["body"],
         ),
         Spacer(1, 3),
@@ -408,7 +408,7 @@ def build() -> Path:
         ),
         Spacer(1, 3),
         para(
-            "Günlükte 34 kayıt var: 5 kabul, 29 ret veya düzeltme. Düzeltmelerin 19'u yalnızca "
+            "Günlükte 36 kayıt var: 5 kabul, 31 ret veya düzeltme. Düzeltmelerin 21'i yalnızca "
             "bir şey çalıştırılarak bulundu, biri (AIL-018) yalnızca insan gözüyle. Bu ikincisi "
             "yöntemin sınırını gösteriyor: otomatik kapılar yalnızca sorulan soruları yakalar. "
             "Gerçek kayıt, kişisel bilgi veya gizli anahtar hiçbir AI servisine verilmedi; "

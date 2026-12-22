@@ -192,3 +192,40 @@ def test_cli(
     assert code == 2 and "VALIDATION_ERROR" in output
     assert cli("list", "nope")[0] == 2
     assert cli("set", run_id, "nope", "open")[0] == 2
+
+
+# ------------------------------------------------------------------- hints (ADR-17)
+
+
+def _typing_mistakes(tmp_path: Path) -> Path:
+    """Two people: one mistypes and gets in each time, one only fails."""
+    lines = ["event_id,timestamp,source,asset_id,event_type,severity,actor"]
+    for i, kind in enumerate(["login_failed", "login_success"] * 3):
+        lines.append(f"T-{i},2026-04-01T09:0{i // 3}:{i % 3 * 20:02d}Z,auth,SRV-1,{kind},1,ayse")
+    for i in range(3):
+        lines.append(f"G-{i},2026-04-01T15:00:{i * 9:02d}Z,auth,SRV-2,login_failed,1,mehmet")
+    path = tmp_path / "typing.csv"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def test_hint_reaches_the_api_and_the_cli_after_a_round_trip_through_storage(
+    repository: SqliteAnalysisRepository,
+    database: Path,
+    settings: dict[str, Any],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    result = _run(repository, _typing_mistakes(tmp_path), settings)
+    url = f"/api/v1/analyses/{result.run.run_id}/findings"
+    with TestClient(
+        create_app(settings, database, allowed_source_dirs=[SAMPLES]),
+        base_url="http://127.0.0.1",
+    ) as client:
+        body = client.get(url).json()["findings"]
+    hinted = {f["title"].split("'")[1]: f["hint"] for f in body if f["rule_id"] == "P-1"}
+    assert hinted["ayse"]["kind"] == "login_between_failures"
+    assert hinted["mehmet"] is None
+
+    assert main(["--db", str(database), "triage", "list", result.run.run_id]) == 0
+    assert capsys.readouterr().out.count("Yazım hatası olabilir") == 1

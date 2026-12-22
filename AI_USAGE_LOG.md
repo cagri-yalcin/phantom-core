@@ -75,6 +75,8 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-028 | Kuyruktaki iş görünmüyordu (404), veri okunmadan başarısız olan iş sonsuza dek 404 kalıyordu | **Düzeltme** | Panel headless Chromium'da kullanılırken konsolda tek bir 404 görüldü |
 | AIL-029 | Açıklama doğrulaması "puan 3" gibi bir iddiayı geçiriyordu | **Düzeltme** | Komut enjeksiyonu testi yazılıp çalıştırıldı; uydurma puan doğrulamadan geçti |
 | AIL-030 | Analist kararının yalnızca `finding_id`'ye bağlanması | **Düzeltme** | Kimliğin neyi kapsadığı okundu (yalnızca olay kimlikleri); çakışma testle üretildi |
+| AIL-036 | "Benchmark sonucu sistemin tespit kalitesini gösteriyor" | **Düzeltme** | Üretecin yeniden deneme oranı değiştirildi: %50'de precision 0,12 |
+| AIL-035 | P-1 yanlış alarmlarını azaltmak için kuralı ya da puanı değiştirmek | **Ret** | 56 yanlış alarm tek tek sayıldı; ayıran bilgi bulundu, bulgunun yanına yazıldı |
 | AIL-034 | "Precision ortalama 0,79" (5 tohum) | **Düzeltme** | 20 tohumla ölçüldü: 0,68; en kötü gün 0,40 |
 | AIL-033 | "P-1 ve P-6 başarısız girişleri kapsıyor" | **Düzeltme** | Denemeler birçok makineye dağıtılıp çalıştırıldı: hiçbir kural toplamı görmüyordu |
 | AIL-032 | "Bütün eşikler ölçüldü, hiçbiri kenarda değil" varsayımı | **Düzeltme** | Eşikler tek tek değiştirilip ölçüldü: iki ayar hiçbir senaryoda etkisiz, beşi aralığın ucunda |
@@ -82,9 +84,9 @@ gerekçe · test komutu ve gerçek sonuç · commit (gerçek hash).
 | AIL-026 | PDF raporunda girdi metninin kaçışlanması | Kabul, bozma denemesiyle | Kaçışlama kaldırıldı: reportlab saldırgan `<img>` etiketindeki yerel dosyayı gerçekten açmaya çalıştı |
 | AIL-025 | RBAC: önce "kozmetik olur" diye reddedildi, sonra yeniden tasarlandı; paneldeki anahtar formu girişten sonra kaybolmuyordu | **Düzeltme** | Ret gerekçesi tasarımla ortadan kaldırıldı; form hatası headless Chromium'da panel gerçekten kullanılarak bulundu |
 
-**34 kayıt: 5 kabul, 29 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
+**36 kayıt: 5 kabul, 31 ret veya düzeltme.** Bu oran AI'ın kötü olduğunu
 göstermiyor; doğrulanmadan kabul edilen hiçbir çıktı olmadığını gösteriyor.
-29 düzeltmenin 19'u yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
+31 düzeltmenin 21'i yalnızca bir şey çalıştırılarak bulundu: test, betik, CI,
 izleme, benchmark, gerçek tarayıcı ya da bilerek bozulan kod. Biri (AIL-018) yalnızca insan
 gözüyle bulundu.
 
@@ -642,7 +644,7 @@ başına tek bulgu yerine birden çok bulgu üretti. Yani "hız" yanlış ayırt
 üretiyordu. Gerçek kullanıcılar şifreyi yanlış yazınca saniyeler içinde tekrar
 dener. Bu davranış eklendi (%90 başarılı tekrar, %10 kurtarılmamış). Bu
 değişiklik, kodun hiçbir yerine dokunmadan P-3 ve P-7'nin yanlış alarmlarını
-sildi. Bu yüzden TEST_REPORT 9.3'e "benchmark sonuçları, üretecin varsayımları
+sildi. Bu yüzden TEST_REPORT 9.4'e "benchmark sonuçları, üretecin varsayımları
 kadar gerçekçi" uyarısı yazıldı.
 
 **Gerçek sonuç (tohum 7, 100k olay).**
@@ -1134,5 +1136,35 @@ tohumda aynı sonucu veriyor, yani yeni kurallardan değil. 20 tohumla ortalama 
 
 **Karar.** Bütün dokümanlarda rakam düzeltildi, 20 tohumun tablosu TEST_REPORT 9.1'de.
 Ders: ortalama yazarken örnek sayısı ve en kötü değer de yazılır.
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-035 · 2026-12-22 · Faz 06 · Zorunlu kuralın yanlış alarmı
+
+**Görev.** Ölçekte en çok yanlış alarm veren P-1'i iyileştirmek (EK-21).
+
+**AI önerisi.** Araya başarılı giriş girince bulguyu üretmemek ya da puanını düşürmek.
+
+**Doğrulama.** 20 tohumdaki 56 yanlış P-1 sayıldı: 56'sında da arada başarılı giriş
+var, gömülü saldırıların hiçbirinde yok.
+
+**Karar.** Gözlem doğru, öneri **reddedildi**. P-1 rehberin asgari kuralı; susturmak
+sözleşmeyi bozar. Aynı bilgi bulgunun yanına işaret olarak yazıldı (ADR-17).
+
+**Commit.** bu kaydı içeren commit
+
+---
+## AIL-036 · 2026-12-22 · Faz 06 · Ölçümün dayandığı varsayım
+
+**Görev.** İşaretin başka koşullarda da çalışıp çalışmadığını görmek.
+
+**AI varsayımı.** Benchmark'taki precision sistemin tespit kalitesidir.
+
+**Doğrulama.** Yanılanların sonra girme oranı %90'dan %50'ye çekildi: precision
+0,67'den 0,12'ye düştü. Rakam sistemi olduğu kadar varsayımı da ölçüyor.
+
+**Karar.** Eşikler oynatılmadı; bu yine üretece göre ayar olurdu (AIL-017). Beş
+oranlık tablo TEST_REPORT 9.3'e, ölçüm seçeneği betiğe eklendi.
 
 **Commit.** bu kaydı içeren commit

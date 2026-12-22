@@ -30,6 +30,7 @@ from phantom_core import CODE_VERSION
 from phantom_core.domain.errors import UnsupportedFormatError
 from phantom_core.domain.models import AnalysisResult, Contribution, Finding, RiskLevel
 from phantom_core.report.attack import techniques_for
+from phantom_core.report.hints import hints_for
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 
@@ -326,6 +327,7 @@ def render_pdf(result: AnalysisResult) -> bytes:
             )
         )
         incidents = {i.incident_id: i for i in result.incidents}
+        hints = hints_for(findings)
         for rank, f in enumerate(detailed, start=1):
             block: list[Any] = [Spacer(1, 6)]
             score = f"{f.risk.score:.2f}" if f.risk else "-"
@@ -340,6 +342,8 @@ def render_pdf(result: AnalysisResult) -> bytes:
                     + ", ".join(f"{safe(t.technique_id)} {safe(t.name)}" for t in tech)
                 )
             block.append(p(" · ".join(meta), small))
+            if f.finding_id in hints:
+                block.append(p(f"Ön değerlendirme: {safe(hints[f.finding_id].text)}", small))
             if f.risk:
                 block.append(Spacer(1, 3))
                 block.append(bars(f.risk.contributions))

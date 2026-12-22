@@ -1077,6 +1077,29 @@ doğru olduğunu bilemez. Etiketli ölçüm `docs/ESIKLER.md`'dedir.
 
 ---
 
+## 13.7 Ön değerlendirme (v0.15.0)
+
+### ADR-17 — P-1 susturulmaz, arada ne olduğu yanına yazılır
+
+**Bağlam.** 20 tohumdaki 63 yanlış alarmın 56'sı P-1. Hepsinde hataların arasında
+aynı kişinin aynı makineye başarılı girişi var. Saldırılarda hatalar arka arkaya.
+
+**Seçenekler.** (a) Araya giriş girince P-1'i üretmemek; (b) puanı düşürmek;
+(c) bulguya dokunmadan yanına işaret koymak.
+
+**Karar.** (c). P-1 veri sözleşmesinin kuralı; (a) sözleşmeyi bozar. (b) bir
+yorumu ölçülmüş katkı gibi gösterir. İşaret kanıt değil, okumadır.
+
+**Ne zaman işaret konur.** Üç koşul birlikte: arka arkaya hata sayısı eşiğin
+altında, arada en az bir başarılı giriş var, aynı incident'ta başka kural
+tetiklenmemiş. Zaman damgası eşitse sıra bilinemez ve giriş "arada" sayılmaz.
+
+**Bilinen sınır.** Parola üçüncü denemeden önce bulunursa aynı biçim oluşabilir.
+Bulgu bu yüzden silinmez ve panelde gizleme varsayılan olarak kapalıdır. Eski
+sürümün kaydettiği bulgularda işaret yoktur.
+
+---
+
 ## 14. Karar özeti
 
 | ADR | Karar | Reddedilen | Ana gerekçe |
@@ -1097,3 +1120,4 @@ doğru olduğunu bilemez. Etiketli ölçüm `docs/ESIKLER.md`'dedir.
 | ADR-14 | AI açıklaması yalnızca yerel modelden, doğrulanmış ve puandan bağımsız; model yoksa kural tabanlı metin | Bulut LLM API'si; açıklamayı puana katmak; doğrulamasız gösterim | Veri dışarı çıkmamalı (rehber kuralı); puan deterministik kalmalı; model uydurabilir
 | ADR-15 | Analist kararı ayrı ve yalnızca eklenen bir tabloda; bulgu kimliği + kanıt içeriği özetine bağlı | Puanı düşürmek/gizlemek; çalıştırmaya ya da yalnızca bulgu kimliğine bağlamak | Puan saf fonksiyon kalmalı; aynı olay kimlikli başka veriye karar sızmamalı |
 | ADR-16 | Eşik duyarlılığı: tek ayar değişir, bulgular ortak kanıtla eşleşir, hiçbir şey kaydedilmez, yalnızca CLI | Bulgu kimliğiyle karşılaştırma; sonuçları çalıştırma olarak saklama; API ucu | Kimlik kanıtla değişir; varsayımsal çalıştırma gerçek geçmişi kirletmemeli; tek istek onlarca analiz demek |
+| ADR-17 | P-1 bulgusuna "yazım hatası olabilir" işareti; puan ve bulgu değişmez | Bulguyu üretmemek; puanı düşürmek | P-1 sözleşmenin kuralı; yorum, ölçülmüş katkı gibi gösterilmemeli |

@@ -214,3 +214,9 @@ table.findings { width: 100%; border-collapse: collapse; }
   .split { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Triage hints (ADR-17): beside the score, never instead of it. */
+.hint-tag { margin-left: 8px; font-size: 11px; padding: 1px 7px; border-radius: 99px; white-space: nowrap; background: rgba(107,114,128,.25); color: #b5bac4; }
+.hint-filter { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 0.9em; }
+.hint-filter[hidden] { display: none; }
+.detail-hint { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid #6b7280; background: rgba(107,114,128,.12); font-size: 0.9em; }

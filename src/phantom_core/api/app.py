@@ -47,6 +47,7 @@ from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import get_logger
 from phantom_core.persist.sqlite import SCHEMA_VERSION, SqliteAnalysisRepository
 from phantom_core.report.attack import techniques_for
+from phantom_core.report.hints import hints_for
 from phantom_core.report.writers import writer_for
 
 _logger = get_logger(__name__)
@@ -405,6 +406,8 @@ def create_app(
             and (level is None or f.risk.level.value == level)
         ]
         decisions = repository.current_decisions(run_id)
+        # From every finding, not the filtered ones: a hint depends on the others.
+        hints = hints_for(findings)
         return {
             "run_id": run_id,
             "count": len(selected),
@@ -423,6 +426,7 @@ def create_app(
                     "incident_id": f.incident_id,
                     "evidence": list(f.evidence),
                     "attack": [t.as_dict() for t in techniques_for(f.rule_id)],
+                    "hint": hints[f.finding_id].as_dict() if f.finding_id in hints else None,
                     "score": f.risk.score if f.risk else None,
                     "level": f.risk.level.value if f.risk else None,
                     "contributions": [

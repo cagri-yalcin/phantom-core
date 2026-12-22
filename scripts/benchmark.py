@@ -24,11 +24,12 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from generate_benchmark_data import generate
+from generate_benchmark_data import RETRY_SUCCESS_RATE, generate
 
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.ingest.readers import source_for
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
+from phantom_core.report.hints import hints_for
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,6 +38,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--events", type=int, default=100_000)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--retry-rate", type=float, default=RETRY_SUCCESS_RATE)
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args()
 
@@ -45,7 +47,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as workdir:
         work = Path(workdir)
         started = time.perf_counter()
-        events, attacks = generate(args.events, args.seed)
+        events, attacks = generate(args.events, args.seed, args.retry_rate)
         source_path = work / "events.json"
         source_path.write_text(json.dumps(events), encoding="utf-8")
         generated = time.perf_counter() - started
@@ -68,10 +70,13 @@ def main() -> None:
 
     true_alarms = [f for f in result.findings if is_attack(f)]
     false_alarms = [f for f in result.findings if not is_attack(f)]
+    hints = hints_for(result.findings)
+    unhinted = [f for f in result.findings if f.finding_id not in hints]
     false_by_rule = Counter(f.rule_id for f in false_alarms)
     summary = {
         "events": args.events,
         "seed": args.seed,
+        "retry_rate": args.retry_rate,
         "input_megabytes": round(size / 1_048_576, 1),
         "generation_seconds": round(generated, 2),
         "analysis_seconds": round(elapsed, 2),
@@ -90,6 +95,15 @@ def main() -> None:
         "false_alarms_by_rule": dict(sorted(false_by_rule.items())),
         "false_alarms_per_10k_events": round(len(false_alarms) / args.events * 10_000, 2),
         "precision": round(len(true_alarms) / len(result.findings), 3) if result.findings else 1.0,
+        # The same count once findings marked "maybe a typing mistake" (ADR-17)
+        # are set aside. An attack among the marked ones would be a real loss.
+        "hinted": len(hints),
+        "hinted_attacks": sum(1 for f in true_alarms if f.finding_id in hints),
+        "precision_without_hinted": round(
+            sum(1 for f in unhinted if is_attack(f)) / len(unhinted), 3
+        )
+        if unhinted
+        else 1.0,
         # Ranking matters as much as detection: an analyst works top-down.
         "false_alarms_above_lowest_attack": sum(
             1

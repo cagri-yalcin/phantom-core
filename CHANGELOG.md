@@ -6,6 +6,18 @@ sürümleme [Semantic Versioning](https://semver.org/) ile yapılır.
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-22
+
+### Added
+- P-1 bulgularında ön değerlendirme: hataların arasında başarılı giriş varsa "yazım
+  hatası olabilir" işareti. JSON, CSV, PDF, API, `triage list` ve panelde; panelde
+  gizleme kutusu. Bulgu ve puan değişmez (EK-21, ADR-17)
+- `benchmark.py --retry-rate`: sonucun üretecin temel varsayımına ne kadar bağlı
+  olduğunu ölçer. Yanılanların yarısı giremezse precision 0,12'ye iner (TEST_REPORT 9.3)
+
+### Changed
+- CSV raporuna `hint` sütunu eklendi (son sütun)
+
 ## [0.14.0] — 2026-12-22
 
 ### Added

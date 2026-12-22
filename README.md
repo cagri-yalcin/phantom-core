@@ -11,7 +11,7 @@ ile sunar.
 
 | | |
 |---|---|
-| **Test** | 502 geçiyor · satır kapsamı %93 |
+| **Test** | 516 geçiyor · satır kapsamı %93 |
 | **Performans** | 100.000 olay ≈ 7 sn (sınır 60 sn) · 100k olayda ortalama 3,2 yanlış alarm (0-9) |
 | **Tespit kalitesi** | Ölçekte (100k olay, 20 tohum): gömülü saldırıların 4/4'ü her tohumda, precision ortalama 0,68 (0,40-1,00) · Kendi 18 senaryomuzda F1 1.000, kütüphanenin tavanı ([sınırlama 4](#bilinen-sınırlamalar)) |
 | **Statik analiz** | `mypy --strict` temiz · `ruff` temiz |
@@ -200,6 +200,7 @@ bilinen saldırı. 20 farklı tohumda sonuç:
 | Gömülü saldırılar | **4/4**, her tohumda |
 | Yanlış alarm | 100 bin olayda 0-9, ortalama 3,2 |
 | Precision | ortalama 0,68 (0,40-1,00) |
+| "Yazım hatası olabilir" işaretliler ayrılınca | ortalama 0,95; işaretlenen saldırı yok |
 
 Ölçek testi, küçük senaryoların göremediği üç tasarım hatasını ortaya çıkardı.
 İlk çalıştırmada 100 bin olayda **600 yanlış alarm** vardı ve bütün ortam tek bir
@@ -267,6 +268,16 @@ sırasıyla görünür: parola denemesi tek şeritte sık noktalar, yanal hareke
 ```bash
 phantom-core evidence RUN_ID [FINDING_ID]     # varsayılan: en yüksek puanlı bulgu
 ```
+
+### Ön değerlendirme: yazım hatası mı? (ADR-17)
+
+P-1 rehberin kuralı: 5 dakikada 3 başarısız giriş, arada ne olduğuna bakmadan.
+Sıradan trafikte bu çoğu zaman yanılan, giren, sonra yine yanılan biridir. Parola
+denemesinde ise hatalar arka arkaya gelir. Arada başarılı giriş varsa ve arka
+arkaya hata sayısı eşiğe hiç ulaşmıyorsa bulgu **"yazım hatası olabilir"** diye
+işaretlenir: API ve JSON'da `hint`, CSV, PDF, `triage list` ve panelde. Bulgu
+silinmez, puanı değişmez; panelde istersen gizlersin. Aynı zincirde başka bir
+kural da tetiklendiyse işaret konmaz.
 
 ### Eşik duyarlılığı (ADR-16)
 
@@ -526,18 +537,18 @@ bu bir gelenek değil, `tests/unit/test_dependency_boundaries.py` ile zorlanan b
 kural.
 
 Tam diyagramlar, veri modeli, SQLite şeması, algoritma ayrıntıları ve on altı
-mimari karar (ADR-1 … ADR-16) için: [ARCHITECTURE.md](ARCHITECTURE.md).
+mimari karar (ADR-1 … ADR-17) için: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Testler
 
 ```bash
-pytest                                      # 502 test
-pytest -m unit                              # 301 (Hypothesis özellik testleri dahil)
-pytest -m integration                       # 171
+pytest                                      # 516 test
+pytest -m unit                              # 313 (Hypothesis özellik testleri dahil)
+pytest -m integration                       # 172
 pytest -m e2e                               # 7  (AC-1 … AC-6)
-pytest -m quality -s                        # 23 (senaryo kütüphanesi, ölçekte kalite, eşikler)
+pytest -m quality -s                        # 24 (senaryo kütüphanesi, ölçekte kalite, eşikler)
 python scripts/benchmark.py --events 100000 # NFR-3: süre, doğru/yanlış alarm
 pytest --cov=phantom_core --cov-fail-under=85
 mypy && ruff check src tests scripts
@@ -568,10 +579,10 @@ benchmark'ın yakaladığı hatalar: [TEST_REPORT.md](TEST_REPORT.md).
 | Dosya | İçerik |
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Kullanıcı senaryoları, FR/NFR, kabul ölçütleri, kapsam dışı |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-16 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diyagramlar, veri modeli, algoritmalar, panel, ADR-1 … ADR-17 |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, durum, özgün katkılar, bilinen eksikler |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | AI kuralları, proje bağlamı, kısıtlar |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 34 kayıt, **29'sı ret ya da düzeltme**, her biri gerçek commit'e bağlı |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI'ın ajan olarak nasıl kullanıldığı; 36 kayıt, **31'i ret ya da düzeltme**, her biri gerçek commit'e bağlı |
 | [docs/ESIKLER.md](docs/ESIKLER.md) | Her tespit eşiğinin ölçülmüş gerekçesi; koddan üretilir |
 | [TEST_REPORT.md](TEST_REPORT.md) | Komutlar, ortam, gerçek sonuçlar, sınırlamalar |
 | [SECURITY.md](SECURITY.md) | Kapsam, veri politikası, girdi güvenliği |

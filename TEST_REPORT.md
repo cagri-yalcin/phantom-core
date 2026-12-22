@@ -1,6 +1,6 @@
 # TEST_REPORT — Phantom Core
 
-**Sürüm:** 0.14.0
+**Sürüm:** 0.15.0
 **Tarih:** 2026-12-22
 **Kural:** Bu dosyadaki her sayı, çalıştırılmış bir komutun gerçek çıktısıdır.
 Doğrulanmamış hiçbir sonuç buraya yazılmaz (`AI_GUIDELINES.md` bölüm 5).
@@ -47,17 +47,17 @@ $ pytest
 
 | İşaret | Test sayısı | Kapsadığı |
 |---|---:|---|
-| `unit` | 301 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)**, **dağıtık ve yavaş denemeler (10)** |
-| `integration` | 171 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu**, **analist kararları (7)**, **kanıt zaman çizelgesi ve terminal güvenliği (7)** |
+| `unit` | 313 | Pencere semantiği, içe aktarım, **`auth.log` adaptörü (29)**, risk, korelasyon, bağımlılık sınırları, eklenti sözleşmesi, konfig, log, sürüm tutarlılığı, **özellik testleri (Hypothesis)**, **doküman = davranış**, paylaşılabilir üreteç, **CSV formül enjeksiyonu**, **ATT&CK eşlemesi ve Navigator katmanı**, **AIT indirme betiği**, **PDF rapor (9)**, **AI açıklaması ve doğrulaması (24)**, **eşik duyarlılığı (18)**, **dağıtık ve yavaş denemeler (10)**, **ön değerlendirme (12)** |
+| `integration` | 172 | SQLite repository, REST API, CLI, **web paneli ve kaynak izin listesi**, **Host izin listesi (DNS rebinding)**, **ayar değişikliği izinli listesi**, **API anahtarları ve roller (43)**, **PDF rapor indirme**, **iş durumunun kalıcılığı (5)**, **açıklama ucu**, **analist kararları (7)**, **kanıt zaman çizelgesi ve terminal güvenliği (7)** |
 | `e2e` | 7 | AC-1 … AC-6 ve ayar değişikliğinin atfedilmesi |
-| `quality` | 23 | Tespit kalitesi: senaryo kütüphanesi (4), **ölçekte kalite** (5), **eşiklerin yeri ve ölçülmüş olması (14)** |
-| **Toplam** | **502** | |
+| `quality` | 24 | Tespit kalitesi: senaryo kütüphanesi (4), **ölçekte kalite** (5), **eşiklerin yeri ve ölçülmüş olması (14)** |
+| **Toplam** | **516** | |
 
 ### Statik denetim
 
 ```
 $ mypy
-Success: no issues found in 45 source files
+Success: no issues found in 46 source files
 
 $ ruff check src tests scripts
 All checks passed!
@@ -345,7 +345,30 @@ kullanıcı yoktu. Üçü de yalnızca gerçekçi bir arka plan trafiği altınd
 | 2 | P-2 tüm verideki farklı varlıkları sayıyordu; pencere eklemek de yetmedi (598 → 1.461) | Kısa sürede **nadir** varlıklara erişim | ADR-10 |
 | 3 | Kurala kör risk modeli gerçek saldırganı en sona koyuyordu | Kural başına örüntü önceliği | ADR-11 |
 
-### 9.3 Dürüst okuma
+### 9.3 Sonuç üretecin bir varsayımına ne kadar bağlı? (v0.15.0)
+
+Üreteç, yanlış yazan kişilerin %90'ının hemen ardından girdiğini varsayar. Bu oran
+değiştirildi (`benchmark.py --retry-rate`), tohum 1-5, 100 bin olay:
+
+| Sonra giren | Yanlış alarm (ort.) | Precision | İşaretliler ayrılınca | Yanlış alarmı en çok üreten |
+|---:|---:|---:|---:|---|
+| %95 | 2,8 | 0,73 | 0,90 | P-1 |
+| **%90** | 3,6 | 0,67 | 0,86 | P-1 |
+| %80 | 4,4 | 0,62 | 0,75 | P-1 |
+| %70 | 11,2 | 0,40 | 0,46 | P-3, P-9 |
+| %50 | 45,0 | **0,12** | 0,13 | P-9, P-3, P-7 |
+
+- Dört saldırı her durumda bulunuyor; işaretlenen saldırı hiç yok.
+- **%80'in altında sistem gürültülü.** P-3, P-7 ve P-9 "başarısız olup giremeyen kişi"
+  sayar; böyle insanlar çoğalınca kural onları saldırgandan ayıramaz.
+- 0,68 bu yüzden bir ürün vaadi değil, bu varsayım altındaki sonuçtur. Gerçek bir
+  ortamda önce bu oran ölçülmeli, sonra eşikler `sensitivity` ile seçilmelidir.
+- Kurallar bu tabloya göre ayarlanmadı (AIL-017).
+
+İşaretin 20 tohumdaki sonucu (%90): bulgu başına precision 0,68 olarak kalıyor,
+işaretliler ayrılınca ortalama 0,95 (en düşük 0,46). 63 yanlış alarmın 52'si işaretli.
+
+### 9.4 Dürüst okuma
 
 - **Üretecin kendisi de bir kez düzeltildi.** İlk versiyon başarısız girişleri
   bağımsız olaylar olarak üretiyordu. Gerçek bir kullanıcı şifresini yanlış

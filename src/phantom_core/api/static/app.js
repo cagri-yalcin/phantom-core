@@ -319,12 +319,18 @@ function renderFindings() {
   clear(body);
   $("finding-count").textContent = String(state.findings.length);
   if (!state.findings.length) {
+    $("hint-filter").hidden = true;
     const row = el("tr", {}, [el("td", { cls: "muted", text: "Bu çalıştırmada bulgu yok." })]);
     row.firstChild.colSpan = 4;
     body.appendChild(row);
     return;
   }
+  const hinted = state.findings.filter((f) => f.hint).length;
+  $("hint-filter").hidden = !hinted;
+  $("hint-count").textContent = String(hinted);
+  const hide = hinted > 0 && $("hide-hinted").checked;
   for (const finding of state.findings) {
+    if (hide && finding.hint) continue;
     const bar = el("span", { cls: "score-bar" }, [el("span", { cls: "score-fill " + finding.level })]);
     bar.firstChild.style.width = Math.max(2, Math.min(100, finding.score)) + "%";
     const row = el("tr", { cls: state.selected === finding.finding_id ? "selected" : "" }, [
@@ -336,6 +342,7 @@ function renderFindings() {
         verdictOf(finding) === "open"
           ? null
           : el("span", { cls: "verdict " + verdictOf(finding), text: VERDICT_LABELS[verdictOf(finding)] }),
+        finding.hint ? el("span", { cls: "hint-tag", text: "yazım hatası?" }) : null,
       ]),
     ]);
     row.tabIndex = 0;
@@ -433,6 +440,10 @@ function renderDetail(finding) {
   const techniques = finding.attack || [];
   $("detail-attack").textContent = techniques.length
     ? "MITRE ATT&CK: " + techniques.map((t) => `${t.technique_id} ${t.name}`).join(" · ")
+    : "";
+  $("detail-hint").hidden = !finding.hint;
+  $("detail-hint").textContent = finding.hint
+    ? `Ön değerlendirme: ${finding.hint.text} Puanı değiştirmez; karar senin.`
     : "";
   $("detail-score").textContent = finding.score.toFixed(2);
   const raw = finding.contributions.reduce((sum, c) => sum + c.value, 0);
@@ -690,6 +701,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try { await loadEverything(); } catch (error) { if (!(error instanceof AuthError)) setStatus(error.message, "error"); }
   });
   $("explain-button").addEventListener("click", explainSelected);
+  $("hide-hinted").addEventListener("change", renderFindings);
   for (const button of triageButtons()) {
     button.addEventListener("click", () => decide(button.dataset.verdict));
   }

@@ -42,7 +42,9 @@ def _stamp(seconds: float) -> str:
     return (START + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
 
 
-def generate(total: int, seed: int) -> tuple[list[dict[str, Any]], list[str]]:
+def generate(
+    total: int, seed: int, retry_success_rate: float = RETRY_SUCCESS_RATE
+) -> tuple[list[dict[str, Any]], list[str]]:
     """Background traffic plus injected attacks. Returns events and attack labels."""
     rng = random.Random(seed)
     users = [f"user{i:04d}" for i in range(800)]
@@ -114,7 +116,7 @@ def generate(total: int, seed: int) -> tuple[list[dict[str, Any]], list[str]]:
             # get in. The first version of this generator drew failures as
             # independent events, which no real user produces; one in ten is
             # still left unrecovered (gave up, locked out, wrong machine).
-            if rng.random() < RETRY_SUCCESS_RATE:
+            if rng.random() < retry_success_rate:
                 add(seconds + rng.uniform(4, 45), "auth", asset, "login_success", 1, user)
         elif roll < 0.95:
             add(seconds, "file", asset, "file_changed", rng.choice((0, 1, 1, 2)), user)
@@ -153,9 +155,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--events", type=int, default=100_000)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument(
+        "--retry-rate",
+        type=float,
+        default=RETRY_SUCCESS_RATE,
+        help="share of ordinary failed logins followed by a successful one",
+    )
     parser.add_argument("--out", type=Path, default=Path("bench"))
     args = parser.parse_args()
-    events, attacks = generate(args.events, args.seed)
+    events, attacks = generate(args.events, args.seed, args.retry_rate)
     export(events, attacks, args.out, args.seed)
     print(f"{len(events)} events -> {args.out}/events.csv, events.json, labels.json")
     for attack in attacks:
