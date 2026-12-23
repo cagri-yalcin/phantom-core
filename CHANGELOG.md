@@ -4,6 +4,25 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.24.0] - 2026-12-23
+
+### Security
+- The error for a missing PDF library told people to install `phantom-core[pdf]` from PyPI. This project is not there; the
+  package with that name belongs to somebody else and would have taken the place of this one. README warns of it now
+
+### Fixed
+- **An installed package did not start outside the repository** (`configuration file not found`). The default
+  configuration is part of the package now
+- README: `evidence` and `triage` looked into another database than the commands before them; the API key was revoked
+  one line before it was used; `plugins new` was shown twice with the same name
+- "No run with id …" names the database that was looked into
+- A `config/default.yaml` of another project is no longer taken for ours
+
+### Added
+- `phantom-core config` prints the configuration; `python -m phantom_core` works
+- `scripts/check_readme.py` types every command of README in a fresh clone, then uses the installed package from an empty
+  folder; a job of its own in CI (EK-31)
+
 ## [0.23.0] - 2026-12-23
 
 ### Fixed
@@ -212,7 +231,7 @@ All notable changes to this project are recorded here. The format follows
 ### Added
 - **PDF report (EK-15):** `--report pdf --out FILE`, `?format=pdf`, and in the panel. Summary, fingerprint, findings by
   score, contribution bars and reasons for the 25 highest scores, state of the plugins. The same run gives the same
-  bytes. `pip install "phantom-core[pdf]"`; the DejaVu fonts are part of the package
+  bytes. Needs the extra `[pdf]`; the DejaVu fonts are part of the package
 - Docker image and lock file with the `[pdf]` extra; the smoke test in CI downloads a PDF
 
 ### Security

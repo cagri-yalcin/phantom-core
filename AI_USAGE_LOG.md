@@ -93,9 +93,10 @@ be read as a prompt written by the owner.
 | AIL-046 | "Every error carries an error code" | **Corrected** | 6,792 hostile requests: the errors of the framework did not, and some answers were a `500` |
 | AIL-047 | "An invalid record does not stop the analysis" | **Corrected** | 3,000 damaged files: 177 stopped it; and a user name could forge a log line |
 | AIL-048 | "Results are saved in one transaction, so an interruption does no harm" | **Corrected** | The program was killed before each of its SQL statements: a finished result became a failed one |
+| AIL-049 | "The README is checked by tests" | **Corrected** | A script typed all of it in a fresh clone: 6 commands failed; and an installed package did not start |
 
-**48 entries: 5 accepted, 43 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
-verification. 32 of the 43 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
+**49 entries: 5 accepted, 44 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
+verification. 33 of the 44 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
 that was broken on purpose. One (AIL-018) was found only by a human eye.
 
 ---
@@ -1092,3 +1093,22 @@ shown as failed. A run that learns also left a part of its observations behind, 
 **Test command and result.** `pytest tests/integration/test_killed.py tests/integration/test_keeping_data.py` → 22 passed, 1 skipped
 
 **Commit.** `6675186`
+
+---
+## AIL-049 · 2026-12-23 · phase 06 · The first five minutes
+
+**Instruction.** The owner: "devam" (go on), within the plan of a feature more every day. The AI chose what a reader does first.
+
+**Task.** Follow the README literally, in a fresh clone, and use the package without the clone.
+
+**Assumption of the AI.** The README is true, because twelve tests compare it with the code.
+
+**Verification.** `scripts/check_readme.py` typed 61 commands. Six failed: four looked into another database than the commands before them, one used an API key that the line above had revoked, one name was used twice. The tests compared numbers, names and paths, but
+nobody had typed the commands one after the other. Installed the ordinary way, the program did not start at all, because its configuration was only in the repository; every test and the container run inside a copy of it. And an error message sent people to a package
+on PyPI that has our name and belongs to somebody else.
+
+**Decision.** All corrected; the script runs in CI. Lesson: tests that live in the repository cannot see what only the repository provides.
+
+**Test command and result.** `python scripts/check_readme.py` → `{"ran": 71, "failed": 0, "not_run": 14}`
+
+**Commit.** `COMMIT049`

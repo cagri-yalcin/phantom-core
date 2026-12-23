@@ -1,6 +1,6 @@
 # TEST_REPORT: Phantom Core
 
-**Version:** 0.23.0
+**Version:** 0.24.0
 **Date:** 2026-12-23
 **Rule:** every number in this file is the real output of a command that was run. No unverified result is written here
 (`AI_GUIDELINES.md` section 5).
@@ -42,16 +42,16 @@ promtool test rules deploy/monitoring/alerts_test.yml   # alerts fire and stay q
 
 ```
 $ pytest
-776 passed, 7 skipped in 88.89s
+783 passed, 7 skipped in 79.66s
 ```
 
 | Marker | Tests | What they cover |
 |---|---:|---|
-| `unit` | 463 | Window semantics, import, `auth.log` adapter (29), risk, correlation, dependency boundaries, plugin contract, configuration, logging, consistent version, property tests (Hypothesis), documents = behaviour, benchmark generator, CSV formula injection, ATT&CK mapping and Navigator layer, AIT download script, PDF report (9), AI explanation and its check, threshold sensitivity (18), spread and slow attempts (10), triage hint (12), plugin tools (26), audit chain (25), rules in the configuration (60) |
+| `unit` | 470 | Window semantics, import, `auth.log` adapter (29), risk, correlation, dependency boundaries, plugin contract, configuration, logging, consistent version, property tests (Hypothesis), documents = behaviour, benchmark generator, CSV formula injection, ATT&CK mapping and Navigator layer, AIT download script, PDF report (9), AI explanation and its check, threshold sensitivity (18), spread and slow attempts (10), triage hint (12), plugin tools (26), audit chain (25), rules in the configuration (60), **use outside the repository (7)** |
 | `integration` | 282 | SQLite and PostgreSQL repository, REST API, CLI, web panel and source allow-list, Host allow-list (DNS rebinding), allow-list for settings, API keys and roles (43), PDF download, persistent state of jobs (5), explanation path, analyst decisions (7), evidence timeline and terminal safety (7), metrics (8), audit log (17), rules in the configuration (6), hostile files (28), error contract (16), **killed before every statement (6), keeping the data (16)** |
 | `e2e` | 7 | AC-1 … AC-6 and naming the cause when a setting changes |
 | `quality` | 24 | Detection quality: scenario library (4), quality at scale (6), place and measurement of thresholds (14) |
-| **Total** | **776** | |
+| **Total** | **783** | |
 
 ### Two databases (v0.16.0)
 
@@ -134,11 +134,24 @@ the database is opened again and checked.
 `python scripts/check_upgrade.py` lets each of the 19 earlier versions make a database (with a key and a decision, where the version knew
 them) and uses it with today's program: `19 versions, 0 failed`, and opening changed no stored row. It takes about 50 seconds and runs in CI.
 
+### The README, typed (v0.24.0)
+
+`python scripts/check_readme.py` clones the repository into an empty folder and runs every command of README in order; then it installs the
+package without the repository and uses it from another folder. It takes about 75 seconds.
+
+| | v0.23.0 | v0.24.0 |
+|---|---:|---:|
+| Commands of README that fail | 6 of 61 | 0 of 61 |
+| Steps with the installed package that fail | 7 of 10 | 0 of 10 |
+
+14 commands are left out, each with its reason (Docker, PostgreSQL and the long test runs have jobs of their own). It runs on Linux; the
+commands were not typed on Windows, where only the tests run.
+
 ### Static checks
 
 ```
 $ mypy
-Success: no issues found in 54 source files
+Success: no issues found in 55 source files
 
 $ ruff check src tests scripts
 All checks passed!

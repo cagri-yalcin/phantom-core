@@ -1,0 +1,184 @@
+# Phantom Core - default configuration
+# No threshold is fixed in code (REQUIREMENTS FR-3.5).
+# The canonical hash of this file is part of the run fingerprint (ARCHITECTURE,
+# section 11), except api, logging, storage and explain: they change no result.
+
+ruleset_version: "1.0.0"
+
+ingest:
+  # An event_type outside the contract is kept, not rejected (Q-3).
+  reject_unknown_event_type: false
+  timestamp_formats: ["%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ"]
+
+correlation:
+  window_seconds: 300
+  failed_login_threshold: 3
+  spray_distinct_actors: 5
+  spray_fleet_distinct_actors: 8
+  spray_fleet_distinct_assets: 2
+  # Fraction of failing actors that must also succeed on the same asset for a
+  # spray candidate to be treated as a shared terminal rather than an attack.
+  spray_benign_success_ratio: 0.6
+  # P-2: distinct assets reached by one actor within the lateral window.
+  lateral_distinct_assets: 3
+  lateral_window_seconds: 600
+  # Only assets this actor reached at most this often count as novel;
+  # habitual machines never contribute to lateral movement.
+  lateral_rare_max_accesses: 2
+  # P-6: volume over hours, as opposed to P-1's burst rate over minutes.
+  sustained_window_seconds: 7200
+  sustained_threshold: 15
+  # P-9: accounts that failed on one asset within the sustained window and did
+  # not get in afterwards. An ordinary day of the benchmark reaches 8.
+  slow_spray_distinct_actors: 12
+  stages:
+    recon_access: [login_failed]
+    access: [login_success]
+    post_access: [file_changed, error, privilege_change]
+
+risk:
+  tau: 45.0
+  volume_reference: 10
+  rate_reference_per_min: 10.0
+  recency_half_life_hours: 72
+  max_stages: 3
+  baseline:
+    # Opt-in. Enabled, scoring consults learned state and the baseline digest
+    # joins the run fingerprint, so a re-run after learning is honestly a
+    # different run rather than a silently different score (ADR-7).
+    enabled: false
+    scope: actor_asset
+  # Per-rule pattern prior (0-25). Severity is set per event by the source and a
+  # successful login is always severity 1, so rules built from successful
+  # logins would otherwise rank below a few mistyped passwords. P-1 is the
+  # contract rule and stays at 0, which keeps the published worked example.
+  rule_priors:
+    P-1: 0      # failed-login burst: as often a typo storm as an attack
+    P-2: 20     # lateral movement via novel assets: credentials already in use
+    P-3: 10     # spraying one asset
+    P-4: 25     # all three intrusion stages, in order
+    P-5: 5      # post-access activity burst
+    P-6: 10     # deliberate low-and-slow evasion
+    P-7: 15     # spraying spread across the fleet
+    P-8: 15     # one account tried on machine after machine
+    P-9: 15     # spraying slowed down to stay under P-3
+  weights:
+    severity_base: 25.0
+    rule_prior: 25.0
+    volume: 20.0
+    velocity: 15.0
+    asset_criticality: 10.0
+    chain_depth: 20.0
+    baseline_deviation: 10.0
+    recency_decay: 10.0
+  levels:
+    low: 20
+    medium: 40
+    high: 60
+    critical: 80
+
+assets:
+  default_criticality: 0.5
+  criticality:
+    LAB-01: 0.8
+    LAB-02: 0.5
+
+plugins:
+  enabled:
+    - failed_login_threshold
+    - post_access_activity
+    - sustained_pressure
+    - account_pressure
+    - slow_spray
+
+# Rules of your own, without Python (ADR-21). Remove the "#" to use one, give it
+# a prior under risk.rule_priors, and try it: phantom-core rules check FILE
+#
+# custom_rules:
+#   - id: C-1
+#     title: Admin login at night
+#     where:
+#       event_type: login_success
+#       actor: ["admin*", root]
+#       hours: "22:00-06:00"
+#       utc_offset: "+03:00"
+#     except:
+#       asset_id: "BACKUP-*"
+#   - id: C-2
+#     title: Files changed on several machines by one account
+#     where: {event_type: file_changed}
+#     group_by: [actor]
+#     distinct: {asset_id: 3}
+#     within_seconds: 600
+
+storage:
+  database_url: "sqlite:///phantom_core.db"
+
+api:
+  host: "127.0.0.1"
+  port: 8000
+  max_workers: 2
+  # The API and the web panel read event files only from these directories.
+  # Paths are resolved first, so "../" and outward symlinks are refused.
+  allowed_source_dirs:
+    - data
+  # API keys with roles (ADR-13): viewer reads results, analyst also starts
+  # analyses, admin also sends config_overrides. Off by default so the local,
+  # single-user setup keeps working unchanged; `serve` refuses to listen beyond
+  # loopback while it is off. Keys: `phantom-core keys create --name N --role R`.
+  auth:
+    enabled: false
+    max_failures_per_minute: 10
+  # Host names the API answers to. Anything else gets 400 HOST_NOT_ALLOWED,
+  # which is what defeats DNS rebinding against an API without authentication.
+  # Add the name or address you use when you serve on a LAN; "*" turns it off.
+  allowed_hosts:
+    - 127.0.0.1
+    - localhost
+    - "::1"
+  # Settings an API caller may change for one analysis (config_overrides),
+  # each with the [min, max] it must stay in; "*" is one path segment. Anything
+  # else is refused with 400 OVERRIDE_NOT_ALLOWED before the job is queued.
+  # Left out entirely, the API accepts no overrides. The CLI's --set is local
+  # and not limited.
+  allowed_overrides:
+    correlation.window_seconds: [10, 86400]
+    correlation.failed_login_threshold: [2, 1000]
+    correlation.spray_distinct_actors: [2, 1000]
+    correlation.spray_fleet_distinct_actors: [2, 1000]
+    correlation.spray_fleet_distinct_assets: [2, 1000]
+    correlation.spray_benign_success_ratio: [0, 1]
+    correlation.lateral_distinct_assets: [2, 1000]
+    correlation.lateral_window_seconds: [10, 86400]
+    correlation.lateral_rare_max_accesses: [1, 1000]
+    correlation.sustained_window_seconds: [60, 604800]
+    correlation.sustained_threshold: [2, 100000]
+    correlation.slow_spray_distinct_actors: [2, 1000]
+    correlation.post_access_threshold: [1, 1000]
+    correlation.post_access_min_severity: [0, 4]
+    risk.tau: [1, 1000]
+    risk.volume_reference: [1, 100000]
+    risk.rate_reference_per_min: [0.1, 10000]
+    risk.recency_half_life_hours: [1, 8760]
+    risk.max_stages: [2, 10]
+    risk.rule_priors.*: [0, 25]
+    risk.weights.*: [0, 100]
+    risk.levels.*: [0, 100]
+    assets.default_criticality: [0, 1]
+    assets.criticality.*: [0, 1]
+
+# AI-assisted explanation of a finding (ADR-14). Off by default; without it the
+# explanation endpoint returns a deterministic, rule-based text. The model must
+# run on this machine: the endpoint is refused unless it is a loopback address,
+# and redirects are not followed. Any server with Ollama's /api/generate works.
+# Never part of the score or the fingerprint.
+explain:
+  enabled: false
+  endpoint: "http://127.0.0.1:11434"
+  model: "llama3.1"
+  # Without a graphics card an 8-billion-parameter model took 40-100 s an answer.
+  timeout_seconds: 180
+
+logging:
+  level: "INFO"
+  format: "json"

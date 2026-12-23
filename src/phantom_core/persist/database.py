@@ -165,7 +165,7 @@ class PostgresDatabase:
             from psycopg.rows import dict_row
         except ImportError as exc:
             raise ConfigurationError(
-                'PostgreSQL needs an extra package: pip install -e ".[postgres]"'
+                'PostgreSQL needs an extra package: pip install "psycopg[binary]"'
             ) from exc
         self._psycopg: Any = psycopg
         self._row_factory: Any = dict_row

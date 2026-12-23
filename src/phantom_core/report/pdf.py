@@ -12,7 +12,7 @@ reportlab's paragraph markup is not inert: ``<img src="...">`` reads a file
 from disk into the document and ``<a href>`` writes a live link. Unescaped, an
 event file could make the report embed a file from the analyst's machine.
 
-reportlab is an optional dependency: ``pip install "phantom-core[pdf]"``. The
+reportlab is an optional dependency, the extra ``[pdf]``. The
 fonts are bundled (DejaVu, see ``fonts/LICENSE-DejaVu.txt``) because the PDF
 base fonts cover Western European letters only, and an actor name may hold any.
 """
@@ -70,7 +70,7 @@ def _require_reportlab() -> None:
         import reportlab  # noqa: F401
     except ImportError:  # pragma: no cover - exercised only without the extra
         raise UnsupportedFormatError(
-            "the pdf report needs reportlab: pip install \"phantom-core[pdf]\""
+            "the pdf report needs reportlab: pip install reportlab"
         ) from None
 
 

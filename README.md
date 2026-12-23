@@ -13,7 +13,7 @@ results through a REST API and a web panel.
 
 | | |
 |---|---|
-| **Tests** | 776 passing · 94% line coverage |
+| **Tests** | 783 passing · 94% line coverage |
 | **Speed** | 100,000 events in about 7 s (limit 60 s) · 3.2 false alarms on average in 100k events (0-9) |
 | **Detection quality** | At scale (100k events, 20 seeds): 4 of 4 planted attacks found with every seed, mean precision 0.68 (0.40-1.00) · F1 1.000 on our own 18 scenarios, which is the ceiling of that library ([limitation 4](#known-limitations)) |
 | **Static analysis** | `mypy --strict` clean · `ruff` clean |
@@ -98,12 +98,19 @@ The reason for the score, from the report itself:
 | `recency_decay` | −0.13 | The evidence is 0.97 hours old |
 | **Score** | **55.46** | `100 · (1 − e^(−36.40/45))` → `medium` |
 
+`--db` names the database; without it, `phantom_core.db` in the current folder is used. Installed with
+`pip install .`, the command works from any folder: outside this repository it uses the configuration
+inside the package, which `phantom-core config` prints.
+
+> **Do not run `pip install phantom-core`.** This project is not on PyPI. The package with that name there belongs
+> to somebody else, has nothing to do with this one, and would take its place.
+
 ### Other commands
 
 ```bash
 phantom-core plugins                              # the rules that were discovered
 phantom-core plugins check slow_spray             # does a rule keep the contract?
-phantom-core plugins new error_storm              # an installable skeleton for a new rule
+phantom-core plugins new night_shift              # an installable skeleton for a new rule
 phantom-core --db phantom.db runs                 # history of runs
 phantom-core --db phantom.db runs prune --older-than 90   # let old runs go; --dry-run only says which
 phantom-core --db phantom.db db backup copy.db    # a checked copy, also while the service runs
@@ -290,7 +297,7 @@ order of time: password guessing is a dense row of dots on one lane, lateral mov
 a staircase from lane to lane. On the command line:
 
 ```bash
-phantom-core evidence RUN_ID [FINDING_ID]     # default: the highest-scoring finding
+phantom-core --db phantom.db evidence RUN_ID [FINDING_ID]     # default: the highest-scoring finding
 ```
 
 ### A hint for triage: a typing mistake? (ADR-17)
@@ -330,10 +337,10 @@ Whoever looks at a finding can call it a real threat or a false alarm: **Analyst
 decision** in the panel, `…/decisions` in the API, or on the command line:
 
 ```bash
-phantom-core triage list RUN_ID
-phantom-core triage set RUN_ID FINDING_ID false_positive --note "backup account"
-phantom-core triage history RUN_ID FINDING_ID
-phantom-core triage summary          # per rule, how many were real
+phantom-core --db phantom.db triage list RUN_ID
+phantom-core --db phantom.db triage set RUN_ID FINDING_ID false_positive --note "backup account"
+phantom-core --db phantom.db triage history RUN_ID FINDING_ID
+phantom-core --db phantom.db triage summary          # per rule, how many were real
 ```
 
 - A decision does not change the score, the fingerprint or the reports, and it does not
@@ -388,9 +395,9 @@ request needs a key and the role of the key decides what is allowed.
 ```bash
 phantom-core --db phantom.db keys create --name "SOC team" --role analyst   # the key is shown once
 phantom-core --db phantom.db keys list                                      # id, name, role; never the secret
-phantom-core --db phantom.db keys revoke 7c1cf552d8a4                       # invalid at once
 phantom-core --db phantom.db serve --auth
 curl -H "Authorization: Bearer pck_…" 127.0.0.1:8000/api/v1/runs
+phantom-core --db phantom.db keys revoke 7c1cf552d8a4                       # invalid at once
 ```
 
 - Why changing settings needs `admin`: an analyst who can move a threshold can make a finding
@@ -684,8 +691,8 @@ Full diagrams, the data model, the schema, details of the algorithms and twenty-
 ## Tests
 
 ```bash
-pytest                                      # 783 tests (7 of them need PostgreSQL and are skipped without it)
-pytest -m unit                              # 463 (Hypothesis property tests included)
+pytest                                      # 790 tests (7 of them need PostgreSQL and are skipped without it)
+pytest -m unit                              # 470 (Hypothesis property tests included)
 pytest -m integration                       # 289
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 24 (scenario library, quality at scale, thresholds)
@@ -694,6 +701,7 @@ pytest --cov=phantom_core --cov-fail-under=85
 mypy && ruff check src tests scripts
 python scripts/risk_scale_check.py          # checks the risk scale without the engine
 python scripts/check_upgrade.py             # databases of all earlier versions (needs the git history)
+python scripts/check_readme.py              # clones this repository and types every command of this file
 ```
 
 Three kinds of test are worth describing:
@@ -724,7 +732,7 @@ development: [TEST_REPORT.md](TEST_REPORT.md).
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-22 |
 | [ROADMAP.md](ROADMAP.md) | Phases, state, own contributions, known gaps |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | Rules for the AI, project context, constraints |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 48 entries, **43 of them a rejection or a correction**, each tied to a real commit |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 49 entries, **44 of them a rejection or a correction**, each tied to a real commit |
 | [docs/THRESHOLDS.md](docs/THRESHOLDS.md) | The measured reason for every detection threshold; generated from code |
 | [TEST_REPORT.md](TEST_REPORT.md) | Commands, environment, real results, limits |
 | [SECURITY.md](SECURITY.md) | Scope, data policy, input safety |

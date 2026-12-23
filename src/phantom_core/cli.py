@@ -5,6 +5,7 @@ Subcommands:
 ``analyze``   run the pipeline over a file and write a report
 ``runs``      list stored runs, delete or prune them
 ``db``        check the database, save a copy of it
+``config``    print the configuration that is used
 ``diff``      compare two runs and attribute the difference
 ``plugins``   list discovered plugins
 ``rules``     check the rules written in the configuration, on data if given
@@ -28,7 +29,12 @@ from pathlib import Path
 from typing import TextIO
 
 from phantom_core import CODE_VERSION
-from phantom_core.config import apply_overrides, load_config
+from phantom_core.config import (
+    DEFAULT_CONFIG_PATH,
+    SHIPPED_CONFIG_PATH,
+    apply_overrides,
+    load_config,
+)
 from phantom_core.core.engine import AnalysisEngine
 from phantom_core.correlate.graph import reference_time_of
 from phantom_core.domain.audit import Anchor, from_line, to_line, verify_chain
@@ -112,6 +118,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "(default: PHANTOM_CORE_DB, then storage.database_url in the config)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("config", help="print the configuration that is used without --config")
 
     analyze = sub.add_parser("analyze", help="run an analysis over an event file")
     analyze.add_argument("path", type=Path, help="input file")
@@ -802,6 +810,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         configure_logging(settings)
         args.db = database_target(args.db, os.environ.get("PHANTOM_CORE_DB"), settings)
 
+        if args.command == "config":
+            path = DEFAULT_CONFIG_PATH if DEFAULT_CONFIG_PATH.exists() else SHIPPED_CONFIG_PATH
+            print(path.read_text(encoding="utf-8"), end="")
+            return EXIT_OK
         if args.command == "analyze":
             return _cmd_analyze(args, settings)
         if args.command == "runs":
@@ -829,7 +841,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "explain":
             return _cmd_explain(args, settings)
     except PhantomCoreError as exc:
-        _say(f"{exc.error_code}: {exc}", file=sys.stderr)
+        # Most often the run is fine and the database is another one.
+        where = ""
+        if isinstance(exc, RunNotFoundError):
+            where = f" (looked in {open_database(args.db).label}; --db names another)"
+        _say(f"{exc.error_code}: {exc}{where}", file=sys.stderr)
         return EXIT_ERROR
     except KeyboardInterrupt:  # pragma: no cover
         return EXIT_ERROR

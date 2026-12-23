@@ -154,6 +154,7 @@ The guide does not ask for these. They were added for the parts of the score tab
 | EK-28 | Hostile input on purpose: 7,000 requests to the API and thousands of damaged files, on both databases, in CI | It found that one character in a user name could stop or forge an analysis | 06 ✅ |
 | EK-29 | The audit log and the rules in the panel; the panel is used by a script in a real browser on every push | A feature that only the command line shows is not seen; until now no test had clicked a button of the panel | 06 ✅ |
 | EK-30 | Keeping the data: killed before every SQL statement, databases of all 19 earlier versions opened, `db check`, `db backup`, `runs prune` (ADR-22) | None of it had been measured; a finished result could turn into a failed one | 06 ✅ |
+| EK-31 | Every command of the README typed in a fresh clone, and the installed package used from an empty folder, on every push | The first five minutes of a reader had never been tested: 6 commands failed, and an installed package did not start at all | 06 ✅ |
 
 ---
 
@@ -184,6 +185,7 @@ The guide does not ask for these. They were added for the parts of the score tab
 | v0.21.0 | Hostile input: three ways to stop or forge an analysis closed | 23 December ✅ |
 | v0.22.0 | Audit log and rules in the panel | 23 December ✅ |
 | v0.23.0 | Keeping the data: power cuts, updates, backups, deletion | 23 December ✅ |
+| v0.24.0 | The first five minutes: README and installation, typed literally | 23 December ✅ |
 | v1.0.0 | Delivery: documents, PDF report, demo | 3 January ⬜ |
 
 **Note on the calendar.** Phases 01-05 were done earlier than planned. The goal is not to finish early; it is to **spend the remaining
