@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 
 from phantom_core.domain.models import (
+    KNOWN_EVENT_TYPES,
     SEVERITY_MAX,
     SEVERITY_MIN,
     UNKNOWN_EVENT_TYPE,
@@ -35,10 +36,6 @@ REQUIRED_FIELDS = (
 
 #: Event types named in the data contract. Anything else is kept and reported
 #: as ``unknown`` rather than rejected, unless configuration says otherwise (Q-3).
-KNOWN_EVENT_TYPES = frozenset(
-    {"login_failed", "login_success", "file_changed", "error", "privilege_change"}
-)
-
 
 def _parse_timestamp(value: str) -> datetime:
     """Parse an ISO 8601 timestamp and return it in UTC.

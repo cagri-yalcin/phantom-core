@@ -1,6 +1,6 @@
 # TEST_REPORT: Phantom Core
 
-**Version:** 0.19.0
+**Version:** 0.20.0
 **Date:** 2026-12-23
 **Rule:** every number in this file is the real output of a command that was run. No unverified result is written here
 (`AI_GUIDELINES.md` section 5).
@@ -42,20 +42,20 @@ promtool test rules deploy/monitoring/alerts_test.yml   # alerts fire and stay q
 
 ```
 $ pytest
-643 passed, 6 skipped in 90.33s
+710 passed, 6 skipped in 57.09s
 ```
 
 | Marker | Tests | What they cover |
 |---|---:|---|
-| `unit` | 402 | Window semantics, import, `auth.log` adapter (29), risk, correlation, dependency boundaries, plugin contract, configuration, logging, consistent version, property tests (Hypothesis), documents = behaviour, benchmark generator, CSV formula injection, ATT&CK mapping and Navigator layer, AIT download script, PDF report (9), AI explanation and its check, threshold sensitivity (18), spread and slow attempts (10), triage hint (12), plugin tools (26), **audit chain (25)** |
-| `integration` | 210 | SQLite and PostgreSQL repository, REST API, CLI, web panel and source allow-list, Host allow-list (DNS rebinding), allow-list for settings, API keys and roles (43), PDF download, persistent state of jobs (5), explanation path, analyst decisions (7), evidence timeline and terminal safety (7), metrics (8), **audit log (17)** |
+| `unit` | 463 | Window semantics, import, `auth.log` adapter (29), risk, correlation, dependency boundaries, plugin contract, configuration, logging, consistent version, property tests (Hypothesis), documents = behaviour, benchmark generator, CSV formula injection, ATT&CK mapping and Navigator layer, AIT download script, PDF report (9), AI explanation and its check, threshold sensitivity (18), spread and slow attempts (10), triage hint (12), plugin tools (26), audit chain (25), **rules in the configuration (60)** |
+| `integration` | 216 | SQLite and PostgreSQL repository, REST API, CLI, web panel and source allow-list, Host allow-list (DNS rebinding), allow-list for settings, API keys and roles (43), PDF download, persistent state of jobs (5), explanation path, analyst decisions (7), evidence timeline and terminal safety (7), metrics (8), audit log (17), **rules in the configuration (6)** |
 | `e2e` | 7 | AC-1 … AC-6 and naming the cause when a setting changes |
 | `quality` | 24 | Detection quality: scenario library (4), quality at scale (6), place and measurement of thresholds (14) |
-| **Total** | **643** | |
+| **Total** | **710** | |
 
 ### Two databases (v0.16.0)
 
-When `PHANTOM_TEST_POSTGRES` points to a server, the same integration and acceptance tests run on PostgreSQL 16: **223 tests pass** (210 + 6 that need PostgreSQL + 7 e2e).
+When `PHANTOM_TEST_POSTGRES` points to a server, the same integration and acceptance tests run on PostgreSQL 16: **229 tests pass** (216 + 6 that need PostgreSQL + 7 e2e).
 Without a server, 6 tests are skipped. The protections were tried by breaking them one at a time:
 
 | Broken | Result |
@@ -87,11 +87,17 @@ The protections were broken one at a time; each time a test turned red:
 | Entry written without the write lock | 1 |
 | No admin check on the two paths | 1 |
 
+### Rules in the configuration (v0.20.0)
+
+P-1 and P-6 written in the vocabulary give the same evidence as in Python on 150 random sets of events. One rule over 100,000 events takes
+about 0.2 s. The code was broken in six places (the end of a night, the local time, unknown keys, the version, `except`, the hook in
+`PluginManager`); each time at least one test turned red.
+
 ### Static checks
 
 ```
 $ mypy
-Success: no issues found in 53 source files
+Success: no issues found in 54 source files
 
 $ ruff check src tests scripts
 All checks passed!
@@ -102,10 +108,10 @@ All checks passed!
 ### Coverage
 
 ```
-TOTAL                                                         3973    197   1024    117    93%
+TOTAL                                                         4256    199   1132    119    94%
 ```
 
-Line coverage is **93%**; the threshold of NFR-6 is 85%, enforced in CI with `--cov-fail-under=85`.
+Line coverage is **94%**; the threshold of NFR-6 is 85%, enforced in CI with `--cov-fail-under=85`.
 
 The modules with the lowest coverage, and why:
 

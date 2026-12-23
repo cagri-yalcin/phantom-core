@@ -219,3 +219,28 @@ def test_the_delivery_page_points_at_things_that_exist() -> None:
     named = re.findall(r"`(test_acceptance_\w+)`", text)
     assert len(named) == 6
     assert [name for name in named if f"def {name}(" not in acceptance] == []
+
+
+def test_the_counts_of_tests_agree_everywhere() -> None:
+    """README gives them twice and TEST_REPORT once more (AIL-045)."""
+    report = (ROOT / "TEST_REPORT.md").read_text(encoding="utf-8")
+    table = {
+        name: int(number)
+        for name, number in re.findall(
+            r"^\| `(unit|integration|e2e|quality)` \| (\d+) \|", report, re.M
+        )
+    }
+    total = re.search(r"\| \*\*Total\*\* \| \*\*(\d+)\*\*", report)
+    ran = re.search(r"^(\d+) passed, (\d+) skipped", report, re.M)
+    assert total and ran
+    assert sum(table.values()) == int(total.group(1)) == int(ran.group(1))
+
+    skipped = int(ran.group(2))
+    headline = re.search(r"\*\*Tests\*\* \| (\d+) passing", README)
+    everything = re.search(r"^pytest +# (\d+) tests", README, re.M)
+    assert headline and everything
+    assert int(headline.group(1)) == int(ran.group(1))
+    assert int(everything.group(1)) == int(ran.group(1)) + skipped
+    listed = dict(re.findall(r"^pytest -m (\w+)(?: -s)? +# (\d+)", README, re.M))
+    table["integration"] += skipped
+    assert {name: int(number) for name, number in listed.items()} == table

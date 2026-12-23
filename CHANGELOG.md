@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.20.0] - 2026-12-23
+
+### Added
+- **Rules without Python (EK-27, ADR-21):** `custom_rules` in the configuration, with patterns, exceptions, groups,
+  counts or different values, windows, hours and days. Every rule runs as a plugin of its own and is part of the
+  fingerprint. A mistake is an error that names the rule
+- `rules check [FILE]`: is every rule well written, and what does it find in this file?
+
+### Fixed
+- The numbers of tests in the README section "Tests" were older than the ones above them; a test compares them now
+
 ## [0.19.0] - 2026-12-23
 
 ### Added

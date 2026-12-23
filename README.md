@@ -13,7 +13,7 @@ results through a REST API and a web panel.
 
 | | |
 |---|---|
-| **Tests** | 643 passing · 93% line coverage |
+| **Tests** | 710 passing · 94% line coverage |
 | **Speed** | 100,000 events in about 7 s (limit 60 s) · 3.2 false alarms on average in 100k events (0-9) |
 | **Detection quality** | At scale (100k events, 20 seeds): 4 of 4 planted attacks found with every seed, mean precision 0.68 (0.40-1.00) · F1 1.000 on our own 18 scenarios, which is the ceiling of that library ([limitation 4](#known-limitations)) |
 | **Static analysis** | `mypy --strict` clean · `ruff` clean |
@@ -556,7 +556,43 @@ the [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) (format
 names the rules and findings. The file is named after the fingerprint; the same data and settings
 give the same file, byte for byte.
 
-### Adding a rule
+### Adding a rule without Python (ADR-21)
+
+Write it into the configuration. This one finds administrators who log in at night, Istanbul time:
+
+```yaml
+custom_rules:
+  - id: C-1
+    title: Admin login at night
+    where:
+      event_type: login_success
+      actor: ["admin*", root]
+      hours: "22:00-06:00"
+      utc_offset: "+03:00"
+    except:
+      asset_id: "BACKUP-*"
+```
+
+| Key | Meaning |
+|---|---|
+| `where`, `except` | `event_type`, `actor`, `asset_id`, `source` (texts or patterns with `*`), `min_severity`, `hours`, `days`. All parts have to hold |
+| `group_by` | Events are counted per these fields; default `[actor, asset_id]` |
+| `at_least` or `distinct` | So many events (default 1), or so many different values, as `{asset_id: 3}` |
+| `within_seconds` | The window; default 3600 |
+
+```bash
+phantom-core --config my.yaml rules check data/samples/demo.json   # well written? what does it find here?
+```
+
+- **A mistake is an error, never silence.** `event_typ` or an event type that does not exist stops the
+  start and names the rule. A rule that quietly matches nothing looks like a quiet network.
+- Each rule runs as a plugin of its own: isolated, scored with its reasons
+  (`risk.rule_priors.C-1`), and part of the fingerprint, because it is part of the configuration.
+- P-1 and P-6, written this way, give exactly the findings of their Python versions on 150 random sets
+  of events. What needs more than counting, such as an order of steps, stays Python.
+- The API does not accept rules from a caller.
+
+### Adding a rule in Python
 
 One file and one line of configuration. Lines changed in the core when P-6, P-8 and P-9 were added:
 **zero**.
@@ -616,17 +652,17 @@ CI run installs a real package with these three commands and checks that nothing
 Dependencies point **inwards**. `domain` and `core` import no adapter module; that is not a habit but a
 rule enforced by `tests/unit/test_dependency_boundaries.py`.
 
-Full diagrams, the data model, the schema, details of the algorithms and twenty architecture decisions
-(ADR-1 … ADR-20) are in [ARCHITECTURE.md](ARCHITECTURE.md).
+Full diagrams, the data model, the schema, details of the algorithms and twenty-one architecture decisions
+(ADR-1 … ADR-21) are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Tests
 
 ```bash
-pytest                                      # 607 tests (6 of them need PostgreSQL and are skipped without it)
-pytest -m unit                              # 377 (Hypothesis property tests included)
-pytest -m integration                       # 199
+pytest                                      # 716 tests (6 of them need PostgreSQL and are skipped without it)
+pytest -m unit                              # 463 (Hypothesis property tests included)
+pytest -m integration                       # 222
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 24 (scenario library, quality at scale, thresholds)
 python scripts/benchmark.py --events 100000 # NFR-3: time, true and false alarms
@@ -660,10 +696,10 @@ development: [TEST_REPORT.md](TEST_REPORT.md).
 |---|---|
 | [DELIVERY.md](DELIVERY.md) | **Start here:** every item of the challenge guide and where its evidence is |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | User scenarios, FR/NFR, acceptance criteria, out of scope |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-20 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-21 |
 | [ROADMAP.md](ROADMAP.md) | Phases, state, own contributions, known gaps |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | Rules for the AI, project context, constraints |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 44 entries, **39 of them a rejection or a correction**, each tied to a real commit |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 45 entries, **40 of them a rejection or a correction**, each tied to a real commit |
 | [docs/THRESHOLDS.md](docs/THRESHOLDS.md) | The measured reason for every detection threshold; generated from code |
 | [TEST_REPORT.md](TEST_REPORT.md) | Commands, environment, real results, limits |
 | [SECURITY.md](SECURITY.md) | Scope, data policy, input safety |

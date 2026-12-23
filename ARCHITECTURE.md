@@ -625,6 +625,8 @@ class AnalysisPlugin(Protocol):
 5. **Isolated:** an exception in a plugin does not bring down the caller; `PluginManager` catches it and writes `failed` to `plugin_runs`.
 6. **Independent of the core:** a plugin imports only `domain` and `ports`.
 
+Rules without Python: section 13.11.
+
 **Discovery.** Modules under `plugins/` are scanned and the entry point group `phantom_core.plugins` is read; the active plugins are selected from the list in
 `config/default.yaml`. Adding a plugin is one file and one line of configuration. The core does not change (US-06).
 
@@ -1051,6 +1053,30 @@ head kept elsewhere shows both. That is why each new head goes to the service lo
 
 ---
 
+## 13.11 Rules in the configuration (v0.20.0)
+
+### ADR-21: simple rules are written down, not programmed
+
+**Context.** A plugin is one Python file (US-06), but the person who knows that nobody logs in to the backup server at night is often not the one who writes Python. The guide's idea of a platform that is extended without changing the core
+stops at that border.
+
+**Options.** (a) Only Python plugins; (b) expressions in a text, evaluated at run time; (c) Sigma rules; (d) a small fixed vocabulary in the configuration.
+
+**Decision.** (d). (b) means `eval` or a language of our own, with its own holes. (c) is the standard for log *fields*, but the data contract has seven of them and none of Sigma's log sources; most rules could not be mapped, and those that can fit
+into (d) as well. The built-in rules mostly say "so many events, or so many different values, per group and window", and that is what the vocabulary says.
+
+- **Each rule is a plugin.** `PluginManager` makes one `DeclaredPlugin` per rule. Isolation, contract check, scoring and storage are the ones that exist; `core`, `correlate`, `risk` and `persist` did not change.
+- **No second switch.** A rule that is written down runs. A rule that is written down and quietly not enabled would be the worse surprise.
+- **Strict reading.** Unknown keys, impossible event types, a misspelt section name and a night without `utc_offset` (whose night? compare ADR-12) are errors, all in one message. The server does not start with a broken rule.
+- **The rules are configuration,** so the fingerprint covers them; the version of a rule is the digest of its content.
+- **Ids start with `C-`.** A rule cannot take the place of P-1.
+
+**Verification.** P-1 and P-6 were written in the vocabulary and compared with their Python versions on random events (Hypothesis): the same evidence every time.
+
+**Known limit.** No order of steps, no comparison between groups, no ATT&CK label. `except` with several parts holds only when all of them do. Offsets are fixed; daylight saving time is not followed.
+
+---
+
 ## 14. Summary of decisions
 
 | ADR | Decision | Rejected | Main reason |
@@ -1075,3 +1101,4 @@ head kept elsewhere shows both. That is why each new head goes to the service lo
 | ADR-18 | Shared SQL + a small `Database` interface; SQLite by default, PostgreSQL as an option | A second copy of the repository; an ORM | Copies drift apart; an ORM rewrites SQL that works |
 | ADR-19 | `/metrics` in the Prometheus format, written here; no event data in labels; tested alerts | Sending measurements out; a run-time dependency | No outgoing traffic; the content of logs must not reach the monitoring |
 | ADR-20 | Audit log as a chain of digests, written in the transaction of the change; anchors kept elsewhere show a cut or a new chain | Service log only; a plain table; signatures or a second service | A row somebody edited has to show; a signing key on the same machine would not add much |
+| ADR-21 | Simple rules in the configuration with a small fixed vocabulary; each runs as a plugin | Only Python; evaluated expressions; Sigma | The people who know what is unusual do not always program; a text that is evaluated is an attack surface |

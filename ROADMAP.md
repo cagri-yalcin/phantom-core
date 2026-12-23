@@ -150,6 +150,7 @@ The guide does not ask for these. They were added for the parts of the score tab
 | EK-24 | The AI explanation tried with three real models on GitHub's machine; the answers became test data | A scripted server only tests what we imagined; real models found three mistakes | 06 ✅ |
 | EK-25 | Metrics for Prometheus, six tested alerts, a Grafana dashboard; no event data in labels (ADR-19) | A queue that stops or a source that changes its format is silent; now somebody is told | 06 ✅ |
 | EK-26 | Audit log as a chain of digests: who did what, and a check that names the first entry that was changed (ADR-20) | Roles said who may do something, nothing said who did; a log that can be edited unnoticed proves little | 06 ✅ |
+| EK-27 | Rules without Python: a small vocabulary in the configuration, `rules check` tries them on data (ADR-21) | The person who knows what is unusual does not always program | 06 ✅ |
 
 ---
 
@@ -176,6 +177,7 @@ The guide does not ask for these. They were added for the parts of the score tab
 | v0.11.0 – v0.17.0 | Decisions, timeline, sensitivity, P-8 and P-9, triage hint, PostgreSQL, real models | 22 December ✅ |
 | v0.18.0 | Metrics and alerts; everything in English | 23 December ✅ |
 | v0.19.0 | Audit log | 23 December ✅ |
+| v0.20.0 | Rules without Python | 23 December ✅ |
 | v1.0.0 | Delivery: documents, PDF report, demo | 3 January ⬜ |
 
 **Note on the calendar.** Phases 01-05 were done earlier than planned. The goal is not to finish early; it is to **spend the remaining

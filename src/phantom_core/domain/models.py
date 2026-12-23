@@ -24,6 +24,12 @@ SEVERITY_MAX = 4
 UNKNOWN_EVENT_TYPE = "unknown"
 
 
+#: The event types of the data contract.
+KNOWN_EVENT_TYPES = frozenset(
+    {"login_failed", "login_success", "file_changed", "error", "privilege_change"}
+)
+
+
 class Stage(str, Enum):
     """Position of an event within an intrusion, as configured."""
 

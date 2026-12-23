@@ -91,6 +91,26 @@ plugins:
     - account_pressure
     - slow_spray
 
+# Rules of your own, without Python (ADR-21). Remove the "#" to use one, give it
+# a prior under risk.rule_priors, and try it: phantom-core rules check FILE
+#
+# custom_rules:
+#   - id: C-1
+#     title: Admin login at night
+#     where:
+#       event_type: login_success
+#       actor: ["admin*", root]
+#       hours: "22:00-06:00"
+#       utc_offset: "+03:00"
+#     except:
+#       asset_id: "BACKUP-*"
+#   - id: C-2
+#     title: Files changed on several machines by one account
+#     where: {event_type: file_changed}
+#     group_by: [actor]
+#     distinct: {asset_id: 3}
+#     within_seconds: 600
+
 storage:
   database_url: "sqlite:///phantom_core.db"
 

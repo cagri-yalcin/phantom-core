@@ -59,6 +59,7 @@ from phantom_core.persist import (
     open_audit_log,
     open_repository,
 )
+from phantom_core.plugins.declared import declared_plugins
 from phantom_core.report.attack import techniques_for
 from phantom_core.report.hints import hints_for
 from phantom_core.report.writers import writer_for
@@ -126,6 +127,8 @@ def create_app(
     allowed_hosts: Iterable[str] | None = None,
     auth_enabled: bool | None = None,
 ) -> FastAPI:
+    # Read once now: a rule with a mistake stops the start, not every analysis.
+    declared = declared_plugins(settings)
     repository = open_repository(database)
     repository.initialise()
 
@@ -780,6 +783,15 @@ def create_app(
                     "rule_ids": list(getattr(factory, "rule_ids", ())),
                 }
                 for plugin_id, factory in sorted(registry.items())
+            ]
+            + [
+                {
+                    "plugin_id": rule.plugin_id,
+                    "version": rule.version,
+                    "rule_ids": list(rule.rule_ids),
+                    "title": rule.rule.title,
+                }
+                for rule in declared
             ]
         }
 

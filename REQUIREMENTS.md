@@ -109,6 +109,7 @@ cause of the difference (data hash, configuration hash, rule set version).
 - FR-2.4 Every finding carries its list of source `event_id`s.
 - FR-2.5 Conformance suite: every plugin must pass tests for determinism, not changing the core, keeping
   evidence ids, and empty input.
+- FR-2.6 (v0.20.0) A simple rule can be written in the configuration without Python; a mistake in it is an error.
 
 ### FR-3: correlation
 - FR-3.1 **Minimum rule (contract):** ≥3 `login_failed` within 5 minutes for the same `actor` + `asset_id`

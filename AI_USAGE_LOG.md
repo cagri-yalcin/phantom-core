@@ -89,9 +89,10 @@ be read as a prompt written by the owner.
 | AIL-042 | A file of which nothing could be read counted as a clean result | **Corrected** | A test for the metrics expected a failed job and saw a completed one |
 | AIL-043 | "Translating the project changes text, not behaviour" | **Corrected** | The check of explanations works on words; rewritten and tried again with three real models |
 | AIL-044 | "A chain of digests shows any change to the log" | **Corrected** | A test cut off the end and another computed the chain anew: both passed as intact |
+| AIL-045 | "The numbers in the documents agree, because tests check them" | **Corrected** | While adding tests, README was found to give two different totals |
 
-**44 entries: 5 accepted, 39 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
-verification. 29 of the 39 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
+**45 entries: 5 accepted, 40 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
+verification. 29 of the 40 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
 that was broken on purpose. One (AIL-018) was found only by a human eye.
 
 ---
@@ -1017,5 +1018,22 @@ noisy; it was not changed, because the rule of the guide says 3.
 **Decision.** The check takes an *anchor*, an earlier head kept outside the database, and every new head is written to the service log. The limit is a test (`test_a_cut_end_and_a_new_chain_need_the_anchor`) and is stated in README, SECURITY and ADR-20, so nobody takes the chain for a protection.
 
 **Test command and result.** `pytest tests/unit/test_audit_chain.py tests/integration/test_audit.py` → 42 passed
+
+**Commit.** `18c8371`
+
+---
+## AIL-045 · 2026-12-23 · phase 06 · Two totals in one document
+
+**Instruction.** The owner: every day a feature more until 3 January.
+
+**Task.** Rules that are written in the configuration and not in Python (EK-27, ADR-21).
+
+**Assumption of the AI.** The numbers in the documents agree with each other, because tests compare the documents with the code.
+
+**Verification.** While the new counts were entered, README showed 643 tests at the top and 607 in its section "Tests", with older numbers for two markers as well. The tests for the documents compared examples, rules, settings and paths, but no count of tests, and v0.19.0 was published that way.
+
+**Decision.** The numbers were corrected, and `test_the_counts_of_tests_agree_everywhere` compares README and TEST_REPORT with each other and the table with its own sum. Whether the numbers are the real ones is still checked by hand at every release: a test cannot count the run it is part of.
+
+**Test command and result.** `pytest tests/unit/test_declared_rules.py tests/integration/test_declared_rules.py tests/unit/test_docs_match_behaviour.py` → 78 passed
 
 **Commit.** the commit that contains this entry

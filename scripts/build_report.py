@@ -293,7 +293,7 @@ def build() -> Path:
             "inside the process (ADR-3: Redis/Celery would break the installation requirement). "
             "<font name='Mono'>/metrics</font>, six tested alerts and a Grafana dashboard tell the "
             "operator how the service is doing; no value from an event file becomes a label (ADR-19). "
-            "An audit log records who did what as a chain of digests (ADR-20). All twenty decisions are in ARCHITECTURE.md with the option that was rejected.",
+            "An audit log records who did what as a chain of digests (ADR-20), and simple rules are written in the configuration without Python (ADR-21). All decisions are in ARCHITECTURE.md with the option that was rejected.",
             s["body"],
         ),
     ]

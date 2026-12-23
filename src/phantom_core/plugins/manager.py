@@ -20,6 +20,7 @@ from collections.abc import Mapping, Sequence
 from phantom_core.domain.errors import ConfigurationError
 from phantom_core.domain.models import Event, Finding, PluginRun, PluginStatus
 from phantom_core.observability.logging import get_logger
+from phantom_core.plugins.declared import declared_plugins
 from phantom_core.ports import AnalysisContext, AnalysisPlugin
 
 ENTRY_POINT_GROUP = "phantom_core.plugins"
@@ -113,6 +114,11 @@ class PluginManager:
                 f"unknown plugin id(s): {', '.join(sorted(unknown))}; "
                 f"available: {', '.join(self.available)}"
             )
+        # Rules written in the configuration need no second switch: a rule that
+        # is written down and silently not used would be the worse surprise.
+        for declared in declared_plugins(settings):
+            declared.configure(settings)
+            selected.append(declared)
         return tuple(selected)
 
     def run_all(

@@ -6,6 +6,7 @@ Subcommands:
 ``runs``      list stored runs
 ``diff``      compare two runs and attribute the difference
 ``plugins``   list discovered plugins
+``rules``     check the rules written in the configuration, on data if given
 ``evidence``  show the events behind one finding
 ``sensitivity``  show which findings depend on where a threshold is set
 ``triage``    record and review analyst decisions
@@ -20,7 +21,7 @@ import json
 import os
 import sys
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TextIO
@@ -28,6 +29,7 @@ from typing import TextIO
 from phantom_core import CODE_VERSION
 from phantom_core.config import apply_overrides, load_config
 from phantom_core.core.engine import AnalysisEngine
+from phantom_core.correlate.graph import reference_time_of
 from phantom_core.domain.audit import Anchor, from_line, to_line, verify_chain
 from phantom_core.domain.errors import (
     ConfigurationError,
@@ -35,15 +37,23 @@ from phantom_core.domain.errors import (
     RunNotFoundError,
     ValidationError,
 )
-from phantom_core.domain.models import Verdict
+from phantom_core.domain.models import Event, Verdict
 from phantom_core.domain.triage import clean_note
+from phantom_core.ingest.collector import DataCollector
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import configure_logging
 from phantom_core.persist import open_audit_log, open_repository
 from phantom_core.persist.database import database_target
 from phantom_core.plugins.conformance import check_plugin
+from phantom_core.plugins.declared import (
+    SETTING,
+    DeclaredPlugin,
+    DeclaredRule,
+    declared_plugins,
+)
 from phantom_core.plugins.manager import discover_plugins
 from phantom_core.plugins.scaffold import create_plugin_package
+from phantom_core.ports import AnalysisContext
 from phantom_core.report.hints import hints_for
 from phantom_core.report.writers import writer_for
 
@@ -135,6 +145,16 @@ def _build_parser() -> argparse.ArgumentParser:
     diff = sub.add_parser("diff", help="compare two runs")
     diff.add_argument("run_a")
     diff.add_argument("run_b")
+
+    rules = sub.add_parser("rules", help="rules written in the configuration (ADR-21)")
+    rules_sub = rules.add_subparsers(dest="rules_command", required=True)
+    try_rules = rules_sub.add_parser(
+        "check", help="is every rule well written, and what does it find in a file?"
+    )
+    try_rules.add_argument("path", type=Path, nargs="?", help="events to try the rules on")
+    try_rules.add_argument("--format", choices=["csv", "json", "sshd"], default=None)
+    try_rules.add_argument("--year", type=int, default=None)
+    try_rules.add_argument("--tz", default=None)
 
     plugins = sub.add_parser("plugins", help="list, check or start writing plugins")
     plugins_sub = plugins.add_subparsers(dest="plugins_command")
@@ -378,7 +398,48 @@ def _cmd_plugins(args: argparse.Namespace, settings: dict[str, object]) -> int:
         factory = registry[plugin_id]
         rules = ", ".join(getattr(factory, "rule_ids", ()))
         _say(f"{plugin_id:28} {getattr(factory, 'version', '?'):10} {rules}")
+    for declared in declared_plugins(settings):
+        _say(f"{declared.plugin_id:28} {declared.version:10} {declared.rule.rule_id}")
     return EXIT_OK
+
+
+def _cmd_rules(args: argparse.Namespace, settings: dict[str, object]) -> int:
+    declared = declared_plugins(settings)
+    if not declared:
+        _say(f"the configuration holds no {SETTING}")
+        return EXIT_OK
+    events: tuple[Event, ...] = ()
+    if args.path:
+        source = source_for(
+            _format_from_path(args.path, args.format), args.path, year=args.year, tz=args.tz
+        )
+        events = DataCollector().collect(source).events
+        if not events:
+            raise ValidationError(f"{args.path.name} holds no readable event to try the rules on")
+    priors = settings.get("risk")
+    priors = priors.get("rule_priors") if isinstance(priors, Mapping) else None
+    broken = False
+    for plugin in declared:
+        rule = plugin.rule
+        _say(f"{rule.rule_id}  {rule.title}")
+
+        def fresh(rule: DeclaredRule = rule) -> DeclaredPlugin:
+            return DeclaredPlugin(rule)
+
+        for problem in check_plugin(fresh, settings):
+            broken = True
+            _say(f"  - {problem}")
+        if not isinstance(priors, Mapping) or rule.rule_id not in priors:
+            _say(f"  no prior: it scores by its evidence alone (risk.rule_priors.{rule.rule_id})")
+        if events:
+            context = AnalysisContext("rules-check", reference_time_of(events), settings)
+            found = plugin.analyze(events, context)
+            counted = sum(rule.counts(e) for e in events)
+            _say(f"  {counted} of {len(events)} events count, {len(found)} finding(s)")
+            for finding in sorted(found, key=lambda f: -len(f.evidence))[:3]:
+                _say(f"    {finding.title}")
+    _say(f"{len(declared)} rule(s) are " + ("broken" if broken else "well written"))
+    return EXIT_ERROR if broken else EXIT_OK
 
 
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
@@ -641,6 +702,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_diff(args)
         if args.command == "plugins":
             return _cmd_plugins(args, settings)
+        if args.command == "rules":
+            return _cmd_rules(args, settings)
         if args.command == "serve":
             return _cmd_serve(args, settings)
         if args.command == "keys":
