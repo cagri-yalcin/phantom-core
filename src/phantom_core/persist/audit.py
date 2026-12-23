@@ -14,7 +14,7 @@ from phantom_core.domain.audit import (
     next_entry,
     verify_chain,
 )
-from phantom_core.persist.database import Connection, Database
+from phantom_core.persist.database import Connection, Database, prepare
 
 _logger = logging.getLogger("phantom_core.audit")
 
@@ -82,7 +82,7 @@ def announce(entry: AuditEntry) -> None:
 class AuditLog:
     def __init__(self, database: Database) -> None:
         self._database = database
-        database.run_script(AUDIT_SCHEMA)
+        prepare(database, AUDIT_SCHEMA)
 
     def record(
         self,

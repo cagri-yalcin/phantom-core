@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from phantom_core.persist.database import SqliteDatabase
-from phantom_core.persist.repository import SCHEMA_VERSION, SqlAnalysisRepository
+from phantom_core.persist.database import SCHEMA_VERSION, SqliteDatabase
+from phantom_core.persist.repository import SqlAnalysisRepository
 
 
 class SqliteAnalysisRepository(SqlAnalysisRepository):

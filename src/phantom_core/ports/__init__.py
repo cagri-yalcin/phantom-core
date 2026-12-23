@@ -27,6 +27,8 @@ from phantom_core.domain.models import (
 )
 
 RawRecord = Mapping[str, str]
+#: ``(scope, key, rule_id, value)``, one thing a run has seen.
+Observation = tuple[str, str, str, float]
 
 
 @runtime_checkable
@@ -132,6 +134,8 @@ class AnalysisRepository(Protocol):
 
         If another caller stored the same fingerprint first, the returned run
         carries that caller's id: the same analysis has one row, whoever wins.
+        If that analysis is already finished, its row is left as it is and the
+        returned status is ``COMPLETED``.
         """
         ...
 
@@ -193,8 +197,8 @@ class AnalysisRepository(Protocol):
         """Return ``(n, mean, variance)`` seen so far. ``(0, 0.0, 0.0)`` when unseen."""
         ...
 
-    def update_baseline(self, scope: str, key: str, rule_id: str, observation: float) -> None:
-        """Fold one observation into the running statistic (Welford)."""
+    def update_baselines(self, observations: Sequence[Observation]) -> None:
+        """Fold every observation into the running statistics, or none of them."""
         ...
 
 
@@ -216,6 +220,7 @@ __all__ = [
     "Correlator",
     "EventSource",
     "JobQueue",
+    "Observation",
     "RawRecord",
     "ReportWriter",
     "RiskModel",

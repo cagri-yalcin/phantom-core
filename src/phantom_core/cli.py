@@ -3,7 +3,8 @@
 Subcommands:
 
 ``analyze``   run the pipeline over a file and write a report
-``runs``      list stored runs
+``runs``      list stored runs, delete or prune them
+``db``        check the database, save a copy of it
 ``diff``      compare two runs and attribute the difference
 ``plugins``   list discovered plugins
 ``rules``     check the rules written in the configuration, on data if given
@@ -22,7 +23,7 @@ import os
 import sys
 import unicodedata
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TextIO
 
@@ -35,15 +36,16 @@ from phantom_core.domain.errors import (
     ConfigurationError,
     PhantomCoreError,
     RunNotFoundError,
+    StorageError,
     ValidationError,
 )
-from phantom_core.domain.models import Event, Verdict
+from phantom_core.domain.models import Event, RunStatus, Verdict
 from phantom_core.domain.triage import clean_note
 from phantom_core.ingest.collector import DataCollector
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import configure_logging
 from phantom_core.persist import open_audit_log, open_repository
-from phantom_core.persist.database import database_target
+from phantom_core.persist.database import SqliteDatabase, database_target, open_database
 from phantom_core.plugins.conformance import check_plugin
 from phantom_core.plugins.declared import (
     SETTING,
@@ -139,8 +141,21 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument("--set", dest="overrides", action="append", default=[])
 
-    runs = sub.add_parser("runs", help="list stored runs")
+    runs = sub.add_parser("runs", help="list, delete or prune stored runs")
     runs.add_argument("--limit", type=int, default=20)
+    runs_sub = runs.add_subparsers(dest="runs_command")
+    delete = runs_sub.add_parser("delete", help="remove runs with their events and findings")
+    delete.add_argument("run_ids", nargs="+", metavar="RUN_ID")
+    prune = runs_sub.add_parser("prune", help="remove old runs")
+    prune.add_argument("--older-than", type=int, metavar="DAYS", default=None)
+    prune.add_argument("--keep", type=int, metavar="N", default=None, help="keep the N newest")
+    prune.add_argument("--dry-run", action="store_true", help="only say what would go")
+
+    db = sub.add_parser("db", help="check the database, or save a copy of it (ADR-22)")
+    db_sub = db.add_subparsers(dest="db_command", required=True)
+    db_sub.add_parser("check", help="exit code 1 if something in it cannot be true")
+    backup = db_sub.add_parser("backup", help="a consistent copy, also while the service runs")
+    backup.add_argument("file", type=Path)
 
     diff = sub.add_parser("diff", help="compare two runs")
     diff.add_argument("run_a")
@@ -336,6 +351,99 @@ def _cmd_runs(args: argparse.Namespace) -> int:
             f"{run.run_id:16} {run.status.value:10} {run.valid_count:6} "
             f"{run.duplicate_count:4} {run.invalid_count:4}  {run.fingerprint.value[:16]}"
         )
+    return EXIT_OK
+
+
+def _cmd_runs_remove(args: argparse.Namespace) -> int:
+    _must_exist(args.db)
+    repository = open_repository(args.db)
+    repository.initialise()
+    if args.runs_command == "delete":
+        doomed, reason = list(dict.fromkeys(args.run_ids)), "asked for by id"
+    else:
+        if args.older_than is None and args.keep is None:
+            raise ConfigurationError("say what may go: --older-than DAYS, --keep N, or both")
+        if min(args.older_than or 0, args.keep or 0) < 0:
+            raise ConfigurationError("--older-than and --keep take no negative number")
+        before = None
+        if args.older_than is not None:
+            before = datetime.now(timezone.utc) - timedelta(days=min(args.older_than, 36_500))
+        chosen = repository.runs_to_prune(before=before, keep=args.keep)
+        for run in chosen:
+            _say(f"{run.run_id}  {run.created_at:%Y-%m-%d %H:%M}  {run.valid_count} events")
+        if args.dry_run or not chosen:
+            _say(f"{len(chosen)} run(s) would go; nothing was deleted")
+            return EXIT_OK
+        doomed = [run.run_id for run in chosen]
+        rule = {"--older-than": args.older_than, "--keep": args.keep}
+        reason = "prune " + " ".join(f"{k} {v}" for k, v in rule.items() if v is not None)
+    count = repository.delete_runs(doomed, actor="cli", reason=reason)
+    open_database(args.db).compact()
+    _say(f"{count} run(s) deleted; decisions and the audit log are kept")
+    return EXIT_OK
+
+
+def _must_exist(target: str) -> None:
+    """Opening creates a missing file, and an empty database has nothing wrong with it."""
+    database = open_database(target)
+    if isinstance(database, SqliteDatabase) and not Path(database.label).is_file():
+        raise StorageError(f"there is no database {database.label}")
+
+
+def _problems(target: str) -> tuple[list[str], str]:
+    """Everything wrong with a database, and one line about what is in it."""
+    problems = open_database(target).damage()
+    if problems:
+        return problems, ""  # asking damaged pages for more would only raise
+    repository = open_repository(target)
+    repository.initialise()
+    audit = open_audit_log(target).verify()
+    problems = repository.contradictions()
+    if audit.problem:
+        problems.append(f"audit log: {audit.problem}")
+    runs = repository.list_runs(1_000_000)
+    waiting = sum(run.status in (RunStatus.RUNNING, RunStatus.QUEUED) for run in runs)
+    summary = f"{len(runs)} run(s), {audit.entries} audit entries"
+    if waiting:
+        summary += (
+            f"; {waiting} not finished: still being computed, or interrupted "
+            "(repeat the analysis, or runs delete)"
+        )
+    return problems, summary + (f"\naudit head: {audit.head}" if audit.head else "")
+
+
+def _cmd_db(args: argparse.Namespace) -> int:
+    _must_exist(args.db)
+    if args.db_command == "check":
+        problems, summary = _problems(args.db)
+        for problem in problems:
+            _say(f"PROBLEM: {problem}", file=sys.stderr)
+        _say(summary or "the rest was not looked at")
+        _say("no problem found" if not problems else f"{len(problems)} problem(s)")
+        return EXIT_FINDINGS if problems else EXIT_OK
+
+    target: Path = args.file
+    if target.exists():
+        raise ConfigurationError(f"{target} exists; a backup never replaces a file")
+    # Written beside its name and renamed at the end: a file with the right name
+    # is always a whole backup. Readable for its owner only, like the data in it.
+    partial = target.with_name(target.name + ".partial")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.close(os.open(partial, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600))
+        open_database(args.db).backup(partial)
+        problems, summary = _problems(str(partial))
+        if problems:
+            raise StorageError(f"the copy is not sound, so it was not kept: {problems[0]}")
+        partial.replace(target)
+    except OSError as exc:
+        raise StorageError(f"cannot write {target}: {exc.strerror}") from exc
+    finally:
+        partial.unlink(missing_ok=True)
+    open_audit_log(args.db).record(
+        actor="cli", action="database.copied", target=target.name, detail={}
+    )
+    _say(f"{summary}\nchecked and saved as {target}")
     return EXIT_OK
 
 
@@ -697,7 +805,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "analyze":
             return _cmd_analyze(args, settings)
         if args.command == "runs":
-            return _cmd_runs(args)
+            return _cmd_runs_remove(args) if args.runs_command else _cmd_runs(args)
+        if args.command == "db":
+            return _cmd_db(args)
         if args.command == "diff":
             return _cmd_diff(args)
         if args.command == "plugins":

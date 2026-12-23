@@ -1,6 +1,6 @@
 # TEST_REPORT: Phantom Core
 
-**Version:** 0.22.0
+**Version:** 0.23.0
 **Date:** 2026-12-23
 **Rule:** every number in this file is the real output of a command that was run. No unverified result is written here
 (`AI_GUIDELINES.md` section 5).
@@ -42,21 +42,21 @@ promtool test rules deploy/monitoring/alerts_test.yml   # alerts fire and stay q
 
 ```
 $ pytest
-754 passed, 6 skipped in 58.12s
+776 passed, 7 skipped in 88.89s
 ```
 
 | Marker | Tests | What they cover |
 |---|---:|---|
 | `unit` | 463 | Window semantics, import, `auth.log` adapter (29), risk, correlation, dependency boundaries, plugin contract, configuration, logging, consistent version, property tests (Hypothesis), documents = behaviour, benchmark generator, CSV formula injection, ATT&CK mapping and Navigator layer, AIT download script, PDF report (9), AI explanation and its check, threshold sensitivity (18), spread and slow attempts (10), triage hint (12), plugin tools (26), audit chain (25), rules in the configuration (60) |
-| `integration` | 260 | SQLite and PostgreSQL repository, REST API, CLI, web panel and source allow-list, Host allow-list (DNS rebinding), allow-list for settings, API keys and roles (43), PDF download, persistent state of jobs (5), explanation path, analyst decisions (7), evidence timeline and terminal safety (7), metrics (8), audit log (17), rules in the configuration (6), **hostile files (28), error contract (16)** |
+| `integration` | 282 | SQLite and PostgreSQL repository, REST API, CLI, web panel and source allow-list, Host allow-list (DNS rebinding), allow-list for settings, API keys and roles (43), PDF download, persistent state of jobs (5), explanation path, analyst decisions (7), evidence timeline and terminal safety (7), metrics (8), audit log (17), rules in the configuration (6), hostile files (28), error contract (16), **killed before every statement (6), keeping the data (16)** |
 | `e2e` | 7 | AC-1 … AC-6 and naming the cause when a setting changes |
 | `quality` | 24 | Detection quality: scenario library (4), quality at scale (6), place and measurement of thresholds (14) |
-| **Total** | **754** | |
+| **Total** | **776** | |
 
 ### Two databases (v0.16.0)
 
-When `PHANTOM_TEST_POSTGRES` points to a server, the same integration and acceptance tests run on PostgreSQL 16: **273 tests pass** (260 + 6 that need PostgreSQL + 7 e2e).
-Without a server, 6 tests are skipped. The protections were tried by breaking them one at a time:
+When `PHANTOM_TEST_POSTGRES` points to a server, the same integration and acceptance tests run on PostgreSQL 16: **295 tests pass** (288 integration, 7 of them for PostgreSQL only, + 7 e2e; one looks into the SQLite file and is skipped).
+Without a server, 7 tests are skipped. The protections were tried by breaking them one at a time:
 
 | Broken | Result |
 |---|---|
@@ -117,6 +117,23 @@ Chromium starts an analysis, opens a finding, decides on it, opens the rules and
 changed one, and signs in as analyst (no audit log) and as admin. An account, a rule title and an audit entry hold
 `<img src=x onerror=…>`; nothing of it runs. CI does the same on every push.
 
+### Killed before every statement, and earlier versions (v0.23.0)
+
+A child process kills itself with SIGKILL before SQL statement 1, the next before statement 2, until one gets through. After every death
+the database is opened again and checked.
+
+| Work | Deaths (SQLite) | On v0.22.0 |
+|---|---:|---|
+| First analysis | 47 | held |
+| Repetition of a finished analysis | 46 | **the finished result was shown as failed** |
+| Analysis that learns | 73 | **a part was learned, and counted twice later** |
+| Decision | 6 | held |
+| New API key | 6 | held |
+| Deleting a run | 8 | (new) |
+
+`python scripts/check_upgrade.py` lets each of the 19 earlier versions make a database (with a key and a decision, where the version knew
+them) and uses it with today's program: `19 versions, 0 failed`, and opening changed no stored row. It takes about 50 seconds and runs in CI.
+
 ### Static checks
 
 ```
@@ -132,7 +149,7 @@ All checks passed!
 ### Coverage
 
 ```
-TOTAL                                                         4316    197   1142    117    94%
+TOTAL                                                         4480    209   1192    118    94%
 ```
 
 Line coverage is **94%**; the threshold of NFR-6 is 85%, enforced in CI with `--cov-fail-under=85`.
@@ -309,6 +326,7 @@ This is what the tests are for. Each of these was found only because something w
 | 6 | The first property test for windows **still passed** when mistake 3 was put back: the test was weak | the bug was put back on purpose | AIL-020 |
 | 7 | Two identical analyses at the same moment: one crashed | a test with four threads | AIL-038 |
 | 8 | A file of which nothing could be read looked like a clean result | a test for metrics expected a failed job | AIL-042 |
+| 9 | A finished result turned into a failed one when its repetition was interrupted | the program was killed before every SQL statement | AIL-048 |
 
 ---
 

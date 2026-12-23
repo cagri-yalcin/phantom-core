@@ -65,7 +65,7 @@ def test_welford_baseline_matches_the_textbook_result(
     repository: SqlAnalysisRepository,
 ) -> None:
     for observation in (3.0, 5.0, 4.0):
-        repository.update_baseline("actor_asset", "u1|LAB-01", "P-1", observation)
+        repository.update_baselines([("actor_asset", "u1|LAB-01", "P-1", observation)])
     count, mean, variance = repository.baseline_for("actor_asset", "u1|LAB-01", "P-1")
     assert count == 3
     assert mean == pytest.approx(4.0)
@@ -91,7 +91,7 @@ def test_baseline_digest_changes_only_when_the_baseline_changes(
     repository: SqlAnalysisRepository,
 ) -> None:
     empty = repository.baseline_digest()
-    repository.update_baseline("actor_asset", "u1|LAB-01", "P-1", 3.0)
+    repository.update_baselines([("actor_asset", "u1|LAB-01", "P-1", 3.0)])
     after = repository.baseline_digest()
     assert empty != after
     assert after == repository.baseline_digest()

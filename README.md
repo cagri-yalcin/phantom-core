@@ -13,7 +13,7 @@ results through a REST API and a web panel.
 
 | | |
 |---|---|
-| **Tests** | 754 passing · 94% line coverage |
+| **Tests** | 776 passing · 94% line coverage |
 | **Speed** | 100,000 events in about 7 s (limit 60 s) · 3.2 false alarms on average in 100k events (0-9) |
 | **Detection quality** | At scale (100k events, 20 seeds): 4 of 4 planted attacks found with every seed, mean precision 0.68 (0.40-1.00) · F1 1.000 on our own 18 scenarios, which is the ceiling of that library ([limitation 4](#known-limitations)) |
 | **Static analysis** | `mypy --strict` clean · `ruff` clean |
@@ -105,6 +105,8 @@ phantom-core plugins                              # the rules that were discover
 phantom-core plugins check slow_spray             # does a rule keep the contract?
 phantom-core plugins new error_storm              # an installable skeleton for a new rule
 phantom-core --db phantom.db runs                 # history of runs
+phantom-core --db phantom.db runs prune --older-than 90   # let old runs go; --dry-run only says which
+phantom-core --db phantom.db db backup copy.db    # a checked copy, also while the service runs
 phantom-core --db phantom.db diff RUN_A RUN_B     # compare two runs
 phantom-core --db phantom.db serve                # start the REST API and the panel
 phantom-core --db phantom.db serve --allow-host phantom.lab   # if it is reached by another name
@@ -425,6 +427,24 @@ phantom-core --db phantom.db audit export --out audit.jsonl
   machine.
 - The command line has no login: what is done there is recorded as `cli`, not as a person.
 
+### Keeping the data (ADR-22)
+
+```bash
+phantom-core --db phantom.db db check                         # exit code 1 if something in it cannot be true
+phantom-core --db phantom.db db backup /safe/phantom-1.db     # copied, then checked; never replaces a file
+phantom-core --db phantom.db runs prune --older-than 90 --keep 20 --dry-run
+phantom-core --db phantom.db runs delete RUN_ID
+```
+
+- **A power cut spoils nothing.** A test kills the program before every single SQL statement, 186 times on
+  SQLite: a result is there completely or marked as unfinished, and a finished one stays finished.
+- **Updating is safe.** `scripts/check_upgrade.py` takes all 19 earlier versions out of git, lets each make a
+  database, and opens it with today's program. A database made by a *newer* version is refused, unchanged.
+- Deleting takes the events, findings and reasons of a run with it, out of the SQLite file as well, and is
+  recorded in the audit log. Decisions stay, so the hit rate of a rule does not change.
+- `db backup` is for SQLite; for PostgreSQL it names the `pg_dump` command. A copy is a security matter: it
+  holds the events and the hashes of the keys.
+
 ### Error contract
 
 ```json
@@ -656,23 +676,24 @@ CI run installs a real package with these three commands and checks that nothing
 Dependencies point **inwards**. `domain` and `core` import no adapter module; that is not a habit but a
 rule enforced by `tests/unit/test_dependency_boundaries.py`.
 
-Full diagrams, the data model, the schema, details of the algorithms and twenty-one architecture decisions
-(ADR-1 … ADR-21) are in [ARCHITECTURE.md](ARCHITECTURE.md).
+Full diagrams, the data model, the schema, details of the algorithms and twenty-two architecture decisions
+(ADR-1 … ADR-22) are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Tests
 
 ```bash
-pytest                                      # 760 tests (6 of them need PostgreSQL and are skipped without it)
+pytest                                      # 783 tests (7 of them need PostgreSQL and are skipped without it)
 pytest -m unit                              # 463 (Hypothesis property tests included)
-pytest -m integration                       # 266
+pytest -m integration                       # 289
 pytest -m e2e                               # 7  (AC-1 … AC-6)
 pytest -m quality -s                        # 24 (scenario library, quality at scale, thresholds)
 python scripts/benchmark.py --events 100000 # NFR-3: time, true and false alarms
 pytest --cov=phantom_core --cov-fail-under=85
 mypy && ruff check src tests scripts
 python scripts/risk_scale_check.py          # checks the risk scale without the engine
+python scripts/check_upgrade.py             # databases of all earlier versions (needs the git history)
 ```
 
 Three kinds of test are worth describing:
@@ -700,10 +721,10 @@ development: [TEST_REPORT.md](TEST_REPORT.md).
 |---|---|
 | [DELIVERY.md](DELIVERY.md) | **Start here:** every item of the challenge guide and where its evidence is |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | User scenarios, FR/NFR, acceptance criteria, out of scope |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-21 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-22 |
 | [ROADMAP.md](ROADMAP.md) | Phases, state, own contributions, known gaps |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | Rules for the AI, project context, constraints |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 47 entries, **42 of them a rejection or a correction**, each tied to a real commit |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 48 entries, **43 of them a rejection or a correction**, each tied to a real commit |
 | [docs/THRESHOLDS.md](docs/THRESHOLDS.md) | The measured reason for every detection threshold; generated from code |
 | [TEST_REPORT.md](TEST_REPORT.md) | Commands, environment, real results, limits |
 | [SECURITY.md](SECURITY.md) | Scope, data policy, input safety |

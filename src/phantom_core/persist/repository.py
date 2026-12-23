@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -43,13 +43,10 @@ from phantom_core.domain.models import (
     Verdict,
 )
 from phantom_core.persist.audit import AUDIT_SCHEMA, announce, append
-from phantom_core.persist.database import Connection, Database
-
-SCHEMA_VERSION = 1
+from phantom_core.persist.database import SCHEMA_VERSION, Connection, Database, prepare
+from phantom_core.ports import Observation
 
 _SCHEMA = """
-CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
-
 -- A submitted API job, from the moment it is accepted. A run row only exists
 -- once the engine has read the data and computed the fingerprint; without this
 -- table a queued job, or one that failed before that point, was invisible
@@ -219,7 +216,7 @@ class SqlAnalysisRepository:
         return self._database.transaction()
 
     def initialise(self) -> None:
-        self._database.run_script(_SCHEMA + AUDIT_SCHEMA)
+        prepare(self._database, _SCHEMA + AUDIT_SCHEMA)
         with self._connect() as connection:
             if connection.execute("SELECT version FROM schema_version").fetchone():
                 return
@@ -245,9 +242,19 @@ class SqlAnalysisRepository:
             # reading the data; an identical analysis started at the same moment
             # may have stored its row since, and only one may exist (AIL-038).
             owner = connection.execute(
-                "SELECT run_id, created_at FROM runs WHERE fingerprint = ?",
+                "SELECT run_id, created_at, status FROM runs WHERE fingerprint = ?",
                 (run.fingerprint.value,),
             ).fetchone()
+            if owner is not None and owner["status"] == RunStatus.COMPLETED.value:
+                # A finished result stays finished until save_result replaces it
+                # in one step. Marked as running here, it was turned into a
+                # failed one when the repetition was interrupted (AIL-048).
+                return replace(
+                    run,
+                    run_id=str(owner["run_id"]),
+                    created_at=datetime.fromisoformat(str(owner["created_at"])),
+                    status=RunStatus.COMPLETED,
+                )
             if owner is not None:
                 run = replace(
                     run,
@@ -360,6 +367,93 @@ class SqlAnalysisRepository:
                 (max(1, limit),),
             ).fetchall()
         return tuple(_run_from_row(r) for r in rows)
+
+    def delete_runs(self, run_ids: Sequence[str], *, actor: str, reason: str) -> int:
+        """Remove runs with everything read and found in them. Returns how many.
+
+        Decisions stay, because the hit rate of a rule must not change when old
+        data goes; they hold ids and a note, no events (ADR-15, ADR-22). Every
+        removal is an entry of the audit log, in the same transaction.
+        """
+        entries = []
+        with self._transaction() as connection:
+            for run_id in run_ids:
+                run = connection.execute(
+                    "SELECT data_hash, valid_count FROM runs WHERE run_id = ?", (run_id,)
+                ).fetchone()
+                if run is None:
+                    raise RunNotFoundError(f"no run {run_id}; nothing was deleted")
+                connection.execute(
+                    "DELETE FROM jobs WHERE job_id = ? OR job_id IN "
+                    "(SELECT alias_id FROM run_aliases WHERE run_id = ?)",
+                    (run_id, run_id),
+                )
+                # These two have no foreign key, so nothing removes them by itself.
+                connection.execute("DELETE FROM finding_evidence WHERE run_id = ?", (run_id,))
+                connection.execute("DELETE FROM contributions WHERE run_id = ?", (run_id,))
+                connection.execute("DELETE FROM runs WHERE run_id = ?", (run_id,))
+                entries.append(
+                    append(
+                        connection, actor=actor, action="run.deleted", target=run_id,
+                        detail={
+                            "data_hash": run["data_hash"], "events": int(run["valid_count"]),
+                            "reason": reason,
+                        },
+                    )
+                )
+        for entry in entries:
+            announce(entry)
+        return len(entries)
+
+    def runs_to_prune(
+        self, *, before: datetime | None = None, keep: int | None = None
+    ) -> tuple[RunMeta, ...]:
+        """Runs older than ``before`` and not among the ``keep`` newest ones.
+
+        A run that is being computed is never among them.
+        """
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM runs ORDER BY created_at DESC, run_id DESC"
+            ).fetchall()
+        return tuple(
+            run
+            for position, run in enumerate(_run_from_row(row) for row in rows)
+            if run.status in (RunStatus.COMPLETED, RunStatus.FAILED)
+            and (keep is None or position >= keep)
+            and (before is None or run.created_at < before)
+        )
+
+    def contradictions(self) -> list[str]:
+        """What the tables say about each other that cannot be true."""
+        questions = {
+            "run {id} says {a} events and holds {b}": (
+                "SELECT r.run_id AS id, r.valid_count AS a, COUNT(e.event_id) AS b FROM runs r "
+                "LEFT JOIN events e ON e.run_id = r.run_id WHERE r.status = 'completed' "
+                "GROUP BY r.run_id, r.valid_count HAVING r.valid_count != COUNT(e.event_id)"
+            ),
+            "run {id}: finding {a} names event {b}, which is not stored": (
+                "SELECT f.run_id AS id, f.finding_id AS a, f.event_id AS b "
+                "FROM finding_evidence f LEFT JOIN events e "
+                "ON e.run_id = f.run_id AND e.event_id = f.event_id WHERE e.event_id IS NULL"
+            ),
+            "run {id}: finding {a} has no evidence": (
+                "SELECT f.run_id AS id, f.finding_id AS a, 0 AS b FROM findings f "
+                "LEFT JOIN finding_evidence v ON v.run_id = f.run_id "
+                "AND v.finding_id = f.finding_id WHERE v.finding_id IS NULL"
+            ),
+            "run {id}: reasons for a finding {a} that does not exist": (
+                "SELECT DISTINCT c.run_id AS id, c.finding_id AS a, 0 AS b FROM contributions c "
+                "LEFT JOIN findings f ON f.run_id = c.run_id AND f.finding_id = c.finding_id "
+                "WHERE f.finding_id IS NULL"
+            ),
+        }
+        found = []
+        with self._connect() as connection:
+            for text, sql in questions.items():
+                rows = connection.execute(f"{sql} ORDER BY 1, 2 LIMIT 20").fetchall()
+                found += [text.format(id=r["id"], a=r["a"], b=r["b"]) for r in rows]
+        return found
 
     # ----------------------------------------------------------------- jobs
 
@@ -831,29 +925,40 @@ class SqlAnalysisRepository:
         )
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
 
-    def update_baseline(self, scope: str, key: str, rule_id: str, observation: float) -> None:
-        """Fold one observation in using Welford's method (numerically stable)."""
+    def update_baselines(self, observations: Sequence[Observation]) -> None:
+        """Fold all observations of a run in, or none, using Welford's method.
+
+        One transaction: saved one by one, an interrupted run left a part behind,
+        and its repetition counted that part twice (AIL-048).
+        """
         with self._transaction() as connection:
-            row = connection.execute(
-                "SELECT n, mean, m2 FROM baselines WHERE scope = ? AND key = ? AND rule_id = ?",
-                (scope, key, rule_id),
-            ).fetchone()
-            if row is None:
-                connection.execute(
-                    "INSERT INTO baselines VALUES (?,?,?,?,?,?)",
-                    (scope, key, rule_id, 1, observation, 0.0),
-                )
-                return
-            count = int(row["n"]) + 1
-            mean = float(row["mean"])
-            delta = observation - mean
-            mean += delta / count
-            m2 = float(row["m2"]) + delta * (observation - mean)
-            connection.execute(
-                "UPDATE baselines SET n = ?, mean = ?, m2 = ? "
-                "WHERE scope = ? AND key = ? AND rule_id = ?",
-                (count, mean, m2, scope, key, rule_id),
-            )
+            for scope, key, rule_id, observation in observations:
+                _learn(connection, scope, key, rule_id, observation)
+
+
+def _learn(
+    connection: Connection, scope: str, key: str, rule_id: str, observation: float
+) -> None:
+    row = connection.execute(
+        "SELECT n, mean, m2 FROM baselines WHERE scope = ? AND key = ? AND rule_id = ?",
+        (scope, key, rule_id),
+    ).fetchone()
+    if row is None:
+        connection.execute(
+            "INSERT INTO baselines VALUES (?,?,?,?,?,?)",
+            (scope, key, rule_id, 1, observation, 0.0),
+        )
+        return
+    count = int(row["n"]) + 1
+    mean = float(row["mean"])
+    delta = observation - mean
+    mean += delta / count
+    m2 = float(row["m2"]) + delta * (observation - mean)
+    connection.execute(
+        "UPDATE baselines SET n = ?, mean = ?, m2 = ? "
+        "WHERE scope = ? AND key = ? AND rule_id = ?",
+        (count, mean, m2, scope, key, rule_id),
+    )
 
 
 _EVENT_FIELDS = (

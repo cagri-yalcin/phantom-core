@@ -92,9 +92,10 @@ be read as a prompt written by the owner.
 | AIL-045 | "The numbers in the documents agree, because tests check them" | **Corrected** | While adding tests, README was found to give two different totals |
 | AIL-046 | "Every error carries an error code" | **Corrected** | 6,792 hostile requests: the errors of the framework did not, and some answers were a `500` |
 | AIL-047 | "An invalid record does not stop the analysis" | **Corrected** | 3,000 damaged files: 177 stopped it; and a user name could forge a log line |
+| AIL-048 | "Results are saved in one transaction, so an interruption does no harm" | **Corrected** | The program was killed before each of its SQL statements: a finished result became a failed one |
 
-**47 entries: 5 accepted, 42 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
-verification. 31 of the 42 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
+**48 entries: 5 accepted, 43 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
+verification. 32 of the 43 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
 that was broken on purpose. One (AIL-018) was found only by a human eye.
 
 ---
@@ -1073,3 +1074,21 @@ noisy; it was not changed, because the rule of the guide says 3.
 **Test command and result.** `pytest tests/integration/test_hostile_files.py` → 28 passed
 
 **Commit.** `6ab09e6`
+
+---
+## AIL-048 · 2026-12-23 · phase 06 · Killed before every statement
+
+**Instruction.** The owner: "devam" (go on), within the plan of a feature more every day. The AI chose what had not been measured.
+
+**Task.** Find out what a power cut leaves in the database, and whether databases of earlier versions still open.
+
+**Assumption of the AI.** Results are saved in one transaction, so an interruption leaves the old state or the new one.
+
+**Verification.** A child process killed itself before every single SQL statement. The transaction held. The statement *before* it did the harm: repeating a finished analysis first marked the stored run as `running`, and after an interruption the complete result was
+shown as failed. A run that learns also left a part of its observations behind, and the repetition counted them twice. The databases of 19 earlier versions all opened. While looking for that, the schema number turned out to be written and never read.
+
+**Decision.** A finished run is left alone until its replacement is complete, a run learns in one step, a newer schema is refused. Lesson: "it is in a transaction" is an answer about one function; what counts is the order of all writes.
+
+**Test command and result.** `pytest tests/integration/test_killed.py tests/integration/test_keeping_data.py` → 22 passed, 1 skipped
+
+**Commit.** `COMMIT048`

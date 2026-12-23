@@ -142,6 +142,10 @@ cause of the difference (data hash, configuration hash, rule set version).
 - FR-5.3 Repeat check: a run with the same fingerprint adds no rows (idempotent).
 - FR-5.4 The history of analyses is permanent and can be queried.
 - FR-5.5 A database error gives a controlled result; the process does not crash.
+- FR-5.6 *(v0.23.0)* An interruption at any moment leaves a stored result complete or marked as unfinished.
+- FR-5.7 *(v0.23.0)* A database of any earlier version can be used without a step by hand; one of a newer version is
+  refused and left unchanged.
+- FR-5.8 *(v0.23.0)* Runs can be deleted by id, age or number; the deletion is recorded.
 
 ### FR-6: fingerprint of a run (extension)
 - FR-6.1 A fingerprint for every run = hash(content of the data + rule set version + configuration + code
@@ -224,7 +228,8 @@ Left out on purpose, and stated as such in the delivery:
   extra the guide suggests (ADR-13); what stays out of scope is account management.
 - Real-time (streaming) intake; the platform works in batches.
 - Detection by machine learning. The baseline is statistical and can be explained; no black-box model is used.
-- Production deployment, high availability, backup.
+- Production deployment, high availability. *Note (v0.23.0):* a checked copy of the SQLite database was added
+  (ADR-22); a schedule for it and its storage elsewhere stay out of scope.
 
 ---
 

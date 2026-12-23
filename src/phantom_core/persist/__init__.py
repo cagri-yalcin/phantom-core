@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from phantom_core.persist.audit import AuditLog
-from phantom_core.persist.database import open_database
-from phantom_core.persist.repository import SCHEMA_VERSION, SqlAnalysisRepository
+from phantom_core.persist.database import SCHEMA_VERSION, open_database
+from phantom_core.persist.repository import SqlAnalysisRepository
 from phantom_core.persist.sqlite import SqliteAnalysisRepository
 
 

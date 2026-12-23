@@ -157,17 +157,10 @@ class AnalysisEngine:
         except StorageError:
             raise
         except PhantomCoreError as exc:
-            self._repository.update_run_status(
-                run.run_id, RunStatus.FAILED, error_code=exc.error_code, error_message=str(exc)
-            )
+            self._fail(run, exc.error_code, str(exc))
             raise
         except Exception as exc:  # noqa: BLE001 - must not leave a run stuck as running
-            self._repository.update_run_status(
-                run.run_id,
-                RunStatus.FAILED,
-                error_code="INTERNAL_ERROR",
-                error_message=f"{type(exc).__name__}: {exc}",
-            )
+            self._fail(run, "INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
             raise
 
         with self._timed("save"):
@@ -185,6 +178,14 @@ class AnalysisEngine:
             },
         )
         return result
+
+    def _fail(self, run: RunMeta, code: str, message: str) -> None:
+        # The repetition of a finished analysis failed; what the first one found
+        # is still stored and still true. The caller gets the error either way.
+        if run.status is not RunStatus.COMPLETED:
+            self._repository.update_run_status(
+                run.run_id, RunStatus.FAILED, error_code=code, error_message=message
+            )
 
     def evaluate(
         self,
@@ -324,14 +325,19 @@ class AnalysisEngine:
         Done after persisting, and only for findings that name an actor and an
         asset, so the baseline stays a statement about a specific pair.
         """
+        observations = []
         for finding in result.findings:
             actor = str(finding.details.get("actor", ""))
             asset = str(finding.details.get("asset_id", ""))
-            if not actor or not asset:
-                continue
-            self._repository.update_baseline(
-                "actor_asset", f"{actor}|{asset}", finding.rule_id, float(len(finding.evidence))
-            )
+            if actor and asset:
+                observations.append(
+                    (
+                        "actor_asset", f"{actor}|{asset}", finding.rule_id,
+                        float(len(finding.evidence)),
+                    )
+                )
+        if observations:
+            self._repository.update_baselines(observations)
 
 
 def _baseline_state(repository: AnalysisRepository) -> str:

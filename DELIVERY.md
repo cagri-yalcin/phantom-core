@@ -43,7 +43,7 @@ pytest
 | Asynchronous work | [api](src/phantom_core/api) | [test_jobs.py](tests/integration/test_jobs.py) |
 | Error handling / logging | [observability](src/phantom_core/observability) | [TEST_REPORT.md](TEST_REPORT.md), table of edge cases |
 | Pytest | [tests](tests) | unit, integration, end to end, quality |
-| Docker / CI | [Dockerfile](Dockerfile), [tests.yml](.github/workflows/tests.yml) | [Actions](https://github.com/cagri-yalcin/phantom-core/actions): 9 jobs |
+| Docker / CI | [Dockerfile](Dockerfile), [tests.yml](.github/workflows/tests.yml) | [Actions](https://github.com/cagri-yalcin/phantom-core/actions): 11 jobs |
 
 Which code belongs to each of the nine modules: [ARCHITECTURE.md](ARCHITECTURE.md) section 3.1.
 
@@ -59,7 +59,7 @@ Which code belongs to each of the nine modules: [ARCHITECTURE.md](ARCHITECTURE.m
 | PDF reports | ✅ | [test_report_pdf.py](tests/unit/test_report_pdf.py) |
 | Plugin interface for developers | ✅ `plugins new`, `plugins check` | [test_plugin_tools.py](tests/unit/test_plugin_tools.py) |
 
-Additions the guide does not mention (EK-1 … EK-29) are in [ROADMAP.md](ROADMAP.md).
+Additions the guide does not mention (EK-1 … EK-30) are in [ROADMAP.md](ROADMAP.md).
 
 ## Documents
 

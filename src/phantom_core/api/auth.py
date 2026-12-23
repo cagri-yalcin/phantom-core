@@ -35,7 +35,7 @@ from pathlib import Path
 
 from phantom_core.domain.errors import ConfigurationError
 from phantom_core.persist.audit import AUDIT_SCHEMA, announce, append
-from phantom_core.persist.database import Connection, open_database
+from phantom_core.persist.database import Connection, open_database, prepare
 
 KEY_PREFIX = "pck"
 
@@ -100,7 +100,7 @@ class KeyStore:
 
     def __init__(self, database: Path | str) -> None:
         self._database = open_database(database)
-        self._database.run_script(_KEYS_SCHEMA + AUDIT_SCHEMA)
+        prepare(self._database, _KEYS_SCHEMA + AUDIT_SCHEMA)
 
     def _connect(self) -> AbstractContextManager[Connection]:
         return self._database.connect()

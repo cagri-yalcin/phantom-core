@@ -1046,7 +1046,7 @@ breaks the condition that one command starts everything.
   analysis is not started.
 - **The write lock keeps the chain single.** Two writers at the same moment would otherwise continue the same entry; `previous` is `UNIQUE` as a second barrier.
 - **The digest covers a JSON list of the fields,** not joined text: `("ab", "c")` and `("a", "bc")` must differ. The detail is hashed as the text that is stored, so no parser stands between the two.
-- **Recorded:** `analysis.requested`, `finding.decided`, `key.created`, `key.revoked`, `access.refused`. Reading is not recorded; it would bury the rest. Secrets never enter an entry; for a wrong key only its public id does.
+- **Recorded:** `analysis.requested`, `finding.decided`, `key.created`, `key.revoked`, `access.refused`, and since v0.23.0 `run.deleted` and `database.copied`. Reading is not recorded; it would bury the rest. Secrets never enter an entry; for a wrong key only its public id does.
 - **Refusals have a budget** of 60 entries a minute. They cost a stranger nothing and could fill the disk; the next entry says how many were left out. If a refusal cannot be written, the request stays refused.
 - **A refused request chooses its own path.** Control and invisible characters are written as `\x00`; PostgreSQL would refuse a NUL byte, and such a request would leave no trace.
 
@@ -1079,6 +1079,29 @@ into (d) as well. The built-in rules mostly say "so many events, or so many diff
 
 ---
 
+## 13.12 Keeping the data (v0.23.0)
+
+### ADR-22: what is stored stays true, whatever happens to the program
+
+**Context.** Three questions had never been asked with an experiment: what is in the database after a power cut, can today's program read a database of last week's, and how does old data ever leave?
+
+**What was measured.** A child process kills itself with SIGKILL before SQL statement 1, the next one before statement 2, and so on until one gets through (`tests/integration/test_killed.py`): 186 deaths over an analysis, its repetition, an analysis that learns,
+a decision, a new key and a deletion, on both databases. Two mistakes came out (AIL-048). And every one of the 19 earlier versions made a database that today's program then used (`scripts/check_upgrade.py`): no mistake there.
+
+**Decision.**
+
+- **A finished run is not touched by its repetition** before `save_result` replaces it in one transaction. Before, the repetition marked it as `running` first; interrupted there, a complete result was shown as failed. A repetition that fails leaves it as well: its
+  caller gets the error, the stored result is still true.
+- **A run learns as a whole.** The observations of one run go into the baseline in one transaction, or not at all.
+- **The schema number is read.** It had been written since v0.2.0 and checked by nothing. A higher number is refused by the repository, the keys and the audit log. No table has changed its meaning so far, so there is no migration framework; the first change will bring one.
+- **A backup is a copy made by the database,** not of its file: SQLite's own interface gives a consistent state while others write. The copy is checked before it gets its name. PostgreSQL has `pg_dump`, and the command names it.
+- **Deletion is for the command line,** recorded in the audit log in the same transaction. Decisions stay (ADR-15): they hold ids and a note, and the same analysis later finds them again. SQLite's file is rewritten, because deleted rows stay readable in it otherwise.
+
+**Known limit.** Dying *inside* a commit is left to the databases, which are made for it; the test dies between statements. The observations of a run are saved after its result: killed between the two, the run is complete and has not been learned from until it is repeated.
+A run that was interrupted on the command line stays `running` until it is repeated, deleted, or `serve` starts; `db check` says so.
+
+---
+
 ## 14. Summary of decisions
 
 | ADR | Decision | Rejected | Main reason |
@@ -1104,3 +1127,4 @@ into (d) as well. The built-in rules mostly say "so many events, or so many diff
 | ADR-19 | `/metrics` in the Prometheus format, written here; no event data in labels; tested alerts | Sending measurements out; a run-time dependency | No outgoing traffic; the content of logs must not reach the monitoring |
 | ADR-20 | Audit log as a chain of digests, written in the transaction of the change; anchors kept elsewhere show a cut or a new chain | Service log only; a plain table; signatures or a second service | A row somebody edited has to show; a signing key on the same machine would not add much |
 | ADR-21 | Simple rules in the configuration with a small fixed vocabulary; each runs as a plugin | Only Python; evaluated expressions; Sigma | The people who know what is unusual do not always program; a text that is evaluated is an attack surface |
+| ADR-22 | Every result saved in one step; a finished run is not touched by a repetition; schema number checked; `db check`, `db backup`, `runs prune` on the command line | A write-ahead queue of our own; a migration framework; deletion through the API | SQLite and PostgreSQL already have transactions; no table has changed yet; deletion through a network needs more protection than its use here is worth |

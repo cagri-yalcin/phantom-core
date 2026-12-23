@@ -21,6 +21,9 @@ POSTGRES_SCHEMES = ("postgresql", "postgres")
 #: Any fixed number; every writer of this application asks for the same one.
 _WRITE_LOCK = 0x5048_414E
 
+#: Raised when tables change so that an older program would read them wrongly.
+SCHEMA_VERSION = 1
+
 
 class Cursor(Protocol):
     @property
@@ -52,6 +55,18 @@ class Database(Protocol):
     def transaction(self) -> AbstractContextManager[Connection]: ...
 
     def run_script(self, script: str) -> None: ...
+
+    def damage(self) -> list[str]:
+        """What the database itself finds wrong with its pages, keys and indexes."""
+        ...
+
+    def backup(self, target: Path) -> None:
+        """A consistent copy, also while others write."""
+        ...
+
+    def compact(self) -> None:
+        """Give the space of deleted rows back, and with it what they held."""
+        ...
 
 
 class SqliteDatabase:
@@ -98,6 +113,27 @@ class SqliteDatabase:
     def run_script(self, script: str) -> None:
         with self._open() as connection:
             connection.executescript(script)
+
+    def damage(self) -> list[str]:
+        with self._open() as connection:
+            found = [str(row[0]) for row in connection.execute("PRAGMA integrity_check(20)")]
+            found = [text for text in found if text != "ok"]
+            orphans = connection.execute("PRAGMA foreign_key_check").fetchall()
+        return found + [f"a row of {row[0]} belongs to no {row[2]}" for row in orphans[:20]]
+
+    def backup(self, target: Path) -> None:
+        # Not a copy of the file: copied in the middle of a write it would hold
+        # half of it, and a journal that lies beside it would be left behind.
+        with self._open() as source:
+            copy = sqlite3.connect(target)
+            try:
+                source.backup(copy)
+            finally:
+                copy.close()
+
+    def compact(self) -> None:
+        with self._open() as connection:
+            connection.execute("VACUUM")
 
 
 class _PostgresConnection:
@@ -193,6 +229,19 @@ class PostgresDatabase:
             raw.execute(to_postgres_schema(script))
             raw.commit()
 
+    def damage(self) -> list[str]:
+        return []  # the server's own work: checksums and amcheck need its administrator
+
+    def backup(self, target: Path) -> None:
+        raise ConfigurationError(
+            "a PostgreSQL database is saved with its own tool: "
+            f"pg_dump --format=custom --file={target} {self.label}"
+        )
+
+    def compact(self) -> None:
+        with self._open(autocommit=True) as raw:
+            raw.execute("VACUUM")
+
 
 def to_postgres_schema(script: str) -> str:
     """The shared schema in PostgreSQL's types.
@@ -209,6 +258,24 @@ def to_postgres_schema(script: str) -> str:
         code = code.replace(" REAL", " DOUBLE PRECISION").replace(" TEXT", ' TEXT COLLATE "C"')
         lines.append(code + dashes + comment)
     return "\n".join(lines)
+
+
+def prepare(database: Database, script: str) -> None:
+    """Create the tables that are missing, unless a newer program made this database.
+
+    The number was written from the first version on and read by nothing: an older
+    program would have worked on tables whose meaning it does not know (AIL-048).
+    """
+    database.run_script("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);")
+    with database.connect() as connection:
+        row = connection.execute("SELECT MAX(version) AS version FROM schema_version").fetchone()
+    found = int(row["version"] or 0)
+    if found > SCHEMA_VERSION:
+        raise StorageError(
+            f"{database.label} was written by a newer phantom-core (schema {found}, this one "
+            f"knows {SCHEMA_VERSION}); nothing was changed. Update the program."
+        )
+    database.run_script(script)
 
 
 def without_password(url: str) -> str:

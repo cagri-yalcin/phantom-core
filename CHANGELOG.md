@@ -4,6 +4,23 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.23.0] - 2026-12-23
+
+### Fixed
+- **A finished result could turn into a failed one:** the repetition of an analysis marked the stored run as `running`, and
+  when it was interrupted or failed, the complete result was shown as failed
+- **A run that was interrupted while learning was partly learned,** and its repetition counted that part twice (only with
+  `risk.baseline.enabled`)
+- The schema number of a database was written and never read; a database of a newer version is refused now
+
+### Added
+- `db check`, `db backup FILE`, `runs delete RUN_ID …` and `runs prune --older-than DAYS --keep N` (EK-30, ADR-22)
+- `tests/integration/test_killed.py`: the program dies before every single SQL statement, on both databases
+- `scripts/check_upgrade.py`: databases made by all 19 earlier versions, in CI
+
+### Changed
+- The repository port has `update_baselines` (all observations of a run) instead of `update_baseline`
+
 ## [0.22.0] - 2026-12-23
 
 ### Added
