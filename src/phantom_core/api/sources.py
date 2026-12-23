@@ -37,10 +37,12 @@ class SourcePolicy:
 
     def resolve(self, requested: str) -> Path:
         """Return the canonical path, or raise if it is outside every root."""
+        if "\x00" in requested:  # what a path does with one depends on the system
+            raise SourceUnreadableError("the source path holds a NUL character")
         candidate = Path(requested).expanduser()
         try:
             resolved = candidate.resolve(strict=False)
-        except (OSError, RuntimeError, ValueError) as exc:  # ValueError: a NUL character
+        except (OSError, RuntimeError, ValueError) as exc:
             raise SourceUnreadableError(f"cannot resolve source path: {exc}") from exc
 
         if not any(resolved == root or resolved.is_relative_to(root) for root in self._roots):
