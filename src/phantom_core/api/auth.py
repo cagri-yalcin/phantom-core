@@ -34,6 +34,7 @@ from enum import Enum
 from pathlib import Path
 
 from phantom_core.domain.errors import ConfigurationError
+from phantom_core.persist.audit import AUDIT_SCHEMA, announce, append
 from phantom_core.persist.database import Connection, open_database
 
 KEY_PREFIX = "pck"
@@ -99,7 +100,7 @@ class KeyStore:
 
     def __init__(self, database: Path | str) -> None:
         self._database = open_database(database)
-        self._database.run_script(_KEYS_SCHEMA)
+        self._database.run_script(_KEYS_SCHEMA + AUDIT_SCHEMA)
 
     def _connect(self) -> AbstractContextManager[Connection]:
         return self._database.connect()
@@ -113,12 +114,17 @@ class KeyStore:
         key_id = secrets.token_hex(6)
         secret = secrets.token_urlsafe(32)
         created = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        with self._connect() as connection:
+        with self._database.transaction() as connection:
             connection.execute(
                 "INSERT INTO api_keys (key_id, name, role, secret_hash, created_at) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (key_id, name.strip(), role.value, _hash(secret), created),
             )
+            entry = append(
+                connection, actor="cli", action="key.created", target=key_id,
+                detail={"name": name.strip(), "role": role.value},
+            )
+        announce(entry)
         record = KeyRecord(key_id, name.strip(), role, created, None)
         return record, f"{KEY_PREFIX}_{key_id}_{secret}"
 
@@ -135,12 +141,16 @@ class KeyStore:
 
     def revoke(self, key_id: str) -> bool:
         revoked = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        with self._connect() as connection:
+        with self._database.transaction() as connection:
             cursor = connection.execute(
                 "UPDATE api_keys SET revoked_at = ? WHERE key_id = ? AND revoked_at IS NULL",
                 (revoked, key_id),
             )
-        return cursor.rowcount == 1
+            if cursor.rowcount != 1:
+                return False
+            entry = append(connection, actor="cli", action="key.revoked", target=key_id)
+        announce(entry)
+        return True
 
     def authenticate(self, presented: str) -> Principal | None:
         parsed = parse_key(presented)
@@ -190,6 +200,31 @@ class FailureLimiter:
         if len(self._failures) > 10_000:
             # Bounded memory if someone rotates source addresses.
             self._failures.pop(next(iter(self._failures)))
+
+
+class RefusalBudget:
+    """How many refused requests a minute may write to the audit log.
+
+    Refusals cost a stranger nothing, so without a limit they could fill the
+    disk. What is left out is counted, and the next entry says how many.
+    """
+
+    def __init__(self, per_minute: int = 60) -> None:
+        self.per_minute = per_minute
+        self._times: deque[float] = deque()
+        self._left_out = 0
+
+    def take(self, now: float | None = None) -> int | None:
+        """The number left out before this one, or None if this one is left out too."""
+        now = time.monotonic() if now is None else now
+        while self._times and now - self._times[0] > 60:
+            self._times.popleft()
+        if len(self._times) >= self.per_minute:
+            self._left_out += 1
+            return None
+        self._times.append(now)
+        left_out, self._left_out = self._left_out, 0
+        return left_out
 
 
 def presented_key(authorization: str | None, x_api_key: str | None) -> str | None:

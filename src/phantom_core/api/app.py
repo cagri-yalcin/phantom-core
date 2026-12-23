@@ -11,9 +11,11 @@ other rule. It appears in the response body under ``plugin_runs``.
 from __future__ import annotations
 
 import contextlib
+import json
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -26,6 +28,8 @@ from phantom_core import CODE_VERSION
 from phantom_core.api.auth import (
     FailureLimiter,
     KeyStore,
+    Principal,
+    RefusalBudget,
     Role,
     is_public,
     presented_key,
@@ -37,17 +41,24 @@ from phantom_core.api.schemas import AnalysisAccepted, AnalysisRequest, Decision
 from phantom_core.api.sources import SourcePolicy
 from phantom_core.config import apply_overrides
 from phantom_core.core.engine import AnalysisEngine
+from phantom_core.domain.audit import Anchor, visible
 from phantom_core.domain.errors import (
     PhantomCoreError,
     RoleForbiddenError,
     RunNotFoundError,
+    ValidationError,
 )
 from phantom_core.domain.models import AnalysisResult, RunMeta, RunStatus, Verdict
 from phantom_core.domain.triage import decision_dict
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import get_logger
 from phantom_core.observability.metrics import CONTENT_TYPE, Metrics
-from phantom_core.persist import SCHEMA_VERSION, SqlAnalysisRepository, open_repository
+from phantom_core.persist import (
+    SCHEMA_VERSION,
+    SqlAnalysisRepository,
+    open_audit_log,
+    open_repository,
+)
 from phantom_core.report.attack import techniques_for
 from phantom_core.report.hints import hints_for
 from phantom_core.report.writers import writer_for
@@ -146,6 +157,41 @@ def create_app(
     limiter = FailureLimiter(
         int(auth_cfg.get("max_failures_per_minute", 10)), window_seconds=60.0
     )
+    audit = open_audit_log(database)
+    refusals = RefusalBudget()
+
+    def who(principal: Principal | None) -> str:
+        return f"{principal.name} ({principal.key_id})" if principal else "local"
+
+    def record_refusal(request: Request, reason: str, actor: str, key_id: str | None) -> None:
+        left_out = refusals.take()
+        if left_out is None:
+            return
+        detail: dict[str, object] = {
+            "reason": reason,
+            "client": request.client.host if request.client else "unknown",
+        }
+        if key_id:
+            detail["key_id"] = key_id[:32]
+        if left_out:
+            detail["not_recorded_before"] = left_out
+        try:
+            audit.record(
+                actor=actor, action="access.refused",
+                target=f"{request.method} {request.url.path}", detail=detail,
+            )
+        except PhantomCoreError:
+            # The request stays refused; only the entry is lost, and the log says so.
+            _logger.exception("a refused request could not be written to the audit log")
+
+    def admin_only(http: Request) -> None:
+        principal = getattr(http.state, "principal", None)
+        if principal is not None and not principal.role.allows(Role.ADMIN):
+            record_refusal(http, "role too low", who(principal), principal.key_id)
+            raise RoleForbiddenError(
+                f"the audit log needs the 'admin' role; the key has '{principal.role.value}'"
+            )
+
     overrides_policy = OverridePolicy(
         api_settings.get("allowed_overrides") if isinstance(api_settings, Mapping) else None,
         settings,
@@ -275,6 +321,7 @@ def create_app(
                 "request refused: no valid API key",
                 extra={"client": client, "path": path, "key_id": key_id},
             )
+            record_refusal(request, "no valid key", "unknown", key_id)
             return _error(
                 401, "AUTH_REQUIRED",
                 "send a valid API key as 'Authorization: Bearer <key>' or 'X-API-Key'",
@@ -286,6 +333,7 @@ def create_app(
                 "request refused: role too low",
                 extra={"key_id": principal.key_id, "role": principal.role.value, "path": path},
             )
+            record_refusal(request, "role too low", who(principal), principal.key_id)
             return _error(
                 403, "ROLE_FORBIDDEN",
                 f"this needs the '{needed.value}' role; the key has '{principal.role.value}'",
@@ -404,6 +452,9 @@ def create_app(
             and not principal.role.allows(Role.ADMIN)
         ):
             # Overrides change what a score means; see api/auth.py.
+            record_refusal(
+                http, "config_overrides without admin", who(principal), principal.key_id
+            )
             raise RoleForbiddenError(
                 "config_overrides needs the 'admin' role; "
                 f"the key has '{principal.role.value}'"
@@ -412,6 +463,11 @@ def create_app(
         path = policy.resolve(request.source.path)
 
         run_id = f"job-{uuid.uuid4().hex[:12]}"
+        # Before the job, not after: what cannot be recorded is not started.
+        audit.record(
+            actor=who(principal), action="analysis.requested", target=run_id,
+            detail={"source": visible(str(path)), "config_overrides": request.config_overrides},
+        )
         await queue.submit(
             run_id,
             {
@@ -567,7 +623,7 @@ def create_app(
             Verdict(request.verdict),
             note=request.note,
             # From the key, never from the request: the history must not lie.
-            decided_by=f"{principal.name} ({principal.key_id})" if principal else "local",
+            decided_by=who(principal),
             decided_at=datetime.now(timezone.utc),
         )
         return {"finding_id": finding_id, **decision_dict(decision)}
@@ -591,6 +647,38 @@ def create_app(
                 }
                 for r in repository.triage_summary()
             ]
+        }
+
+    @app.get("/api/v1/audit")
+    async def audit_entries(
+        http: Request,
+        limit: int = Query(50, ge=1, le=500),
+        before: int | None = Query(None, ge=1),
+        action: str | None = Query(None, max_length=40),
+    ) -> dict[str, Any]:
+        """Who did what, newest first (ADR-20). Admin only."""
+        admin_only(http)
+        return {
+            "entries": [
+                {**asdict(entry), "detail": json.loads(entry.detail)}
+                for entry in audit.entries(limit, before=before, action=action)
+            ]
+        }
+
+    @app.get("/api/v1/audit/verify")
+    async def verify_audit(http: Request, anchor: str | None = None) -> dict[str, Any]:
+        """Is the chain unbroken, and does it still hold the entry of the anchor?"""
+        admin_only(http)
+        try:
+            expected = Anchor.parse(anchor) if anchor else None
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from None
+        check = audit.verify(expected)
+        return {
+            "intact": check.intact,
+            "entries": check.entries,
+            "head": str(check.head) if check.head else None,
+            "problem": check.problem,
         }
 
     @app.get("/api/v1/analyses/{run_id}/incidents")

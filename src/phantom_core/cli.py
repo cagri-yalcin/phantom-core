@@ -9,6 +9,7 @@ Subcommands:
 ``evidence``  show the events behind one finding
 ``sensitivity``  show which findings depend on where a threshold is set
 ``triage``    record and review analyst decisions
+``audit``     who did what, and whether that log was changed
 ``serve``     start the REST API
 """
 
@@ -27,6 +28,7 @@ from typing import TextIO
 from phantom_core import CODE_VERSION
 from phantom_core.config import apply_overrides, load_config
 from phantom_core.core.engine import AnalysisEngine
+from phantom_core.domain.audit import Anchor, from_line, to_line, verify_chain
 from phantom_core.domain.errors import (
     ConfigurationError,
     PhantomCoreError,
@@ -37,7 +39,7 @@ from phantom_core.domain.models import Verdict
 from phantom_core.domain.triage import clean_note
 from phantom_core.ingest.readers import source_for
 from phantom_core.observability.logging import configure_logging
-from phantom_core.persist import open_repository
+from phantom_core.persist import open_audit_log, open_repository
 from phantom_core.persist.database import database_target
 from phantom_core.plugins.conformance import check_plugin
 from phantom_core.plugins.manager import discover_plugins
@@ -212,6 +214,20 @@ def _build_parser() -> argparse.ArgumentParser:
     revoke = keys_sub.add_parser("revoke", help="revoke a key by its id")
     revoke.add_argument("key_id")
 
+    audit = sub.add_parser("audit", help="who did what, in a log that shows changes (ADR-20)")
+    audit_sub = audit.add_subparsers(dest="audit_command", required=True)
+    entries = audit_sub.add_parser("list", help="the latest entries, newest first")
+    entries.add_argument("--limit", type=int, default=20)
+    entries.add_argument("--action", default=None, help="only this kind, as key.created")
+    verify = audit_sub.add_parser("verify", help="exit code 1 if the log was changed")
+    verify.add_argument(
+        "--anchor", default=None, metavar="SEQ:DIGEST",
+        help="an earlier head, kept elsewhere; without it a log cut off at the end looks intact",
+    )
+    verify.add_argument("--file", type=Path, default=None, help="check an export instead")
+    export = audit_sub.add_parser("export", help="every entry as JSON Lines")
+    export.add_argument("--out", type=Path, required=True)
+
     return parser
 
 
@@ -238,6 +254,10 @@ def _cmd_analyze(args: argparse.Namespace, settings: dict[str, object]) -> int:
 
     source = source_for(
         _format_from_path(args.path, args.format), args.path, year=args.year, tz=args.tz
+    )
+    open_audit_log(args.db).record(
+        actor="cli", action="analysis.requested", target=args.path.name,
+        detail={"config_overrides": _parse_overrides(args.overrides)},
     )
     result = AnalysisEngine(repository).run(source, settings, reference_time=reference)
 
@@ -544,6 +564,43 @@ def _cmd_keys(args: argparse.Namespace) -> int:
     return EXIT_ERROR
 
 
+def _cmd_audit(args: argparse.Namespace) -> int:
+    if args.audit_command == "verify":
+        try:
+            anchor = Anchor.parse(args.anchor) if args.anchor else None
+            if args.file:
+                with args.file.open(encoding="utf-8") as lines:
+                    check = verify_chain((from_line(line) for line in lines), anchor)
+            else:
+                check = open_audit_log(args.db).verify(anchor)
+        except (OSError, ValueError) as exc:
+            raise ValidationError(f"cannot check the audit log: {exc}") from None
+        if check.problem:
+            _say(f"CHANGED: {check.problem}", file=sys.stderr)
+            _say(f"{check.entries} entries before that are in order", file=sys.stderr)
+            return EXIT_FINDINGS
+        _say(f"{check.entries} entries, unbroken")
+        if check.head:
+            _say(f"head: {check.head}")
+            _say("Keep the head outside this machine and pass it to --anchor next time.")
+        return EXIT_OK
+    log = open_audit_log(args.db)
+    if args.audit_command == "export":
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        count = 0
+        with args.out.open("w", encoding="utf-8", newline="\n") as out:
+            for entry in log.everything():
+                out.write(to_line(entry) + "\n")
+                count += 1
+        _say(f"{count} entries written to {args.out}")
+        return EXIT_OK
+    for entry in log.entries(max(1, args.limit), action=args.action):
+        when = entry.at[:19].replace("T", " ")
+        detail = "" if entry.detail == "{}" else entry.detail
+        _say(f"{entry.seq:5}  {when}  {entry.action:18} {entry.actor:28} {entry.target}  {detail}")
+    return EXIT_OK
+
+
 def _cmd_serve(args: argparse.Namespace, settings: dict[str, object]) -> int:
     import uvicorn
 
@@ -588,6 +645,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_serve(args, settings)
         if args.command == "keys":
             return _cmd_keys(args)
+        if args.command == "audit":
+            return _cmd_audit(args)
         if args.command == "evidence":
             return _cmd_evidence(args)
         if args.command == "sensitivity":

@@ -90,6 +90,10 @@ The platform is a parser that reads untrusted files; that is its most realistic 
 | Actor or asset names with terminal escape sequences (clear the screen, a fake "clean" line) | Everything the CLI prints for people goes through one function; control and invisible formatting characters are shown as text such as `\x1b` (AIL-031) | `test_a_hostile_actor_name_cannot_drive_the_terminal`, `test_the_cli_has_one_place_that_prints` |
 | Database cannot be reached | Driver errors become a `StorageError`; no driver type reaches the core | `test_an_unreachable_database_raises_a_storage_error` |
 | Event data reaching the monitoring system, or filling it with labels | Labels of `/metrics` come only from fixed lists: route templates, rule ids, levels, states. No value from an event file is ever a label (ADR-19) | `tests/integration/test_metrics.py` |
+| Editing the audit log to hide who did something | Every entry carries the digest of the one before it; `audit verify` names the first entry that does not fit. A cut end or a chain computed anew shows only against an earlier head kept elsewhere (ADR-20, limitation 5) | `test_changing_any_field_shows`, `test_removing_inserting_and_swapping_show`, `test_a_cut_log_shows_with_the_anchor` |
+| Filling the audit log with refused requests | 60 entries a minute; the next one says how many were left out | `test_a_flood_of_refusals_does_not_fill_the_log` |
+| A path with a NUL byte or terminal escapes, to stay out of the audit log or to drive the terminal of its reader | Written as visible text | `test_a_path_with_a_nul_byte_leaves_an_entry` |
+| An action that leaves no entry because the log is broken | The change and its entry share a transaction; an analysis that cannot be recorded is not started | `test_a_key_and_its_entry_are_saved_together_or_not_at_all`, `test_what_cannot_be_recorded_does_not_happen` |
 
 ### Deliberately **not** done
 
@@ -110,6 +114,7 @@ The platform is a parser that reads untrusted files; that is its most realistic 
 | Writing files | Only the database path and the report path given with `--out` |
 | Input volume | In Docker the sample data is mounted `:ro`; the platform does not write to its input |
 | Content of logs | The structured log carries `run_id`, counts and plugin names; the content of events is not logged |
+| Audit log | Only admin keys read it; it holds names of keys, paths and addresses of refused clients, never a secret |
 | Metrics | `/metrics` needs a key when keys are on; Prometheus and Grafana are published only on `127.0.0.1` |
 | CI | Workflows have read-only permissions, and every action is pinned to a commit; checked on each push by [CIWarden](https://github.com/cagri-yalcin/ciwarden) |
 
@@ -163,7 +168,10 @@ not a guess.
 4. **Detection quality is measured on our own library of scenarios.** F1 = 1.000 is the ceiling of the library, not of
    reality. The same side wrote the scenarios and the detection logic, so three hard scenarios were added on purpose (see
    `TEST_REPORT.md` section 5).
-5. ~~**Trust in the file path.**~~ Closed in v0.5.0, see section 4.1. Up to v0.4.0 the API read any path named in the
+5. **The audit log is evidence, not protection.** Whoever can write to the database can cut off its end or compute the
+   whole chain again, and the chain alone does not show it. Keep heads elsewhere: send the service log to another machine
+   or note the output of `audit verify` (ADR-20). Actions on the command line are recorded as `cli`, not as a person.
+6. ~~**Trust in the file path.**~~ Closed in v0.5.0, see section 4.1. Up to v0.4.0 the API read any path named in the
    request. With a web panel that became unacceptable: any page the analyst has open could now trigger the form.
 
 ---

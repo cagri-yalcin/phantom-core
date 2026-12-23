@@ -42,6 +42,7 @@ from phantom_core.domain.models import (
     Stage,
     Verdict,
 )
+from phantom_core.persist.audit import AUDIT_SCHEMA, announce, append
 from phantom_core.persist.database import Connection, Database
 
 SCHEMA_VERSION = 1
@@ -218,7 +219,7 @@ class SqlAnalysisRepository:
         return self._database.transaction()
 
     def initialise(self) -> None:
-        self._database.run_script(_SCHEMA)
+        self._database.run_script(_SCHEMA + AUDIT_SCHEMA)
         with self._connect() as connection:
             if connection.execute("SELECT version FROM schema_version").fetchone():
                 return
@@ -729,6 +730,14 @@ class SqlAnalysisRepository:
                     decision.decided_by, decision.decided_at.isoformat(),
                 ),
             )
+            entry = append(
+                connection,
+                actor=decided_by,
+                action="finding.decided",
+                target=finding_id,
+                detail={"run_id": run_id, "rule_id": decision.rule_id, "verdict": verdict.value},
+            )
+        announce(entry)
         return decision
 
     def current_decisions(self, run_id: str) -> dict[str, Decision]:

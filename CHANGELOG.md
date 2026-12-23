@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.19.0] - 2026-12-23
+
+### Added
+- **Audit log (EK-26, ADR-20):** who started an analysis, decided on a finding, created or revoked a key, and which
+  requests were refused. Each entry carries the digest of the one before it; `audit verify` names the first entry
+  that was changed, removed or inserted, and `--anchor` also shows a log that was cut off or written anew.
+  `audit list`, `audit export`, `GET /api/v1/audit` and `GET /api/v1/audit/verify` (admin only)
+
+### Changed
+- Creating and revoking a key now happens in one transaction with its entry in the audit log
+
 ## [0.18.0] - 2026-12-23
 
 ### Added

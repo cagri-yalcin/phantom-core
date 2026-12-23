@@ -146,6 +146,7 @@ flowchart LR
 | Report | `phantom_core.report` | Writes JSON, CSV, PDF and the ATT&CK layer | `domain`, `ports` |
 | API | `phantom_core.api` | HTTP paths, starting jobs, mapping errors | `ports`, FastAPI |
 | Observability | `phantom_core.observability` | Structured log with `run_id`, metrics (ADR-19) | stdlib |
+| Audit log | `phantom_core.domain.audit`, `phantom_core.persist.audit` | The chain and its check (pure); storing it in the caller's transaction (ADR-20) | stdlib; `persist.database` |
 
 ---
 
@@ -319,6 +320,18 @@ CREATE TABLE baselines (
     mean  REAL NOT NULL,
     m2    REAL NOT NULL,
     PRIMARY KEY (scope, key, rule_id)
+);
+
+-- Who did what (ADR-20). No statement in the code changes or removes a row.
+CREATE TABLE audit_log (
+    seq      INTEGER PRIMARY KEY,   -- 1, 2, 3, ... without a gap
+    at       TEXT NOT NULL,
+    actor    TEXT NOT NULL,         -- 'name (key id)', 'local', 'cli' or 'unknown'
+    action   TEXT NOT NULL,
+    target   TEXT NOT NULL,
+    detail   TEXT NOT NULL,         -- JSON, hashed as the exact text
+    previous TEXT NOT NULL UNIQUE,  -- digest of entry seq - 1
+    digest   TEXT NOT NULL          -- SHA-256 over all fields above
 );
 
 CREATE TABLE schema_version (version INTEGER NOT NULL);
@@ -632,6 +645,7 @@ Base path: `/api/v1`. The full list of paths is in the [README](README.md#rest-a
 | `GET` | `/runs/diff?a=&b=` | `200` the difference and its cause (EK-3) |
 | `GET` | `/health` | `200` `{status, schema_version, code_version}` |
 | `GET` | `/sources` | `200` event files in the allowed folders |
+| `GET` | `/audit`, `/audit/verify?anchor=` | `200` the audit log and the state of its chain (admin, ADR-20) |
 
 ### 9.1 Example request
 
@@ -841,7 +855,7 @@ allow-list does not prevent that; it only stops DNS rebinding through a browser.
 |---|---|
 | viewer | Paths that read |
 | analyst | + `POST /api/v1/analyses`, `POST …/decisions`; new writing paths need this role by default |
-| admin | + `config_overrides` |
+| admin | + `config_overrides`, the audit log |
 
 ```mermaid
 flowchart LR
@@ -1012,6 +1026,31 @@ dependency was not worth it.
 
 ---
 
+## 13.10 Audit log (v0.19.0)
+
+### ADR-20: an audit log that shows when it was changed
+
+**Context.** Roles decide who *may* do something (ADR-13), but nothing kept who *did*. A decision named its author, while the start of an analysis with a moved threshold, a new admin key or a series of refused requests left only a line in the
+service log. A log of that kind also has to answer a second question: can it be believed?
+
+**Options.** (a) Lines in the service log only; (b) an ordinary table; (c) a table whose entries are chained by digest; (d) signed entries, or a separate service that only accepts new ones.
+
+**Decision.** (c). (a) is not tied to the change it describes and rotates away. (b) says nothing about a row that somebody edited. (d) is stronger, but a signing key on the same machine is within reach of the same attacker, and a second service
+breaks the condition that one command starts everything.
+
+- **The entry is written in the transaction of the change.** A decision without its entry, or an entry for a key that does not exist, cannot be saved. An analysis runs later in the queue, so its entry comes first; if it cannot be written, the
+  analysis is not started.
+- **The write lock keeps the chain single.** Two writers at the same moment would otherwise continue the same entry; `previous` is `UNIQUE` as a second barrier.
+- **The digest covers a JSON list of the fields,** not joined text: `("ab", "c")` and `("a", "bc")` must differ. The detail is hashed as the text that is stored, so no parser stands between the two.
+- **Recorded:** `analysis.requested`, `finding.decided`, `key.created`, `key.revoked`, `access.refused`. Reading is not recorded; it would bury the rest. Secrets never enter an entry; for a wrong key only its public id does.
+- **Refusals have a budget** of 60 entries a minute. They cost a stranger nothing and could fill the disk; the next entry says how many were left out. If a refusal cannot be written, the request stays refused.
+- **A refused request chooses its own path.** Control and invisible characters are written as `\x00`; PostgreSQL would refuse a NUL byte, and such a request would leave no trace.
+
+**Known limit.** The chain is evidence, not protection. Whoever can write to the database can also cut off the end, or compute every digest again from the start; both chains look intact (`test_a_cut_end_and_a_new_chain_need_the_anchor`). An earlier
+head kept elsewhere shows both. That is why each new head goes to the service log and why `audit verify` prints it. The command line has no login, so its entries say `cli`. Entries are never deleted, so the table only grows.
+
+---
+
 ## 14. Summary of decisions
 
 | ADR | Decision | Rejected | Main reason |
@@ -1035,3 +1074,4 @@ dependency was not worth it.
 | ADR-17 | A "possibly a typing mistake" mark on P-1; score and finding unchanged | Not producing the finding; lowering the score | P-1 is the rule of the contract; an interpretation must not look like a measured contribution |
 | ADR-18 | Shared SQL + a small `Database` interface; SQLite by default, PostgreSQL as an option | A second copy of the repository; an ORM | Copies drift apart; an ORM rewrites SQL that works |
 | ADR-19 | `/metrics` in the Prometheus format, written here; no event data in labels; tested alerts | Sending measurements out; a run-time dependency | No outgoing traffic; the content of logs must not reach the monitoring |
+| ADR-20 | Audit log as a chain of digests, written in the transaction of the change; anchors kept elsewhere show a cut or a new chain | Service log only; a plain table; signatures or a second service | A row somebody edited has to show; a signing key on the same machine would not add much |

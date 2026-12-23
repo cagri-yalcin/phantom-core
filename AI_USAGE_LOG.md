@@ -88,9 +88,10 @@ be read as a prompt written by the owner.
 | AIL-041 | An explanation feature tested with a scripted model is enough | **Corrected** | Three real models were run: the check marked right answers and the timeout was too short |
 | AIL-042 | A file of which nothing could be read counted as a clean result | **Corrected** | A test for the metrics expected a failed job and saw a completed one |
 | AIL-043 | "Translating the project changes text, not behaviour" | **Corrected** | The check of explanations works on words; rewritten and tried again with three real models |
+| AIL-044 | "A chain of digests shows any change to the log" | **Corrected** | A test cut off the end and another computed the chain anew: both passed as intact |
 
-**43 entries: 5 accepted, 38 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
-verification. 28 of the 38 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
+**44 entries: 5 accepted, 39 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
+verification. 29 of the 39 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
 that was broken on purpose. One (AIL-018) was found only by a human eye.
 
 ---
@@ -983,7 +984,7 @@ noisy; it was not changed, because the rule of the guide says 3.
 
 **Test command and result.** `pytest tests/integration/test_metrics.py tests/integration/test_cli.py` → 26 passed
 
-**Commit.** `ed3205f` and the commit that contains this entry
+**Commit.** `ed3205f`, `e43b519`
 
 ---
 ## AIL-043 · 2026-12-23 · phase 06 · A check that depends on the language
@@ -999,5 +1000,22 @@ noisy; it was not changed, because the rule of the guide says 3.
 **Decision.** The recorded Turkish answers were replaced by the 30 English ones. Tests that parse documents were moved to the English text without loosening them.
 
 **Test command and result.** `pytest tests/unit/test_explain.py tests/unit/test_docs_match_behaviour.py` → 71 passed
+
+**Commit.** `f819842`, `e43b519`
+
+---
+## AIL-044 · 2026-12-23 · phase 06 · What a chain of digests does not show
+
+**Instruction.** The owner: every day a feature more until 3 January.
+
+**Task.** Record who did what, in a log that shows when it was changed (EK-26, ADR-20).
+
+**Assumption of the AI.** Linking each entry to the digest of the one before it makes any change to the log visible.
+
+**Verification.** Tests tried every kind of change. A changed, removed, inserted or moved entry shows. Two do not: a log whose last entries were cut off, and a log that somebody computed anew from the first entry. Both are chains without a fault.
+
+**Decision.** The check takes an *anchor*, an earlier head kept outside the database, and every new head is written to the service log. The limit is a test (`test_a_cut_end_and_a_new_chain_need_the_anchor`) and is stated in README, SECURITY and ADR-20, so nobody takes the chain for a protection.
+
+**Test command and result.** `pytest tests/unit/test_audit_chain.py tests/integration/test_audit.py` → 42 passed
 
 **Commit.** the commit that contains this entry

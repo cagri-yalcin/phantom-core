@@ -13,7 +13,7 @@ results through a REST API and a web panel.
 
 | | |
 |---|---|
-| **Tests** | 601 passing · 93% line coverage |
+| **Tests** | 643 passing · 93% line coverage |
 | **Speed** | 100,000 events in about 7 s (limit 60 s) · 3.2 false alarms on average in 100k events (0-9) |
 | **Detection quality** | At scale (100k events, 20 seeds): 4 of 4 planted attacks found with every seed, mean precision 0.68 (0.40-1.00) · F1 1.000 on our own 18 scenarios, which is the ceiling of that library ([limitation 4](#known-limitations)) |
 | **Static analysis** | `mypy --strict` clean · `ruff` clean |
@@ -256,6 +256,8 @@ phantom-core --db phantom.db serve        # http://127.0.0.1:8000
 | `GET` | `/api/v1/runs/diff` | `?a=&b=`: the difference and its cause |
 | `GET` | `/api/v1/plugins` | The rules that were discovered |
 | `GET` | `/api/v1/sources` | Event files that may be read |
+| `GET` | `/api/v1/audit` | Who did what, newest first (`limit`, `before`, `action`); admin only (ADR-20) |
+| `GET` | `/api/v1/audit/verify` | Was the audit log changed? `?anchor=` compares it with an earlier head; admin only |
 | `GET` | `/metrics` | Measurements for Prometheus (ADR-19) |
 | `GET` | `/dashboard` | The web panel |
 
@@ -377,7 +379,7 @@ request needs a key and the role of the key decides what is allowed.
 |---|---|
 | `viewer` | Read results: runs, findings, incidents, reports, differences, metrics |
 | `analyst` | + start an analysis with the configured settings, decide on findings |
-| `admin` | + change scoring settings for one analysis (`config_overrides`, still within the allowed list and ranges) |
+| `admin` | + change scoring settings for one analysis (`config_overrides`, still within the allowed list and ranges), read the audit log |
 
 ```bash
 phantom-core --db phantom.db keys create --name "SOC team" --role analyst   # the key is shown once
@@ -398,6 +400,28 @@ curl -H "Authorization: Bearer pck_…" 127.0.0.1:8000/api/v1/runs
   `--allow-unauthenticated` makes that an explicit choice.
 - Errors: no key or an invalid one → `401 AUTH_REQUIRED`; the role is not enough →
   `403 ROLE_FORBIDDEN`.
+
+### Audit log (ADR-20)
+
+Who started an analysis, who decided on a finding, who created or revoked a key, and which
+requests were refused. Every entry carries the SHA-256 of the entry before it, so a changed,
+removed or inserted entry no longer fits:
+
+```bash
+phantom-core --db phantom.db audit list
+phantom-core --db phantom.db audit verify                    # exit code 1 if something was changed
+#   CHANGED: entry 1 was changed
+phantom-core --db phantom.db audit verify --anchor 42:9f86…  # is entry 42 still the one I wrote down?
+phantom-core --db phantom.db audit export --out audit.jsonl
+```
+
+- A decision or a key and its entry are saved in the same transaction: both or neither. An
+  analysis that cannot be recorded is not started.
+- **What the chain cannot show alone:** someone who can write to the database can cut off the
+  end or compute the whole chain again. That shows only with an earlier head (`--anchor`) kept
+  somewhere else. Every new head is therefore written to the service log, which can leave the
+  machine.
+- The command line has no login: what is done there is recorded as `cli`, not as a person.
 
 ### Error contract
 
@@ -592,8 +616,8 @@ CI run installs a real package with these three commands and checks that nothing
 Dependencies point **inwards**. `domain` and `core` import no adapter module; that is not a habit but a
 rule enforced by `tests/unit/test_dependency_boundaries.py`.
 
-Full diagrams, the data model, the schema, details of the algorithms and nineteen architecture decisions
-(ADR-1 … ADR-19) are in [ARCHITECTURE.md](ARCHITECTURE.md).
+Full diagrams, the data model, the schema, details of the algorithms and twenty architecture decisions
+(ADR-1 … ADR-20) are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -636,10 +660,10 @@ development: [TEST_REPORT.md](TEST_REPORT.md).
 |---|---|
 | [DELIVERY.md](DELIVERY.md) | **Start here:** every item of the challenge guide and where its evidence is |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | User scenarios, FR/NFR, acceptance criteria, out of scope |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-19 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-20 |
 | [ROADMAP.md](ROADMAP.md) | Phases, state, own contributions, known gaps |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | Rules for the AI, project context, constraints |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 43 entries, **38 of them a rejection or a correction**, each tied to a real commit |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 44 entries, **39 of them a rejection or a correction**, each tied to a real commit |
 | [docs/THRESHOLDS.md](docs/THRESHOLDS.md) | The measured reason for every detection threshold; generated from code |
 | [TEST_REPORT.md](TEST_REPORT.md) | Commands, environment, real results, limits |
 | [SECURITY.md](SECURITY.md) | Scope, data policy, input safety |

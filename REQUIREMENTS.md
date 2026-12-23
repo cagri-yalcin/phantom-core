@@ -172,6 +172,8 @@ cause of the difference (data hash, configuration hash, rule set version).
 - FR-10.3 No error is swallowed silently; each one is logged and shows in the result.
 - FR-10.4 (v0.18.0) The state of the service can be measured from outside: `/metrics` for Prometheus. No value
   from an event file becomes a label.
+- FR-10.5 (v0.19.0) Who started an analysis, decided on a finding or created or revoked a key, and which requests
+  were refused, is recorded in a log that shows when an entry was changed, removed or inserted.
 
 ---
 
