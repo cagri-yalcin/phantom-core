@@ -1091,4 +1091,4 @@ shown as failed. A run that learns also left a part of its observations behind, 
 
 **Test command and result.** `pytest tests/integration/test_killed.py tests/integration/test_keeping_data.py` → 22 passed, 1 skipped
 
-**Commit.** `COMMIT048`
+**Commit.** `6675186`
