@@ -9,6 +9,7 @@
   <script src="/static/app.js" defer></script>
 </head>
 <body>
+  <a class="skip" href="#content">Skip to the results</a>
   <header class="topbar">
     <div class="brand">
       <span class="mark" aria-hidden="true"></span>
@@ -17,8 +18,9 @@
     <div class="topbar-right">
       <form id="key-form" class="key-form" hidden>
         <label for="key-input" class="muted">API key</label>
-        <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="pck_…">
+        <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="pck_…" aria-describedby="key-error">
         <button type="submit">Connect</button>
+        <p id="key-error" class="key-error" role="alert"></p>
       </form>
       <span class="topbar-meta" id="whoami"></span>
       <div class="topbar-meta" id="health">connecting…</div>
@@ -26,7 +28,7 @@
   </header>
 
   <div class="layout">
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Runs and tools">
       <section class="panel">
         <h2>New analysis</h2>
         <label for="source-select">Event file</label>
@@ -56,16 +58,16 @@
       </section>
     </aside>
 
-    <main class="content">
+    <main class="content" id="content" tabindex="-1">
       <section id="empty-state" class="empty">
-        <h1>Pick a run or start a new analysis</h1>
+        <h1 tabindex="-1">Pick a run or start a new analysis</h1>
         <p>Every score is built from named contributions. Click a finding to see why it scored what it did.</p>
       </section>
 
       <section id="run-view" hidden>
         <div class="run-header">
           <div>
-            <h1 id="run-title"></h1>
+            <h1 id="run-title" tabindex="-1"></h1>
             <p class="muted" id="run-subtitle"></p>
           </div>
           <div class="downloads">
@@ -89,7 +91,8 @@
               <input type="checkbox" id="hide-hinted">
               <span>Hide likely typing mistakes (<span id="hint-count"></span>)</span>
             </label>
-            <table class="findings">
+            <p class="muted keys-hint" id="keys-hint">Arrow keys move through the list, Tab leads to the reasons.</p>
+            <table class="findings" aria-describedby="keys-hint">
               <thead>
                 <tr><th>Score</th><th>Level</th><th>Rule</th><th>Title</th></tr>
               </thead>
@@ -111,23 +114,23 @@
               <div class="contributions" id="contributions"></div>
               <div class="explain">
                 <button id="explain-button" type="button" class="secondary">Explain</button>
-                <div id="explain-box" class="explain-box" hidden>
+                <div id="explain-box" class="explain-box" aria-live="polite" hidden>
                   <p id="explain-text"></p>
                   <p class="muted explain-meta" id="explain-meta"></p>
                 </div>
               </div>
               <h3>Evidence</h3>
-              <div id="timeline" class="timeline"></div>
-              <div class="table-scroll">
+              <div id="timeline" class="timeline" aria-hidden="true"></div>
+              <div class="table-scroll" tabindex="0" role="region" aria-label="Events behind this finding">
                 <table class="evidence-table">
-                  <thead><tr><th>Time</th><th>Event</th><th>Actor</th><th>Asset</th><th>Id</th></tr></thead>
+                  <thead><tr><th>Time</th><th>Event</th><th>Severity</th><th>Actor</th><th>Asset</th><th>Id</th></tr></thead>
                   <tbody id="evidence"></tbody>
                 </table>
               </div>
               <p class="muted" id="evidence-note"></p>
               <div class="triage">
                 <h3>Analyst decision</h3>
-                <p id="triage-current" class="muted"></p>
+                <p id="triage-current" class="muted" aria-live="polite"></p>
                 <label for="triage-note" class="muted">Reason (optional)</label>
                 <input id="triage-note" type="text" maxlength="1000" autocomplete="off">
                 <div class="triage-buttons">
@@ -152,16 +155,16 @@
       </section>
 
       <section id="diff-view" class="panel" hidden>
-        <h2>Difference</h2>
+        <h1 tabindex="-1">Difference</h1>
         <p id="diff-cause"></p>
         <div id="diff-body"></div>
       </section>
 
       <section id="rules-view" class="panel" hidden>
-        <h2>Detection rules</h2>
+        <h1 tabindex="-1">Detection rules</h1>
         <p class="muted">Rules marked "configuration" were written without Python; every other rule is a plugin.
           P-2, P-3, P-4 and P-7 belong to the correlator and are not listed here.</p>
-        <div class="table-scroll tall">
+        <div class="table-scroll tall" tabindex="0" role="region" aria-label="List of rules">
           <table class="evidence-table">
             <thead><tr><th>Rule</th><th>Name</th><th>Written in</th><th>Version</th></tr></thead>
             <tbody id="rule-rows"></tbody>
@@ -170,7 +173,7 @@
       </section>
 
       <section id="audit-view" class="panel" hidden>
-        <h2>Audit log</h2>
+        <h1 tabindex="-1">Audit log</h1>
         <p class="audit-state" id="audit-state" aria-live="polite"></p>
         <p class="muted">Newest entry, to be kept outside this machine:</p>
         <p class="mono audit-head" id="audit-head"></p>
@@ -190,7 +193,7 @@
           <option value="key.revoked">keys revoked</option>
           <option value="access.refused">refused requests</option>
         </select>
-        <div class="table-scroll tall">
+        <div class="table-scroll tall" tabindex="0" role="region" aria-label="Entries of the audit log">
           <table class="evidence-table">
             <thead><tr><th>No.</th><th>Time</th><th>Who</th><th>What</th><th>About</th><th>Detail</th></tr></thead>
             <tbody id="audit-rows"></tbody>

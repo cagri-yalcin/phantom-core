@@ -3,6 +3,7 @@
   --panel: #161a21;
   --panel-2: #1c212a;
   --border: #262c37;
+  --control: #6b7486; /* around what can be used: 3:1 on every background */
   --text: #e6e9ef;
   --muted: #8b93a3;
   --accent: #7c9cff;
@@ -13,6 +14,7 @@
   --medium: #e2b54a;
   --high: #e0745c;
   --critical: #d64545;
+  --critical-text: #ff7b7b;
   --radius: 10px;
   --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   color-scheme: dark;
@@ -53,7 +55,7 @@ h3 { font-size: 13px; margin: 18px 0 8px; font-weight: 600; color: var(--muted);
 /* display:flex above would otherwise beat the hidden attribute */
 .key-form[hidden] { display: none; }
 .key-form button { width: auto; padding: 6px 14px; }
-.key-form input { width: 260px; font-family: var(--mono); font-size: 12px; }
+.key-form input { width: 260px; max-width: 100%; background: var(--panel-2); color: inherit; border: 1px solid var(--control); border-radius: 8px; padding: 6px 10px; font-family: var(--mono); font-size: 12px; }
 .key-form.error input { border-color: var(--critical, #ff6b6b); }
 
 .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 49px); }
@@ -72,26 +74,28 @@ label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px;
 select, button, .button-link {
   width: 100%; font: inherit; color: var(--text); border-radius: 8px; padding: 8px 10px;
 }
-select { background: var(--panel-2); border: 1px solid var(--border); }
+select { background: var(--panel-2); border: 1px solid var(--control); }
 button { background: var(--accent); color: #0b0d12; border: 0; font-weight: 600; margin-top: 10px; cursor: pointer; }
-button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
-button:disabled { opacity: .5; cursor: progress; }
-button:focus-visible, select:focus-visible, tr:focus-visible, li:focus-visible, a:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px;
-}
+button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--control); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button[aria-disabled="true"] { cursor: default; }
+button[aria-pressed="true"].secondary { border: 2px solid var(--accent); padding: 7px 9px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.content:focus-visible { outline-offset: -2px; }
 
 .button-link {
   display: inline-block; width: auto; text-decoration: none; background: var(--panel-2);
-  border: 1px solid var(--border); font-size: 13px;
+  border: 1px solid var(--control); font-size: 13px;
 }
-.downloads { display: flex; gap: 8px; }
+.downloads { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .status { margin: 10px 0 0; font-size: 12px; min-height: 18px; color: var(--muted); }
 .status.ok { color: var(--low); }
-.status.error { color: var(--critical); }
+.status.error { color: var(--critical-text); }
 
 .run-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .run-item {
+  background: none; color: inherit; font-weight: 400; text-align: left; margin: 0;
   display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px;
   border-radius: 8px; border: 1px solid transparent; cursor: pointer;
 }
@@ -102,9 +106,10 @@ button:focus-visible, select:focus-visible, tr:focus-visible, li:focus-visible, 
 
 .badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--border); }
 .badge.completed { color: var(--low); }
-.badge.failed { color: var(--critical); }
+.badge.failed { color: var(--critical-text); }
 .badge.running, .badge.queued { color: var(--medium); }
 
+#run-view:not([hidden]) { display: flex; flex-direction: column; gap: 16px; }
 .empty { padding: 60px 0; text-align: center; color: var(--muted); }
 .empty h1 { color: var(--text); }
 
@@ -141,7 +146,7 @@ table.findings { width: 100%; border-collapse: collapse; }
 .level.info { background: rgba(107,114,128,.18); color: #b5bac4; }
 .level.low { background: rgba(79,179,138,.16); color: var(--low); }
 .level.medium { background: rgba(226,181,74,.16); color: var(--medium); }
-.level.high { background: rgba(224,116,92,.16); color: var(--high); }
+.level.high { background: rgba(224,116,92,.16); color: #f0937d; }
 .level.critical { background: rgba(214,69,69,.2); color: #ff7b7b; }
 .score-fill.info { background: var(--info); }
 .score-fill.low { background: var(--low); }
@@ -186,11 +191,11 @@ table.findings { width: 100%; border-collapse: collapse; }
 .evidence-table td { padding: 5px 10px 5px 0; border-top: 1px solid var(--border); white-space: nowrap; }
 
 .triage { margin: 16px 0; }
-.triage input { width: 100%; box-sizing: border-box; background: var(--panel-2); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; }
+.triage input { width: 100%; box-sizing: border-box; background: var(--panel-2); color: inherit; border: 1px solid var(--control); border-radius: 8px; padding: 8px 10px; font: inherit; }
 .triage-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .triage-buttons button { width: auto; }
 .verdict { margin-left: 8px; font-size: 11px; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
-.verdict.confirmed { background: rgba(224,116,92,.16); color: var(--high); }
+.verdict.confirmed { background: rgba(224,116,92,.16); color: #f0937d; }
 .verdict.false_positive { background: rgba(107,114,128,.25); color: #b5bac4; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -209,9 +214,9 @@ table.findings { width: 100%; border-collapse: collapse; }
 .rejected { margin: 0; padding-left: 18px; font-size: 13px; }
 
 @media (max-width: 1100px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
-  .split { grid-template-columns: 1fr; }
+  .split { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: repeat(3, 1fr); }
 }
 
@@ -229,8 +234,38 @@ table.findings { width: 100%; border-collapse: collapse; }
 .audit-state.error { color: #ff7b7b; }
 .audit-head { margin: 4px 0 12px; overflow-wrap: anywhere; }
 .audit-form div { display: flex; gap: 8px; }
-.audit-form input { flex: 1; min-width: 0; background: var(--panel-2); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: 12.5px var(--mono); }
+.audit-form input { flex: 1; min-width: 0; background: var(--panel-2); color: inherit; border: 1px solid var(--control); border-radius: 8px; padding: 8px 10px; font: 12.5px var(--mono); }
 .audit-form button { width: auto; margin-top: 0; }
 #audit-action { max-width: 260px; }
 #audit-more { width: auto; }
 tr.refused td:nth-child(4) { color: var(--high); }
+
+/* Without a mouse, on narrow screens and at 400 % (v0.25.0, scripts/check_access.py). */
+.skip { position: absolute; left: 12px; top: -60px; z-index: 1; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: #0b0d12; font-weight: 600; }
+.skip:focus { top: 8px; }
+.row-button { background: none; color: inherit; font-weight: 400; text-align: left; width: auto; margin: 0; padding: 2px 0; border-radius: 4px; }
+.keys-hint { margin: 0 0 8px; font-size: 12px; }
+@media (pointer: coarse) { .keys-hint { display: none; } }
+.key-form .key-error { margin: 0; color: #ff7b7b; }
+.key-form .key-error:empty { display: none; }
+
+@media (max-width: 600px) {
+  .topbar, .topbar-right, .key-form, .run-header { flex-wrap: wrap; }
+  .topbar { gap: 8px 14px; }
+  .key-form { white-space: normal; }
+  .content, .sidebar { padding: 12px; }
+  .panel { padding: 12px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .fingerprint dl { grid-template-columns: minmax(0, 1fr); }
+  .fingerprint dd { margin-bottom: 8px; }
+  .run-id, .run-header h1, .findings td:last-child, .incident { overflow-wrap: anywhere; }
+  .score-cell { width: 58px; }
+  .findings th, .findings td { padding-left: 4px; padding-right: 4px; }
+  .level { padding: 2px 6px; }
+}
+
+/* Windows high contrast removes backgrounds and shadows, and with them the chosen row. */
+@media (forced-colors: active) {
+  .findings tbody tr.selected { outline: 2px solid Highlight; outline-offset: -2px; }
+  .run-item.active { border-color: Highlight; }
+}

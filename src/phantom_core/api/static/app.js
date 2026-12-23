@@ -66,6 +66,49 @@ function showView(id) {
   $(id).scrollIntoView({ block: "nearest" });
 }
 
+// Whoever opened a view goes on reading there, also without a mouse.
+function goToHeading(id) {
+  $(id).querySelector("h1").focus();
+}
+
+// A disabled button drops the focus, so a busy one is only marked and ignores presses.
+function setBusy(button, busy) {
+  button.setAttribute("aria-disabled", String(busy));
+}
+
+function isBusy(button) {
+  return button.getAttribute("aria-disabled") === "true";
+}
+
+// A list is one stop for the Tab key; the arrow keys move inside it. With one stop per
+// row, the reasons for a score were a hundred presses away in a run with a hundred findings.
+function oneStop(list) {
+  const buttons = () => [...list.querySelectorAll("button")];
+  list.addEventListener("keydown", (event) => {
+    const all = buttons();
+    const at = all.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key];
+    if (at < 0 || to === undefined) return;
+    event.preventDefault();
+    all[Math.max(0, Math.min(all.length - 1, to))].focus();
+  });
+  list.addEventListener("focusin", (event) => {
+    if (event.target.tagName === "BUTTON") for (const b of buttons()) b.tabIndex = b === event.target ? 0 : -1;
+  });
+}
+
+// Builds a list anew and puts the focus back on the button it was on.
+function redraw(list, build) {
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.id : undefined;
+  clear(list);
+  build();
+  const buttons = [...list.querySelectorAll("button")];
+  const chosen = buttons.find((b) => b.dataset.chosen) || buttons[0];
+  for (const button of buttons) button.tabIndex = button === chosen ? 0 : -1;
+  const again = focused && buttons.find((b) => b.dataset.id === focused);
+  if (again) again.focus({ preventScroll: true });
+}
+
 // ---------------------------------------------------------------- API keys
 // Only when the server has api.auth.enabled. The key lives in sessionStorage:
 // gone when the tab closes, never in a URL, never written into the page.
@@ -151,7 +194,8 @@ async function startAnalysis() {
   const option = select.options[select.selectedIndex];
   if (!option || !option.value) return;
   const button = $("run-button");
-  button.disabled = true;
+  if (isBusy(button)) return;
+  setBusy(button, true);
   setStatus("queued…");
   try {
     const accepted = await api("/analyses", {
@@ -171,7 +215,7 @@ async function startAnalysis() {
   } catch (error) {
     setStatus(error.message, "error");
   } finally {
-    button.disabled = false;
+    setBusy(button, false);
   }
 }
 
@@ -196,13 +240,17 @@ async function pollUntilDone(runId) {
 async function loadRuns() {
   const { runs } = await api("/runs?limit=50");
   state.runs = runs;
+  redraw($("run-list"), () => renderRuns(runs));
+  fillDiffSelects(runs);
+}
+
+function renderRuns(runs) {
   const list = $("run-list");
-  clear(list);
   if (!runs.length) {
     list.appendChild(el("li", { cls: "muted", text: "no runs yet" }));
   }
   for (const run of runs) {
-    const item = el("li", { cls: "run-item" + (state.current === run.run_id ? " active" : "") }, [
+    const item = el("button", { cls: "run-item" + (state.current === run.run_id ? " active" : "") }, [
       el("span", { cls: "run-id", text: run.run_id }),
       el("span", { cls: "badge " + run.status, text: run.status }),
       el("span", {
@@ -210,14 +258,24 @@ async function loadRuns() {
         text: `${run.counts.valid} valid · ${run.counts.duplicate} duplicate · ${run.counts.invalid} invalid`,
       }),
     ]);
-    item.tabIndex = 0;
-    item.addEventListener("click", () => selectRun(run.run_id));
-    item.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") selectRun(run.run_id);
-    });
-    list.appendChild(item);
+    item.type = "button";
+    item.dataset.id = run.run_id;
+    if (state.current === run.run_id) {
+      item.dataset.chosen = "1";
+      item.setAttribute("aria-current", "true");
+    }
+    item.addEventListener("click", () => openRun(run.run_id));
+    list.appendChild(el("li", {}, [item]));
   }
-  fillDiffSelects(runs);
+}
+
+async function openRun(runId) {
+  try {
+    await selectRun(runId);
+    goToHeading("run-view");
+  } catch (error) {
+    if (!(error instanceof AuthError)) setStatus(error.message, "error");
+  }
 }
 
 function fillDiffSelects(runs) {
@@ -312,8 +370,11 @@ function renderRun(run, report) {
 // ----------------------------------------------------------------- findings
 
 function renderFindings() {
+  redraw($("finding-rows"), renderFindingRows);
+}
+
+function renderFindingRows() {
   const body = $("finding-rows");
-  clear(body);
   $("finding-count").textContent = String(state.findings.length);
   if (!state.findings.length) {
     $("hint-filter").hidden = true;
@@ -330,22 +391,28 @@ function renderFindings() {
     if (hide && finding.hint) continue;
     const bar = el("span", { cls: "score-bar" }, [el("span", { cls: "score-fill " + finding.level })]);
     bar.firstChild.style.width = Math.max(2, Math.min(100, finding.score)) + "%";
-    const row = el("tr", { cls: state.selected === finding.finding_id ? "selected" : "" }, [
+    const selected = state.selected === finding.finding_id;
+    const title = el("button", { cls: "row-button", text: finding.title });
+    title.type = "button";
+    title.dataset.id = finding.finding_id;
+    title.setAttribute("aria-pressed", String(selected));
+    if (selected) title.dataset.chosen = "1";
+    const row = el("tr", { cls: selected ? "selected" : "" }, [
       el("td", { cls: "score-cell" }, [el("span", { cls: "score-number", text: finding.score.toFixed(2) }), bar]),
       el("td", {}, [el("span", { cls: "level " + finding.level, text: finding.level })]),
       el("td", { cls: "mono", text: finding.rule_id }),
       el("td", {}, [
-        el("span", { text: finding.title }),
+        title,
         verdictOf(finding) === "open"
           ? null
           : el("span", { cls: "verdict " + verdictOf(finding), text: VERDICT_LABELS[verdictOf(finding)] }),
         finding.hint ? el("span", { cls: "hint-tag", text: "typing mistake?" }) : null,
       ]),
     ]);
-    row.tabIndex = 0;
-    row.addEventListener("click", () => selectFinding(finding.finding_id));
-    row.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") selectFinding(finding.finding_id);
+    // The button is for the keys and for screen readers; the mouse may hit any part of the row.
+    row.addEventListener("click", () => {
+      selectFinding(finding.finding_id);
+      showDetailIfBelow();
     });
     body.appendChild(row);
   }
@@ -355,6 +422,13 @@ function selectFinding(findingId) {
   state.selected = findingId;
   renderFindings();
   renderDetail(state.findings.find((f) => f.finding_id === findingId) || null);
+}
+
+// On a narrow screen the reasons stand below the list, out of sight of whoever chose a finding.
+function showDetailIfBelow() {
+  if ($("detail").getBoundingClientRect().top > window.innerHeight * 0.8) {
+    $("detail").scrollIntoView({ block: "start" });
+  }
 }
 
 function verdictOf(finding) {
@@ -372,15 +446,19 @@ function renderDecision(finding) {
       (decision.note ? ` · ${decision.note}` : "")
     : "No decision yet. A decision does not change the score.";
   for (const button of triageButtons()) {
-    button.disabled = state.readOnly || button.dataset.verdict === verdictOf(finding);
+    button.disabled = state.readOnly;
+    button.setAttribute("aria-pressed", String(button.dataset.verdict === verdictOf(finding)));
+    setBusy(button, button.dataset.verdict === verdictOf(finding));
   }
   $("triage-note").disabled = state.readOnly;
 }
 
 async function decide(verdict) {
   const finding = state.findings.find((f) => f.finding_id === state.selected);
-  if (!finding || !state.current) return;
-  for (const button of triageButtons()) button.disabled = true;
+  if (!finding || !state.current || verdict === verdictOf(finding)) return;
+  if ([...triageButtons()].every(isBusy)) return;
+  for (const button of triageButtons()) setBusy(button, true);
+  let problem = "";
   try {
     const path = "/analyses/" + encodeURIComponent(state.current) + "/findings/" +
       encodeURIComponent(finding.finding_id) + "/decisions";
@@ -392,9 +470,12 @@ async function decide(verdict) {
     if (state.selected === finding.finding_id) $("triage-note").value = "";
     renderFindings();
   } catch (error) {
-    if (!(error instanceof AuthError)) setStatus(error.message, "error");
+    problem = `Not saved. ${error.message}`;
   } finally {
-    if (state.selected === finding.finding_id) renderDecision(finding);
+    if (state.selected === finding.finding_id) {
+      renderDecision(finding);
+      if (problem) $("triage-current").textContent = problem;
+    }
   }
 }
 
@@ -402,7 +483,8 @@ async function explainSelected() {
   const finding = state.findings.find((f) => f.finding_id === state.selected);
   if (!finding || !state.current) return;
   const button = $("explain-button");
-  button.disabled = true;
+  if (isBusy(button)) return;
+  setBusy(button, true);
   button.textContent = "Explaining…";
   try {
     const path = "/analyses/" + encodeURIComponent(state.current) + "/findings/" +
@@ -418,9 +500,13 @@ async function explainSelected() {
     $("explain-box").classList.toggle("unverified", !result.verified);
     $("explain-box").hidden = false;
   } catch (error) {
-    if (!(error instanceof AuthError)) setStatus(error.message, "error");
+    if (state.selected === finding.finding_id) {
+      $("explain-text").textContent = error.message;
+      $("explain-meta").textContent = "";
+      $("explain-box").hidden = false;
+    }
   } finally {
-    button.disabled = false;
+    setBusy(button, false);
     button.textContent = "Explain";
   }
 }
@@ -511,6 +597,7 @@ function renderEvidence({ events, total, truncated }) {
       el("tr", {}, [
         el("td", { cls: "mono", text: i === 0 ? formatTime(event.timestamp) : elapsed((times[i] - start) / 1000) }),
         el("td", {}, [el("span", { cls: "dot sev-" + event.severity }), el("span", { text: event.event_type })]),
+        el("td", { text: event.severity }),
         el("td", { text: event.actor }),
         el("td", { text: event.asset_id }),
         el("td", { cls: "mono muted", text: event.event_id }),
@@ -601,6 +688,7 @@ async function showDiff() {
   const diff = await api(`/runs/diff?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
 
   showView("diff-view");
+  goToHeading("diff-view");
 
   const causes = diff.fingerprint_differs_in.map((key) => DIFF_CAUSES[key] || key);
   $("diff-cause").textContent = causes.length
@@ -614,10 +702,10 @@ async function showDiff() {
     ["Findings that disappeared", diff.removed, "removed"],
   ];
   for (const [title, ids, cls] of groups) {
-    body.appendChild(el("h3", { text: `${title} (${ids.length})` }));
+    body.appendChild(el("h2", { text: `${title} (${ids.length})` }));
     body.appendChild(el("div", { cls: "chips" }, ids.map((id) => el("span", { cls: "chip mono " + cls, text: id }))));
   }
-  body.appendChild(el("h3", { text: `Changed scores (${diff.changed.length})` }));
+  body.appendChild(el("h2", { text: `Changed scores (${diff.changed.length})` }));
   for (const change of diff.changed) {
     body.appendChild(
       el("p", {
@@ -646,6 +734,7 @@ async function showRules() {
     ]));
   }
   showView("rules-view");
+  goToHeading("rules-view");
 }
 
 const AUDIT_PAGE = 50;
@@ -705,6 +794,7 @@ async function showAudit() {
   await verifyAudit();
   await loadAudit();
   showView("audit-view");
+  goToHeading("audit-view");
 }
 
 // -------------------------------------------------------------------- start
@@ -723,6 +813,8 @@ async function loadHealth() {
 function showKeyForm(failed) {
   $("key-form").hidden = false;
   $("key-form").classList.toggle("error", Boolean(failed));
+  $("key-input").setAttribute("aria-invalid", String(Boolean(failed)));
+  $("key-error").textContent = failed ? "This key is not valid. Enter another one." : "";
   $("whoami").textContent = "";
   $("key-input").focus();
 }
@@ -734,7 +826,7 @@ async function loadIdentity() {
   // The server enforces roles; this only avoids offering a button that would fail.
   state.readOnly = me.role === "viewer";
   $("run-button").disabled = me.role === "viewer";
-  $("run-button").title = me.role === "viewer" ? "a viewer key cannot start an analysis" : "";
+  if (me.role === "viewer") setStatus("A viewer key cannot start an analysis.");
   $("audit-button").hidden = me.auth === "api_key" && me.role !== "admin";
 }
 
@@ -769,6 +861,8 @@ async function loadEverything() {
 
 document.addEventListener("DOMContentLoaded", async () => {
   state.key = storedKey();
+  oneStop($("run-list"));
+  oneStop($("finding-rows"));
   $("key-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     storeKey($("key-input").value.trim());

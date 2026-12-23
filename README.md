@@ -195,6 +195,11 @@ For a rich example pick `data/samples/demo.json`: 11 scenarios in one stream, 9
 findings, 1 duplicate and 1 invalid record. `python scripts/build_demo_dataset.py`
 builds it again.
 
+**Without a mouse.** Every step works with the keys: Tab leads from part to part, the arrow keys move inside the list of
+findings, Enter opens. It fits a phone and a zoom of 400 %, and nothing is told by colour alone.
+`scripts/check_access.py` checks it on every push with axe-core (WCAG 2.2 AA) and with the keyboard; no person who
+depends on a screen reader has tried it yet.
+
 The panel has no external dependency: no CDN, no framework, no build step. Data
 reaches the page only through `textContent` under a strict CSP; details are in
 [SECURITY.md](SECURITY.md), section 4.1.
@@ -445,7 +450,7 @@ phantom-core --db phantom.db runs delete RUN_ID
 
 - **A power cut spoils nothing.** A test kills the program before every single SQL statement, 186 times on
   SQLite: a result is there completely or marked as unfinished, and a finished one stays finished.
-- **Updating is safe.** `scripts/check_upgrade.py` takes all 19 earlier versions out of git, lets each make a
+- **Updating is safe.** `scripts/check_upgrade.py` takes all 21 earlier versions out of git, lets each make a
   database, and opens it with today's program. A database made by a *newer* version is refused, unchanged.
 - Deleting takes the events, findings and reasons of a run with it, out of the SQLite file as well, and is
   recorded in the audit log. Decisions stay, so the hit rate of a rule does not change.
@@ -684,7 +689,7 @@ Dependencies point **inwards**. `domain` and `core` import no adapter module; th
 rule enforced by `tests/unit/test_dependency_boundaries.py`.
 
 Full diagrams, the data model, the schema, details of the algorithms and twenty-two architecture decisions
-(ADR-1 … ADR-22) are in [ARCHITECTURE.md](ARCHITECTURE.md).
+(ADR-1 … ADR-23) are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -729,10 +734,10 @@ development: [TEST_REPORT.md](TEST_REPORT.md).
 |---|---|
 | [DELIVERY.md](DELIVERY.md) | **Start here:** every item of the challenge guide and where its evidence is |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | User scenarios, FR/NFR, acceptance criteria, out of scope |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-22 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrams, data model, algorithms, panel, ADR-1 … ADR-23 |
 | [ROADMAP.md](ROADMAP.md) | Phases, state, own contributions, known gaps |
 | [AI_GUIDELINES.md](AI_GUIDELINES.md) | Rules for the AI, project context, constraints |
-| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 49 entries, **44 of them a rejection or a correction**, each tied to a real commit |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | How the AI was used as an agent; 50 entries, **45 of them a rejection or a correction**, each tied to a real commit |
 | [docs/THRESHOLDS.md](docs/THRESHOLDS.md) | The measured reason for every detection threshold; generated from code |
 | [TEST_REPORT.md](TEST_REPORT.md) | Commands, environment, real results, limits |
 | [SECURITY.md](SECURITY.md) | Scope, data policy, input safety |

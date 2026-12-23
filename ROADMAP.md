@@ -155,6 +155,7 @@ The guide does not ask for these. They were added for the parts of the score tab
 | EK-29 | The audit log and the rules in the panel; the panel is used by a script in a real browser on every push | A feature that only the command line shows is not seen; until now no test had clicked a button of the panel | 06 ✅ |
 | EK-30 | Keeping the data: killed before every SQL statement, databases of all 19 earlier versions opened, `db check`, `db backup`, `runs prune` (ADR-22) | None of it had been measured; a finished result could turn into a failed one | 06 ✅ |
 | EK-31 | Every command of the README typed in a fresh clone, and the installed package used from an empty folder, on every push | The first five minutes of a reader had never been tested: 6 commands failed, and an installed package did not start at all | 06 ✅ |
+| EK-32 | The panel without a mouse, on a phone, at 400 % and for a screen reader; checked with axe-core and with the keys on every push (ADR-23) | Never tried before: 43 problems, 38 presses of Tab from a finding to its reasons | 06 ✅ |
 
 ---
 
@@ -186,6 +187,7 @@ The guide does not ask for these. They were added for the parts of the score tab
 | v0.22.0 | Audit log and rules in the panel | 23 December ✅ |
 | v0.23.0 | Keeping the data: power cuts, updates, backups, deletion | 23 December ✅ |
 | v0.24.0 | The first five minutes: README and installation, typed literally | 23 December ✅ |
+| v0.25.0 | The panel for everybody: keys, phone, zoom, screen reader | 23 December ✅ |
 | v1.0.0 | Delivery: documents, PDF report, demo | 3 January ⬜ |
 
 **Note on the calendar.** Phases 01-05 were done earlier than planned. The goal is not to finish early; it is to **spend the remaining

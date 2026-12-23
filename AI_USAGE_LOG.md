@@ -94,9 +94,10 @@ be read as a prompt written by the owner.
 | AIL-047 | "An invalid record does not stop the analysis" | **Corrected** | 3,000 damaged files: 177 stopped it; and a user name could forge a log line |
 | AIL-048 | "Results are saved in one transaction, so an interruption does no harm" | **Corrected** | The program was killed before each of its SQL statements: a finished result became a failed one |
 | AIL-049 | "The README is checked by tests" | **Corrected** | A script typed all of it in a fresh clone: 6 commands failed; and an installed package did not start |
+| AIL-050 | "The panel works, a script uses it in a real browser on every push" | **Corrected** | The same work was done with the keys alone and on a phone: 43 problems |
 
-**49 entries: 5 accepted, 44 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
-verification. 33 of the 44 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
+**50 entries: 5 accepted, 45 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
+verification. 34 of the 45 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
 that was broken on purpose. One (AIL-018) was found only by a human eye.
 
 ---
@@ -1112,3 +1113,21 @@ on PyPI that has our name and belongs to somebody else.
 **Test command and result.** `python scripts/check_readme.py` → 71 ran, 0 failed; `pytest tests/unit/test_away_from_the_clone.py` → 7 passed
 
 **Commit.** `0c2c9e0`
+
+---
+## AIL-050 · 2026-12-23 · phase 06 · The panel without a mouse
+
+**Instruction.** The owner: "devam" (go on), within the plan of a feature more every day. The AI chose the part of the panel nobody had tried.
+
+**Task.** Do the work of an analyst with the keys alone, on a phone and at 400 %.
+
+**Assumption of the AI.** The panel is usable: rows have a `tabindex` and answer to Enter, the focus has an outline, and a browser test clicks through it.
+
+**Verification.** `scripts/check_access.py` listed 43 problems on v0.24.0. The code for Enter was there and worked, but the redraw after it threw the focus away. The first version of the check was itself too weak: "choose with Space" passed although Space did nothing,
+because it compared titles that begin alike; it now looks at the chosen row.
+
+**Decision.** All corrected (ADR-23). Lesson: a handler for a key is not the same as being able to work with the keys, and axe-core alone would have reported one label and some headings.
+
+**Test command and result.** `python scripts/check_access.py` → 0 problems; `pytest tests/integration/test_panel.py` → 18 passed
+
+**Commit.** `COMMIT`

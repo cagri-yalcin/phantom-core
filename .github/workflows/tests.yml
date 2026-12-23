@@ -105,6 +105,10 @@ jobs:
           playwright install --with-deps chromium
       - name: Use it as an analyst does
         run: python scripts/check_panel.py
+      - name: Use it without a mouse, on a phone and at 400 %
+        run: |
+          npm install --no-save --ignore-scripts --prefix build/axe axe-core@4.14.1
+          python scripts/check_access.py
 
   upgrade:
     name: databases of all earlier versions

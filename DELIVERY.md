@@ -51,7 +51,7 @@ Which code belongs to each of the nine modules: [ARCHITECTURE.md](ARCHITECTURE.m
 
 | Suggested by the guide | State | Evidence |
 |---|---|---|
-| Web interface | ✅ | [test_panel.py](tests/integration/test_panel.py) |
+| Web interface | ✅ also with the keyboard alone, on a phone and at 400 % | [test_panel.py](tests/integration/test_panel.py), [check_access.py](scripts/check_access.py) |
 | Visualisation | ✅ contribution bars, timeline | [panel.png](docs/assets/panel.png) |
 | AI-assisted explanation | ✅ tried with three real local models | [test_explain.py](tests/unit/test_explain.py), [real-model.yml](.github/workflows/real-model.yml), [TEST_REPORT.md](TEST_REPORT.md) section 9.5 |
 | Role-based access | ✅ | [test_auth.py](tests/integration/test_auth.py) |
@@ -59,7 +59,7 @@ Which code belongs to each of the nine modules: [ARCHITECTURE.md](ARCHITECTURE.m
 | PDF reports | ✅ | [test_report_pdf.py](tests/unit/test_report_pdf.py) |
 | Plugin interface for developers | ✅ `plugins new`, `plugins check` | [test_plugin_tools.py](tests/unit/test_plugin_tools.py) |
 
-Additions the guide does not mention (EK-1 … EK-31) are in [ROADMAP.md](ROADMAP.md).
+Additions the guide does not mention (EK-1 … EK-32) are in [ROADMAP.md](ROADMAP.md).
 
 ## Documents
 

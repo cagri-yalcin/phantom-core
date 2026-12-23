@@ -1,6 +1,6 @@
 # TEST_REPORT: Phantom Core
 
-**Version:** 0.24.0
+**Version:** 0.25.0
 **Date:** 2026-12-23
 **Rule:** every number in this file is the real output of a command that was run. No unverified result is written here
 (`AI_GUIDELINES.md` section 5).
@@ -131,8 +131,8 @@ the database is opened again and checked.
 | New API key | 6 | held |
 | Deleting a run | 8 | (new) |
 
-`python scripts/check_upgrade.py` lets each of the 19 earlier versions make a database (with a key and a decision, where the version knew
-them) and uses it with today's program: `19 versions, 0 failed`, and opening changed no stored row. It takes about 50 seconds and runs in CI.
+`python scripts/check_upgrade.py` lets each of the 21 earlier versions make a database (with a key and a decision, where the version knew
+them) and uses it with today's program: `21 versions, 0 failed`, and opening changed no stored row. It takes about 50 seconds and runs in CI.
 
 ### The README, typed (v0.24.0)
 
@@ -146,6 +146,24 @@ package without the repository and uses it from another folder. It takes about 7
 
 14 commands are left out, each with its reason (Docker, PostgreSQL and the long test runs have jobs of their own). It runs on Linux; the
 commands were not typed on Windows, where only the tests run.
+
+### The panel without a mouse (v0.25.0)
+
+`python scripts/check_access.py` does the work of an analyst with the keys alone, and looks at every view at 1400, 390 and 320 pixels
+(320 is what a 1280 pixel screen shows at 400 %) with axe-core 4.14.1 against WCAG 2.2 AA and its own best practices.
+
+| | v0.24.0 | v0.25.0 |
+|---|---:|---:|
+| Problems listed by the script | 43 | 0 |
+| Presses of Tab from the third of 40 findings to "Explain" | 38 | at most 3 |
+| Steps with the keys that did not pass (of 8) | 8 | 0 |
+
+The same mistake is counted once per view and width, so 43 is not a number of different mistakes. axe-core alone saw only the missing
+headings and one faint label; the lost focus, the cut table and the faint borders came from the checks beside it. The demo data does not
+show every kind of label, so the script puts one of each into the table; that brought up more faint ones, corrected as well.
+
+**What this does not prove.** A program cannot tell whether the panel is pleasant to use with a screen reader. Nobody who depends on one
+has tried it, and it ran in Chromium only.
 
 ### Static checks
 

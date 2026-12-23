@@ -4,6 +4,25 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.25.0] - 2026-12-23
+
+### Fixed
+- **The focus was lost** after starting an analysis, choosing a finding and deciding on it; whoever works with the keys
+  had to begin at the top of the page every time
+- From a finding to its reasons it took one press of Tab per remaining finding (38 in the test). The list is one stop now,
+  and the arrow keys move inside it
+- Space did not open a run. Rows were clickable table rows; now each holds a real button
+- A refused API key was shown only by a red border; it is said in words now
+- The severity of an event was shown only by the colour of a dot; the evidence table has a column for it
+- On a phone the table of findings and the key form were cut off, and choosing a finding seemed to do nothing, because the
+  reasons were out of sight below
+- Borders of fields and buttons, and some labels, were too faint
+- An error while deciding or explaining appeared in another corner of the page; it stands beside the button now
+
+### Added
+- "Skip to the results"; a new view takes the focus to its heading
+- `scripts/check_access.py`, in CI (EK-32, ADR-23)
+
 ## [0.24.0] - 2026-12-23
 
 ### Security

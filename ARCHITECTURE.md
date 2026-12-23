@@ -1100,6 +1100,20 @@ a decision, a new key and a deletion, on both databases. Two mistakes came out (
 **Known limit.** Dying *inside* a commit is left to the databases, which are made for it; the test dies between statements. The observations of a run are saved after its result: killed between the two, the run is complete and has not been learned from until it is repeated.
 A run that was interrupted on the command line stays `running` until it is repeated, deleted, or `serve` starts; `db check` says so.
 
+### ADR-23: a panel that needs no mouse
+
+**Context.** The panel had been tried with a mouse on a wide screen only. With the keys, every redraw of a list dropped the focus to the
+top of the page, and each finding was a stop of its own on the way to the reasons for a score, which are the point of the panel.
+
+**Decision.** The title of a finding and a run are real buttons; the row stays clickable for the mouse. A list is one stop for Tab; the
+arrow keys, Home and End move inside it. `redraw()` builds a list anew and puts the focus back. A busy button is marked with
+`aria-disabled` and ignores presses, because a disabled one drops the focus. Opening a view moves the focus to its heading.
+
+**Rejected.** `role="grid"`: it promises the behaviour of a spreadsheet and takes the reading keys of a screen reader away. A component
+library: it would bring a build step and a dependency, and the panel is three files on purpose.
+
+**Known limit.** Not every user expects arrow keys on buttons, so a line above the list says it.
+
 ---
 
 ## 14. Summary of decisions
@@ -1128,3 +1142,4 @@ A run that was interrupted on the command line stays `running` until it is repea
 | ADR-20 | Audit log as a chain of digests, written in the transaction of the change; anchors kept elsewhere show a cut or a new chain | Service log only; a plain table; signatures or a second service | A row somebody edited has to show; a signing key on the same machine would not add much |
 | ADR-21 | Simple rules in the configuration with a small fixed vocabulary; each runs as a plugin | Only Python; evaluated expressions; Sigma | The people who know what is unusual do not always program; a text that is evaluated is an attack surface |
 | ADR-22 | Every result saved in one step; a finished run is not touched by a repetition; schema number checked; `db check`, `db backup`, `runs prune` on the command line | A write-ahead queue of our own; a migration framework; deletion through the API | SQLite and PostgreSQL already have transactions; no table has changed yet; deletion through a network needs more protection than its use here is worth |
+| ADR-23 | Real buttons inside a real table, one Tab stop per list with arrow keys, focus kept across a redraw; checked in a browser on every push | Clickable rows with `tabindex`; `role="grid"`; a component library | A row is not a control for a screen reader; a grid role takes its reading keys away; the panel stays without dependencies |
