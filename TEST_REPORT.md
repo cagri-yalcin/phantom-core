@@ -42,7 +42,7 @@ promtool test rules deploy/monitoring/alerts_test.yml   # alerts fire and stay q
 
 ```
 $ pytest
-783 passed, 7 skipped in 79.66s
+783 passed, 7 skipped in 73.25s
 ```
 
 | Marker | Tests | What they cover |

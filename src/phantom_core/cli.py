@@ -812,7 +812,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         if args.command == "config":
             path = DEFAULT_CONFIG_PATH if DEFAULT_CONFIG_PATH.exists() else SHIPPED_CONFIG_PATH
-            print(path.read_text(encoding="utf-8"), end="")
+            for line in path.read_text(encoding="utf-8").splitlines():
+                _say(line)
             return EXIT_OK
         if args.command == "analyze":
             return _cmd_analyze(args, settings)

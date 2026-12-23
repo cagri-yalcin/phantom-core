@@ -1109,6 +1109,6 @@ on PyPI that has our name and belongs to somebody else.
 
 **Decision.** All corrected; the script runs in CI. Lesson: tests that live in the repository cannot see what only the repository provides.
 
-**Test command and result.** `python scripts/check_readme.py` → `{"ran": 71, "failed": 0, "not_run": 14}`
+**Test command and result.** `python scripts/check_readme.py` → 71 ran, 0 failed; `pytest tests/unit/test_away_from_the_clone.py` → 7 passed
 
 **Commit.** `0c2c9e0`
