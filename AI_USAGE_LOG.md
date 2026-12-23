@@ -1130,4 +1130,4 @@ because it compared titles that begin alike; it now looks at the chosen row.
 
 **Test command and result.** `python scripts/check_access.py` → 0 problems; `pytest tests/integration/test_panel.py` → 18 passed
 
-**Commit.** `COMMIT`
+**Commit.** `c169deb`
