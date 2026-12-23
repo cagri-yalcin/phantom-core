@@ -151,6 +151,7 @@ The guide does not ask for these. They were added for the parts of the score tab
 | EK-25 | Metrics for Prometheus, six tested alerts, a Grafana dashboard; no event data in labels (ADR-19) | A queue that stops or a source that changes its format is silent; now somebody is told | 06 ✅ |
 | EK-26 | Audit log as a chain of digests: who did what, and a check that names the first entry that was changed (ADR-20) | Roles said who may do something, nothing said who did; a log that can be edited unnoticed proves little | 06 ✅ |
 | EK-27 | Rules without Python: a small vocabulary in the configuration, `rules check` tries them on data (ADR-21) | The person who knows what is unusual does not always program | 06 ✅ |
+| EK-28 | Hostile input on purpose: 7,000 requests to the API and thousands of damaged files, on both databases, in CI | It found that one character in a user name could stop or forge an analysis | 06 ✅ |
 
 ---
 
@@ -178,6 +179,7 @@ The guide does not ask for these. They were added for the parts of the score tab
 | v0.18.0 | Metrics and alerts; everything in English | 23 December ✅ |
 | v0.19.0 | Audit log | 23 December ✅ |
 | v0.20.0 | Rules without Python | 23 December ✅ |
+| v0.21.0 | Hostile input: three ways to stop or forge an analysis closed | 23 December ✅ |
 | v1.0.0 | Delivery: documents, PDF report, demo | 3 January ⬜ |
 
 **Note on the calendar.** Phases 01-05 were done earlier than planned. The goal is not to finish early; it is to **spend the remaining

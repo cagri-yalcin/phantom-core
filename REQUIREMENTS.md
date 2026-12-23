@@ -100,6 +100,7 @@ cause of the difference (data hash, configuration hash, rule set version).
 - FR-1.5 Normalisation: time stamps to UTC, text fields to a canonical form.
 - FR-1.6 Raw log adapter (extension): an adapter interface that turns a source outside the contract into
   the 7 fields. The core does not know that source.
+- FR-1.7 (v0.21.0) No content of a record can stop the analysis of the others or add a record that was not there.
 
 ### FR-2: analysis and plugins
 - FR-2.1 A common `AnalysisPlugin` interface; plugins are chosen through the configuration.

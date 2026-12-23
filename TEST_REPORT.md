@@ -1,6 +1,6 @@
 # TEST_REPORT: Phantom Core
 
-**Version:** 0.20.0
+**Version:** 0.21.0
 **Date:** 2026-12-23
 **Rule:** every number in this file is the real output of a command that was run. No unverified result is written here
 (`AI_GUIDELINES.md` section 5).
@@ -42,20 +42,20 @@ promtool test rules deploy/monitoring/alerts_test.yml   # alerts fire and stay q
 
 ```
 $ pytest
-710 passed, 6 skipped in 57.09s
+754 passed, 6 skipped in 58.12s
 ```
 
 | Marker | Tests | What they cover |
 |---|---:|---|
-| `unit` | 463 | Window semantics, import, `auth.log` adapter (29), risk, correlation, dependency boundaries, plugin contract, configuration, logging, consistent version, property tests (Hypothesis), documents = behaviour, benchmark generator, CSV formula injection, ATT&CK mapping and Navigator layer, AIT download script, PDF report (9), AI explanation and its check, threshold sensitivity (18), spread and slow attempts (10), triage hint (12), plugin tools (26), audit chain (25), **rules in the configuration (60)** |
-| `integration` | 216 | SQLite and PostgreSQL repository, REST API, CLI, web panel and source allow-list, Host allow-list (DNS rebinding), allow-list for settings, API keys and roles (43), PDF download, persistent state of jobs (5), explanation path, analyst decisions (7), evidence timeline and terminal safety (7), metrics (8), audit log (17), **rules in the configuration (6)** |
+| `unit` | 463 | Window semantics, import, `auth.log` adapter (29), risk, correlation, dependency boundaries, plugin contract, configuration, logging, consistent version, property tests (Hypothesis), documents = behaviour, benchmark generator, CSV formula injection, ATT&CK mapping and Navigator layer, AIT download script, PDF report (9), AI explanation and its check, threshold sensitivity (18), spread and slow attempts (10), triage hint (12), plugin tools (26), audit chain (25), rules in the configuration (60) |
+| `integration` | 260 | SQLite and PostgreSQL repository, REST API, CLI, web panel and source allow-list, Host allow-list (DNS rebinding), allow-list for settings, API keys and roles (43), PDF download, persistent state of jobs (5), explanation path, analyst decisions (7), evidence timeline and terminal safety (7), metrics (8), audit log (17), rules in the configuration (6), **hostile files (28), error contract (16)** |
 | `e2e` | 7 | AC-1 … AC-6 and naming the cause when a setting changes |
 | `quality` | 24 | Detection quality: scenario library (4), quality at scale (6), place and measurement of thresholds (14) |
-| **Total** | **710** | |
+| **Total** | **754** | |
 
 ### Two databases (v0.16.0)
 
-When `PHANTOM_TEST_POSTGRES` points to a server, the same integration and acceptance tests run on PostgreSQL 16: **229 tests pass** (216 + 6 that need PostgreSQL + 7 e2e).
+When `PHANTOM_TEST_POSTGRES` points to a server, the same integration and acceptance tests run on PostgreSQL 16: **273 tests pass** (260 + 6 that need PostgreSQL + 7 e2e).
 Without a server, 6 tests are skipped. The protections were tried by breaking them one at a time:
 
 | Broken | Result |
@@ -93,6 +93,19 @@ P-1 and P-6 written in the vocabulary give the same evidence as in Python on 150
 about 0.2 s. The code was broken in six places (the end of a night, the local time, unknown keys, the version, `except`, the hook in
 `PluginManager`); each time at least one test turned red.
 
+### Hostile input (v0.21.0)
+
+Damaged and hostile files, and hostile requests, were sent to v0.20.0 and then to v0.21.0:
+
+| What was sent | v0.20.0 | v0.21.0 |
+|---|---|---|
+| 3,000 damaged files (CSV, JSON, `auth.log`) | **177 ended the run with an unexpected error** | 0; 6,000 files tried |
+| A user name with U+2028, U+2029, U+0085, VT, FF, FS or CR in `auth.log` | **a forged "Accepted password for root"** | one failed login |
+| 6,792 requests, SQLite | 28 answers `500`; 119 different mistakes, most of them errors without `error_code` | every error carries `error_code`, no `500` |
+| The same on PostgreSQL | also `503` "database" for a NUL character in the address | no `503` |
+
+31 of the 44 new tests were red on v0.20.0 (38 after the test for forged lines was corrected, see AIL-047).
+
 ### Static checks
 
 ```
@@ -108,7 +121,7 @@ All checks passed!
 ### Coverage
 
 ```
-TOTAL                                                         4256    199   1132    119    94%
+TOTAL                                                         4316    197   1142    117    94%
 ```
 
 Line coverage is **94%**; the threshold of NFR-6 is 85%, enforced in CI with `--cov-fail-under=85`.

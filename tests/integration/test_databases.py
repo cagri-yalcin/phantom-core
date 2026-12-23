@@ -230,21 +230,10 @@ def test_several_processes_may_start_on_an_empty_server(postgres_url: str) -> No
 
 
 @pytest.mark.postgres
-def test_text_postgres_cannot_hold_is_a_storage_error_and_leaves_nothing(
-    postgres_url: str, tmp_path: Path, settings: dict[str, Any]
-) -> None:
-    """PostgreSQL has no NUL character in text; SQLite does."""
-    row = {
-        "event_id": "a", "timestamp": START.isoformat(), "source": "auth", "asset_id": "S",
-        "event_type": "login_failed", "severity": 1, "actor": "x\x00y",
-    }
-    path = tmp_path / "nul.json"
-    path.write_text(json.dumps([row]), encoding="utf-8")
-    store = open_repository(postgres_url)
-    store.initialise()
-    with pytest.raises(StorageError):
-        AnalysisEngine(store).run(source_for("json", path), settings)
-    assert all(store.get_events(run.run_id) == () for run in store.list_runs())
+def test_text_postgres_cannot_hold_is_a_storage_error(postgres_url: str) -> None:
+    """The collector writes a NUL character out; below it, the driver still refuses one."""
+    with pytest.raises(StorageError), open_database(postgres_url).transaction() as connection:
+        connection.execute("SELECT ?", ("a\x00b",))
 
 
 @pytest.mark.postgres

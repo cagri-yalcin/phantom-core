@@ -40,7 +40,7 @@ class SourcePolicy:
         candidate = Path(requested).expanduser()
         try:
             resolved = candidate.resolve(strict=False)
-        except (OSError, RuntimeError) as exc:
+        except (OSError, RuntimeError, ValueError) as exc:  # ValueError: a NUL character
             raise SourceUnreadableError(f"cannot resolve source path: {exc}") from exc
 
         if not any(resolved == root or resolved.is_relative_to(root) for root in self._roots):

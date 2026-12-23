@@ -83,6 +83,10 @@ jobs:
           python -m pip install -e ".[dev,postgres]"
       - name: Integration and acceptance tests
         run: pytest tests/integration tests/e2e
+      - name: Hostile requests, on both databases
+        run: |
+          python scripts/fuzz_api.py 1500 "$GITHUB_RUN_NUMBER"
+          PHANTOM_TEST_POSTGRES= python scripts/fuzz_api.py 1500 "$GITHUB_RUN_NUMBER"
 
   workflow-security:
     name: workflow security

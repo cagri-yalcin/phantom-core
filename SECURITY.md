@@ -72,7 +72,11 @@ The platform is a parser that reads untrusted files; that is its most realistic 
 | Threat | Measure | Test |
 |---|---|---|
 | A huge file that eats memory | `MAX_SOURCE_BYTES` is 512 MiB; a larger file is refused before it is read | size check in `readers.py` |
-| Broken encoding | A UTF-8 BOM is tolerated; an invalid byte sequence is a `SourceUnreadableError` | `test_ingest.py` |
+| Broken encoding | A UTF-8 BOM is tolerated. A byte that is no UTF-8 becomes visible text (`\xff`) in its own record; up to v0.20.0 one such byte made the whole file unreadable. UTF-16 is named and refused | `test_a_byte_that_is_no_utf8_costs_nothing`, `test_utf16_is_named` |
+| **One record that stops the analysis**, so that the others are never looked at | Characters no database can hold are written out and the event counts; impossible dates, numbers too long and nesting too deep cost one record. Up to v0.20.0 half a surrogate pair in a user name ended the run | `tests/integration/test_hostile_files.py` |
+| **A forged log line** through a user name that holds U+2028, a form feed or a carriage return | A line ends at a line feed and nowhere else. Up to v0.20.0 Python's `splitlines` ended it at those characters too, and a name could bring its own "Accepted password for root" | `test_a_name_cannot_forge_a_line` |
+| Requests made to look like a failing database, to set off the alarm | A NUL character in an address is a `422`, not a `503` | `test_the_framework_keeps_the_contract` |
+| Error messages that give the inside away, or send megabytes back | An unexpected error names no reason; a wrong field is named, not repeated | `test_an_unexpected_error_gives_no_reason_away`, `test_what_was_sent_is_not_sent_back` |
 | Broken JSON | In array form one error rejects the file; in JSON Lines form only **that line** is rejected and the file goes on | `test_one_bad_json_line_does_not_sink_the_file` |
 | Missing header field | If the CSV header does not match the contract, reading does not start | `test_missing_header_field_fails_the_whole_read` |
 | `severity` out of range | Two layers: `Event.__post_init__` and a `CHECK` constraint in the database | `test_ingest.py`, schema |
@@ -173,7 +177,10 @@ not a guess.
 5. **The audit log is evidence, not protection.** Whoever can write to the database can cut off its end or compute the
    whole chain again, and the chain alone does not show it. Keep heads elsewhere: send the service log to another machine
    or note the output of `audit verify` (ADR-20). Actions on the command line are recorded as `cli`, not as a person.
-6. ~~**Trust in the file path.**~~ Closed in v0.5.0, see section 4.1. Up to v0.4.0 the API read any path named in the
+6. **The clock of the data can be moved.** The reference time is the latest event, so one event dated years ahead makes
+   all others look old and takes up to 10 raw points from each score. The findings
+   themselves stay; `--now` fixes the time.
+7. ~~**Trust in the file path.**~~ Closed in v0.5.0, see section 4.1. Up to v0.4.0 the API read any path named in the
    request. With a web panel that became unacceptable: any page the analyst has open could now trigger the form.
 
 ---

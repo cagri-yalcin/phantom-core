@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -18,6 +19,12 @@ from phantom_core.ports import EventSource, RawRecord
 
 #: Guard against a pathological input exhausting memory. 512 MiB.
 MAX_SOURCE_BYTES = 512 * 1024 * 1024
+
+# One long field must not end the reading of all the others; the file is limited anyway.
+csv.field_size_limit(MAX_SOURCE_BYTES)
+
+#: Name for values beyond the last column of the header.
+EXTRA_COLUMNS = "(more columns than the header)"
 
 CONTRACT_FIELDS = (
     "event_id",
@@ -40,11 +47,26 @@ def _read_text(path: Path) -> str:
             f"{path} is {size} bytes, above the {MAX_SOURCE_BYTES} byte limit"
         )
     try:
-        return path.read_text(encoding="utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise SourceUnreadableError(f"{path} is not valid UTF-8: {exc}") from exc
+        data = path.read_bytes()
     except OSError as exc:
         raise SourceUnreadableError(f"cannot read {path}: {exc}") from exc
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        raise SourceUnreadableError(f"{path} is UTF-16; save it as UTF-8")
+    # A byte that is no UTF-8 becomes visible text (\\xff) in its own record. Giving
+    # up the file would let whoever can write one byte to a log switch the analysis off.
+    return data.decode("utf-8-sig", errors="backslashreplace")
+
+
+def lines_of(text: str) -> list[str]:
+    """Lines end at a line feed and nowhere else.
+
+    ``str.splitlines`` also splits at U+2028, form feeds and others. A log keeps such
+    a character inside a line, so a user name holding one could have forged an event.
+    """
+    lines = text.split("\n")
+    if lines and not lines[-1]:
+        lines.pop()
+    return [line.removesuffix("\r") for line in lines]
 
 
 class CsvEventSource:
@@ -63,7 +85,10 @@ class CsvEventSource:
 
     def read(self) -> Iterator[tuple[int, RawRecord]]:
         text = self._load()
-        reader = csv.DictReader(text.splitlines())
+        # Python 3.10 refuses a NUL character; the collector would write it this way.
+        reader = csv.DictReader(
+            io.StringIO(text.replace("\x00", "\\x00"), newline=""), restkey=EXTRA_COLUMNS
+        )
         if reader.fieldnames is None:
             raise SourceUnreadableError(f"{self._path} has no header row")
         missing = [f for f in CONTRACT_FIELDS if f not in reader.fieldnames]
@@ -72,8 +97,11 @@ class CsvEventSource:
                 f"{self._path} header is missing contract fields: {', '.join(missing)}"
             )
         # DictReader starts at the row after the header, so line 2 is the first record.
-        for offset, row in enumerate(reader, start=2):
-            yield offset, {k: ("" if v is None else str(v)) for k, v in row.items()}
+        try:
+            for offset, row in enumerate(reader, start=2):
+                yield offset, {k: ("" if v is None else str(v)) for k, v in row.items()}
+        except csv.Error as exc:
+            raise SourceUnreadableError(f"{self._path} is not valid CSV: {exc}") from exc
 
     def content_digest(self) -> str:
         return hashlib.sha256(self._load().encode("utf-8")).hexdigest()[:32]
@@ -101,7 +129,7 @@ class JsonEventSource:
         if text[0] == "[":
             try:
                 payload = json.loads(text)
-            except json.JSONDecodeError as exc:
+            except (ValueError, RecursionError) as exc:
                 raise SourceUnreadableError(f"{self._path} is not valid JSON: {exc}") from exc
             if not isinstance(payload, list):
                 raise SourceUnreadableError(f"{self._path} must hold a JSON array")
@@ -110,13 +138,13 @@ class JsonEventSource:
             return
 
         # JSON Lines: one object per line, so a single bad line is recoverable.
-        for offset, line in enumerate(text.splitlines(), start=1):
+        for offset, line in enumerate(lines_of(text), start=1):
             stripped = line.strip()
             if not stripped:
                 continue
             try:
                 item = json.loads(stripped)
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError):  # also a number too long, or nested too deep
                 # Surfaced as a rejected record, not a fatal read error.
                 yield offset, {"__parse_error__": stripped[:200]}
                 continue

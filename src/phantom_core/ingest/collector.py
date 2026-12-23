@@ -34,8 +34,25 @@ REQUIRED_FIELDS = (
     "actor",
 )
 
-#: Event types named in the data contract. Anything else is kept and reported
-#: as ``unknown`` rather than rejected, unless configuration says otherwise (Q-3).
+#: Years a timestamp may lie in.
+FIRST_YEAR, LAST_YEAR = 1970, 2999
+
+
+def storable(text: str) -> str:
+    """Characters that no database or UTF-8 file can hold, written out (``\\x00``).
+
+    The event stays: rejecting it would hide it, and failing on it would hide all
+    the others. That was the case, on PostgreSQL for a NUL character and everywhere
+    for half a surrogate pair, which JSON can carry as ``\\ud800`` (AIL-047).
+    """
+    if "\x00" in text:
+        text = text.replace("\x00", "\\x00")
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", "backslashreplace").decode("utf-8")
+    return text
+
 
 def _parse_timestamp(value: str) -> datetime:
     """Parse an ISO 8601 timestamp and return it in UTC.
@@ -53,7 +70,15 @@ def _parse_timestamp(value: str) -> datetime:
         raise ValueError(f"timestamp '{value}' is not ISO 8601") from exc
     if parsed.tzinfo is None:
         raise ValueError(f"timestamp '{value}' has no timezone; UTC offset required")
-    return parsed.astimezone(timezone.utc)
+    try:
+        moment = parsed.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise ValueError(f"timestamp '{value}' is outside the calendar") from exc
+    # Windows are computed by adding and subtracting time; at the edges of the
+    # calendar that fails, and one such record would have ended the whole run.
+    if not FIRST_YEAR <= moment.year <= LAST_YEAR:
+        raise ValueError(f"timestamp '{value}' is outside {FIRST_YEAR}-{LAST_YEAR}")
+    return moment
 
 
 def _parse_severity(value: str) -> int:
@@ -84,8 +109,9 @@ class DataCollector:
         seen: dict[str, tuple[str, ...]] = {}
         total = 0
 
-        for line_no, record in source.read():
+        for line_no, raw in source.read():
             total += 1
+            record = {storable(str(k)): storable(str(v)) for k, v in raw.items()}
             reasons = self._validate(record)
             if reasons:
                 rejected.append(

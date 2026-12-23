@@ -21,8 +21,10 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
 
 from phantom_core import CODE_VERSION
 from phantom_core.api.auth import (
@@ -37,7 +39,12 @@ from phantom_core.api.auth import (
 )
 from phantom_core.api.jobs import AsyncioJobQueue
 from phantom_core.api.overrides import OverridePolicy
-from phantom_core.api.schemas import AnalysisAccepted, AnalysisRequest, DecisionRequest
+from phantom_core.api.schemas import (
+    AnalysisAccepted,
+    AnalysisRequest,
+    DecisionRequest,
+    ErrorResponse,
+)
 from phantom_core.api.sources import SourcePolicy
 from phantom_core.config import apply_overrides
 from phantom_core.core.engine import AnalysisEngine
@@ -274,6 +281,7 @@ def create_app(
         version=CODE_VERSION,
         description="Explainable, reproducible security event analysis.",
         lifespan=lifespan,
+        responses={422: {"model": ErrorResponse}},
     )
     app.state.repository = repository
     app.state.queue = queue
@@ -291,9 +299,20 @@ def create_app(
     def _error(status: int, code: str, message: str, **headers: str) -> JSONResponse:
         return JSONResponse(
             status_code=status,
-            content={"error_code": code, "message": message, "details": None},
+            content={"error_code": code, "message": _sendable(message), "details": None},
             headers=headers or None,
         )
+
+    # Innermost: after the key check, so an attempt without a key is recorded.
+    @app.middleware("http")
+    async def _no_nul(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # No id holds one. PostgreSQL refuses it, and that looked like a database
+        # that is down: anyone could have set off the alarm (AIL-046).
+        if "\x00" in request.url.path or "%00" in request.url.query:
+            return _error(422, "VALIDATION_ERROR", "the address holds a NUL character")
+        return await call_next(request)
 
     # Registered before the Host check, so it runs after it: a rebound foreign
     # name is refused before any key is even looked at.
@@ -415,8 +434,44 @@ def create_app(
     async def _domain_error(_: Request, exc: PhantomCoreError) -> JSONResponse:
         return JSONResponse(
             status_code=_STATUS_FOR_ERROR.get(exc.error_code, 500),
-            content={"error_code": exc.error_code, "message": str(exc), "details": None},
+            content={
+                "error_code": exc.error_code, "message": _sendable(str(exc)), "details": None,
+            },
         )
+
+    # The framework has answers of its own. They keep the same contract (FR-7.6).
+    @app.exception_handler(RequestValidationError)
+    async def _bad_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Where and why, without repeating what was sent: it can be megabytes.
+        problems = [
+            {"where": visible(".".join(str(part) for part in p["loc"])), "why": visible(p["msg"])}
+            for p in exc.errors()[:20]
+        ]
+        first = problems[0] if problems else {"where": "request", "why": "not valid"}
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error_code": "VALIDATION_ERROR",
+                "message": f"{first['where']}: {first['why']}",
+                "details": {"problems": problems},
+            },
+        )
+
+    @app.exception_handler(HTTPException)
+    async def _framework_error(_: Request, exc: HTTPException) -> JSONResponse:
+        code = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}.get(
+            exc.status_code, "VALIDATION_ERROR" if exc.status_code < 500 else "INTERNAL_ERROR"
+        )
+        return _error(exc.status_code, code, str(exc.detail), **dict(exc.headers or {}))
+
+    @app.exception_handler(Exception)
+    async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+        # The reason goes to the log and not to the caller.
+        _logger.error(
+            "unexpected error in a request",
+            extra={"path": visible(request.url.path), "error": type(exc).__name__},
+        )
+        return _error(500, "INTERNAL_ERROR", "an unexpected error; the log of the server says more")
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, Any]:
@@ -656,7 +711,7 @@ def create_app(
     async def audit_entries(
         http: Request,
         limit: int = Query(50, ge=1, le=500),
-        before: int | None = Query(None, ge=1),
+        before: int | None = Query(None, ge=1, le=2**63 - 1),
         action: str | None = Query(None, max_length=40),
     ) -> dict[str, Any]:
         """Who did what, newest first (ADR-20). Admin only."""
@@ -796,6 +851,11 @@ def create_app(
         }
 
     return app
+
+
+def _sendable(text: str) -> str:
+    """JSON answers are UTF-8, and half a surrogate pair from a request is not."""
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def _require_run(repository: SqlAnalysisRepository, run_id: str) -> RunMeta:

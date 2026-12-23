@@ -667,13 +667,14 @@ POST /api/v1/analyses
 
 | `error_code` | HTTP | Meaning |
 |---|---|---|
-| `VALIDATION_ERROR` | 400 | The request body does not match the contract |
+| `VALIDATION_ERROR` | 400, 422 | The request does not match the contract: 422 when a field is wrong (`details.problems` says where and why, without repeating what was sent), 400 when the body cannot be read or a value makes no sense |
 | `HOST_NOT_ALLOWED` | 400 | The Host header is not in `api.allowed_hosts` (DNS rebinding) |
 | `OVERRIDE_NOT_ALLOWED` | 400 | `config_overrides` asks for a setting that is not on the allowed list, or a value out of range |
 | `AUTH_REQUIRED` | 401 | No key, or an invalid one (ADR-13) |
 | `ROLE_FORBIDDEN` | 403 | The role of the key is not enough (ADR-13) |
 | `SOURCE_FORBIDDEN` | 403 | The path is outside the allowed folders (ADR-8) |
 | `RUN_NOT_FOUND` | 404 | There is no such `run_id` |
+| `NOT_FOUND`, `METHOD_NOT_ALLOWED` | 404, 405 | There is no such path, or not with this method |
 | `UNSUPPORTED_FORMAT` | 415 | `source.type` is not supported |
 | `SOURCE_UNREADABLE` | 422 | The file could not be read or parsed |
 | `STORAGE_ERROR` | 503 | The database cannot be reached |
@@ -999,8 +1000,7 @@ types.
 - PostgreSQL sorts text by the language of the server, so the order of findings and evidence would have depended on the machine. Text columns use `COLLATE "C"`. The tests deliberately run on a database with Turkish sorting.
 - SQLite's `BEGIN IMMEDIATE` guaranteed one writer; its counterpart is an advisory lock that lasts for the transaction.
 
-**Known limit.** The queue still lives in the process (ADR-3): one `serve` per database. PostgreSQL text cannot hold a NUL character; an analysis with such an event works on SQLite, gives `STORAGE_ERROR` on PostgreSQL and leaves no
-partial result behind. There is no tool that moves an SQLite history to PostgreSQL; the files are analysed again.
+**Known limit.** The queue still lives in the process (ADR-3): one `serve` per database. PostgreSQL text cannot hold a NUL character; since v0.21.0 the collector writes one as `\x00` on both databases. There is no tool that moves an SQLite history to PostgreSQL; the files are analysed again.
 
 ---
 

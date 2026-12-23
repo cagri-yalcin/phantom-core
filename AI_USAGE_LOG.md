@@ -90,9 +90,11 @@ be read as a prompt written by the owner.
 | AIL-043 | "Translating the project changes text, not behaviour" | **Corrected** | The check of explanations works on words; rewritten and tried again with three real models |
 | AIL-044 | "A chain of digests shows any change to the log" | **Corrected** | A test cut off the end and another computed the chain anew: both passed as intact |
 | AIL-045 | "The numbers in the documents agree, because tests check them" | **Corrected** | While adding tests, README was found to give two different totals |
+| AIL-046 | "Every error carries an error code" | **Corrected** | 6,792 hostile requests: the errors of the framework did not, and some answers were a `500` |
+| AIL-047 | "An invalid record does not stop the analysis" | **Corrected** | 3,000 damaged files: 177 stopped it; and a user name could forge a log line |
 
-**45 entries: 5 accepted, 40 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
-verification. 29 of the 40 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
+**47 entries: 5 accepted, 42 rejected or corrected.** That does not show that the AI is bad; it shows that no output was accepted without
+verification. 31 of the 42 corrections were found only by running something: a test, a script, CI, a trace, a benchmark, a real browser, a real model or code
 that was broken on purpose. One (AIL-018) was found only by a human eye.
 
 ---
@@ -1035,5 +1037,39 @@ noisy; it was not changed, because the rule of the guide says 3.
 **Decision.** The numbers were corrected, and `test_the_counts_of_tests_agree_everywhere` compares README and TEST_REPORT with each other and the table with its own sum. Whether the numbers are the real ones is still checked by hand at every release: a test cannot count the run it is part of.
 
 **Test command and result.** `pytest tests/unit/test_declared_rules.py tests/integration/test_declared_rules.py tests/unit/test_docs_match_behaviour.py` → 78 passed
+
+**Commit.** `a3e51d5`
+
+---
+## AIL-046 · 2026-12-23 · phase 06 · The errors nobody had written
+
+**Instruction.** The owner: every day a feature more until 3 January. The AI chose to look for mistakes this time.
+
+**Task.** Send hostile requests to every path of the API.
+
+**Assumption of the AI.** Every error answer follows the contract of FR-7.6, because one handler turns every domain error into it.
+
+**Verification.** `scripts/fuzz_api.py` sent 6,792 requests. Errors that never reach the domain (an unknown path, a wrong type, a body that is no JSON) were answered by the framework in its own format, without `error_code`. A NUL character in a path gave a `500`; on PostgreSQL, one in an address gave a `503` that looks like a database that is down.
+
+**Decision.** The framework's errors go through handlers of the same contract, a NUL character in an address is refused before the database sees it, and the script runs in CI on both databases.
+
+**Test command and result.** `pytest tests/integration/test_error_contract.py` → 16 passed
+
+**Commit.** the commit that contains this entry
+
+---
+## AIL-047 · 2026-12-23 · phase 06 · One character that stops or forges an analysis
+
+**Instruction.** The same.
+
+**Task.** Send damaged files through the whole pipeline.
+
+**Assumption of the AI.** An invalid record is rejected and the others are analysed (US-02), and a line of a log is what Python's `splitlines` returns.
+
+**Verification.** Of 3,000 damaged files 177 ended with an unexpected error, most of them because of half a surrogate pair in a name. `splitlines` also ends a line at U+2028, form feeds and others: a user name holding one brought its own "Accepted password for root" into the analysis. The first test for this passed on the old code as well, because its forged line had one word too many; it was corrected and then failed there.
+
+**Decision.** Characters that cannot be stored are written out and the event counts, because rejecting it would hide it. Lines end at a line feed only. Lesson: a property that is stated for "invalid records" has to be tried with records its author did not imagine.
+
+**Test command and result.** `pytest tests/integration/test_hostile_files.py` → 28 passed
 
 **Commit.** the commit that contains this entry

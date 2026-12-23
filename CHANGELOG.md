@@ -4,6 +4,24 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] - 2026-12-23
+
+### Security
+- **A user name could forge a log line.** U+2028, a form feed or a carriage return inside a name ended the line for the
+  `auth.log` and JSON Lines readers. A line now ends at a line feed and nowhere else
+- **One record could stop a whole analysis:** half a surrogate pair, a date at the edge of the calendar, an impossible
+  time in `auth.log`, a very long field or number, and on PostgreSQL a NUL character. Each costs at most its own record now
+- One byte that is no UTF-8 no longer makes the whole file unreadable
+- A NUL character in an address gave `503` on PostgreSQL, as if the database were down
+
+### Fixed
+- Errors made by the framework (unknown path, wrong field, unreadable body, unexpected error) carry `error_code` like all
+  others, as FR-7.6 always said
+- README did not say where `my.yaml` comes from
+
+### Added
+- `scripts/fuzz_api.py`, in CI on both databases (EK-28)
+
 ## [0.20.0] - 2026-12-23
 
 ### Added

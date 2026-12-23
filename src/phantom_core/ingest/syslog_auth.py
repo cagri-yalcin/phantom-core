@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 
 from phantom_core.domain.errors import ConfigurationError
-from phantom_core.ingest.readers import _read_text
+from phantom_core.ingest.readers import _read_text, lines_of
 from phantom_core.ports import RawRecord
 
 #: Lines longer than this are not syslog; refusing them bounds regex work.
@@ -136,8 +136,7 @@ class SshdAuthLogSource:
         year = self._year
         last_month = 0
 
-        for line_no, raw_line in enumerate(self._load().splitlines(), start=1):
-            line = raw_line.rstrip("\r")
+        for line_no, line in enumerate(lines_of(self._load()), start=1):
             if not line.strip():
                 continue
             if len(line) > MAX_LINE_LENGTH:
@@ -147,7 +146,11 @@ class SshdAuthLogSource:
             header = _ISO_PREFIX.match(line)
             stamp: str
             if header is not None:
-                stamp = _iso_to_utc(header.group("ts"))
+                try:
+                    stamp = _iso_to_utc(header.group("ts"))
+                except (ValueError, OverflowError):
+                    yield line_no, {"__parse_error__": f"no such time: {header.group('ts')}"}
+                    continue
             else:
                 header = _RFC3164_PREFIX.match(line)
                 if header is None:
@@ -160,11 +163,15 @@ class SshdAuthLogSource:
                 if year is None or self._tz is None:
                     stamp = ""  # the collector rejects it, with the reason below
                 else:
-                    local = datetime.strptime(
-                        f"{year}-{month:02d}-{int(header.group('day')):02d} {header.group('time')}",
-                        "%Y-%m-%d %H:%M:%S",
-                    ).replace(tzinfo=self._tz)
-                    stamp = local.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+                    day = f"{year}-{month:02d}-{int(header.group('day')):02d}"
+                    text = f"{day} {header.group('time')}"
+                    try:
+                        local = datetime.strptime(text, "%Y-%m-%d %H:%M:%S")
+                        moment = local.replace(tzinfo=self._tz).astimezone(timezone.utc)
+                    except (ValueError, OverflowError):
+                        yield line_no, {"__parse_error__": f"no such time: {text}"}
+                        continue
+                    stamp = moment.isoformat().replace("+00:00", "Z")
 
             event = self._classify(header.group("prog"), header.group("msg"))
             if event is None:

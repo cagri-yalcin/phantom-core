@@ -59,7 +59,7 @@ Which code belongs to each of the nine modules: [ARCHITECTURE.md](ARCHITECTURE.m
 | PDF reports | ✅ | [test_report_pdf.py](tests/unit/test_report_pdf.py) |
 | Plugin interface for developers | ✅ `plugins new`, `plugins check` | [test_plugin_tools.py](tests/unit/test_plugin_tools.py) |
 
-Additions the guide does not mention (EK-1 … EK-27) are in [ROADMAP.md](ROADMAP.md).
+Additions the guide does not mention (EK-1 … EK-28) are in [ROADMAP.md](ROADMAP.md).
 
 ## Documents
 
