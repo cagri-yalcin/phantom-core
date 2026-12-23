@@ -220,3 +220,17 @@ table.findings { width: 100%; border-collapse: collapse; }
 .hint-filter { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 0.9em; }
 .hint-filter[hidden] { display: none; }
 .detail-hint { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid #6b7280; background: rgba(107,114,128,.12); font-size: 0.9em; }
+
+/* Platform views: rules and audit log (v0.22.0). */
+.table-scroll.tall { max-height: 60vh; margin-top: 12px; }
+.table-scroll.tall td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.audit-state { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.audit-state.ok { color: var(--low); }
+.audit-state.error { color: #ff7b7b; }
+.audit-head { margin: 4px 0 12px; overflow-wrap: anywhere; }
+.audit-form div { display: flex; gap: 8px; }
+.audit-form input { flex: 1; min-width: 0; background: var(--panel-2); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: 12.5px var(--mono); }
+.audit-form button { width: auto; margin-top: 0; }
+#audit-action { max-width: 260px; }
+#audit-more { width: auto; }
+tr.refused td:nth-child(4) { color: var(--high); }

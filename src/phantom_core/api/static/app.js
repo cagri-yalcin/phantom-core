@@ -59,6 +59,13 @@ function $(id) {
   return document.getElementById(id);
 }
 
+const VIEWS = ["empty-state", "run-view", "diff-view", "rules-view", "audit-view"];
+
+function showView(id) {
+  for (const view of VIEWS) $(view).hidden = view !== id;
+  $(id).scrollIntoView({ block: "nearest" });
+}
+
 // ---------------------------------------------------------------- API keys
 // Only when the server has api.auth.enabled. The key lives in sessionStorage:
 // gone when the tab closes, never in a URL, never written into the page.
@@ -242,9 +249,7 @@ async function selectRun(runId) {
   state.findings = findings.findings;
   state.selected = null;
 
-  $("empty-state").hidden = true;
-  $("diff-view").hidden = true;
-  $("run-view").hidden = false;
+  showView("run-view");
 
   renderRun(run, report);
   renderFindings();
@@ -595,9 +600,7 @@ async function showDiff() {
   if (!a || !b) return;
   const diff = await api(`/runs/diff?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
 
-  $("empty-state").hidden = true;
-  $("run-view").hidden = true;
-  $("diff-view").hidden = false;
+  showView("diff-view");
 
   const causes = diff.fingerprint_differs_in.map((key) => DIFF_CAUSES[key] || key);
   $("diff-cause").textContent = causes.length
@@ -623,6 +626,85 @@ async function showDiff() {
       }),
     );
   }
+}
+
+// ------------------------------------------------------- rules and audit log
+
+async function showRules() {
+  const { plugins } = await api("/plugins");
+  const rows = $("rule-rows");
+  clear(rows);
+  const first = (plugin) => plugin.rule_ids[0] || "";
+  plugins.sort((a, b) => first(a).localeCompare(first(b), "en", { numeric: true }));
+  for (const plugin of plugins) {
+    const declared = plugin.title !== undefined;
+    rows.appendChild(el("tr", {}, [
+      el("td", { cls: "mono", text: plugin.rule_ids.join(", ") }),
+      el("td", { text: declared ? plugin.title : plugin.plugin_id }),
+      el("td", { text: declared ? "configuration" : "Python" }),
+      el("td", { cls: "mono", text: plugin.version }),
+    ]));
+  }
+  showView("rules-view");
+}
+
+const AUDIT_PAGE = 50;
+
+const AUDIT_LABELS = {
+  "analysis.requested": "requested an analysis",
+  "finding.decided": "decided on a finding",
+  "key.created": "created a key",
+  "key.revoked": "revoked a key",
+  "access.refused": "was refused",
+};
+
+function auditDetail(detail) {
+  return Object.entries(detail)
+    .filter(([, value]) => value !== "" && JSON.stringify(value) !== "{}")
+    .map(([name, value]) => `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`)
+    .join(" · ");
+}
+
+async function verifyAudit() {
+  const anchor = $("audit-anchor").value.trim();
+  const query = anchor ? "?anchor=" + encodeURIComponent(anchor) : "";
+  const check = await api("/audit/verify" + query);
+  const node = $("audit-state");
+  node.className = "audit-state " + (check.intact ? "ok" : "error");
+  if (!check.intact) node.textContent = `Changed: ${check.problem}. ${check.entries} entries before that are in order.`;
+  else if (anchor) node.textContent = `${check.entries} entries, unbroken, and the noted entry is still the same.`;
+  else node.textContent = `${check.entries} entries, unbroken. A log cut off at the end shows only against a noted entry.`;
+  $("audit-head").textContent = check.head || "no entry yet";
+}
+
+async function loadAudit(before) {
+  const action = $("audit-action").value;
+  const query = new URLSearchParams({ limit: String(AUDIT_PAGE) });
+  if (action) query.set("action", action);
+  if (before) query.set("before", String(before));
+  const { entries } = await api("/audit?" + query);
+  const rows = $("audit-rows");
+  if (!before) clear(rows);
+  for (const entry of entries) {
+    rows.appendChild(el("tr", { cls: entry.action === "access.refused" ? "refused" : "" }, [
+      el("td", { cls: "mono", text: entry.seq }),
+      el("td", { text: formatTime(entry.at) }),
+      el("td", { text: entry.actor }),
+      el("td", { text: AUDIT_LABELS[entry.action] || entry.action }),
+      el("td", { cls: "mono", text: entry.target }),
+      el("td", { cls: "muted", text: auditDetail(entry.detail) }),
+    ]));
+  }
+  if (!rows.firstChild) rows.appendChild(el("tr", {}, [el("td", { cls: "muted", text: "nothing of this kind" })]));
+  const more = $("audit-more");
+  more.hidden = entries.length < AUDIT_PAGE;
+  more.dataset.before = entries.length ? entries[entries.length - 1].seq : "";
+}
+
+async function showAudit() {
+  await verifyAudit();
+  await loadAudit();
+  showView("audit-view");
 }
 
 // -------------------------------------------------------------------- start
@@ -653,6 +735,7 @@ async function loadIdentity() {
   state.readOnly = me.role === "viewer";
   $("run-button").disabled = me.role === "viewer";
   $("run-button").title = me.role === "viewer" ? "a viewer key cannot start an analysis" : "";
+  $("audit-button").hidden = me.auth === "api_key" && me.role !== "admin";
 }
 
 // With a key, a plain link cannot carry the Authorization header, so reports
@@ -701,6 +784,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     $(id).addEventListener("click", download);
   }
   $("run-button").addEventListener("click", startAnalysis);
+  const tell = (error) => setStatus(error.message, "error");
+  $("rules-button").addEventListener("click", () => showRules().catch(tell));
+  $("audit-button").addEventListener("click", () => showAudit().catch(tell));
+  $("audit-action").addEventListener("change", () => loadAudit().catch(tell));
+  $("audit-more").addEventListener("click", (event) => loadAudit(event.currentTarget.dataset.before).catch(tell));
+  $("audit-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    verifyAudit().catch((error) => {
+      $("audit-state").className = "audit-state error";
+      $("audit-state").textContent = error.message;
+    });
+  });
   $("diff-button").addEventListener("click", () => showDiff().catch((e) => setStatus(e.message, "error")));
   for (const id of ["diff-a", "diff-b"]) {
     $(id).addEventListener("change", () => { $("diff-a").dataset.touched = "1"; });

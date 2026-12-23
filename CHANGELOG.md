@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.22.0] - 2026-12-23
+
+### Added
+- **Panel:** the audit log with the state of its chain, a comparison with an entry noted earlier and a filter; and the
+  detection rules, plugins and those from the configuration (EK-29)
+- `scripts/check_panel.py` uses the panel in Chromium, with hostile names in the data; a job of its own in CI
+
 ## [0.21.0] - 2026-12-23
 
 ### Security

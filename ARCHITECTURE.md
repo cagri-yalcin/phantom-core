@@ -789,6 +789,8 @@ The panel is **one more adapter** beside the API: it does not touch the core and
 | Incidents and their stages | `GET /analyses/{id}/incidents` |
 | Difference between two runs and **its cause** | `GET /runs/diff` |
 | File picker for a new analysis | `GET /sources` |
+| Detection rules (v0.22.0) | `GET /plugins` |
+| Audit log and its state (v0.22.0) | `GET /audit`, `GET /audit/verify` |
 
 The panel exists to make the idea of the project visible: contribution bars are drawn on both sides of zero, so a negative one such as `recency_decay` visibly pulls the score **down**.
 

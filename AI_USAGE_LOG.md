@@ -1055,7 +1055,7 @@ noisy; it was not changed, because the rule of the guide says 3.
 
 **Test command and result.** `pytest tests/integration/test_error_contract.py` → 16 passed
 
-**Commit.** the commit that contains this entry
+**Commit.** `6ab09e6`
 
 ---
 ## AIL-047 · 2026-12-23 · phase 06 · One character that stops or forges an analysis
@@ -1072,4 +1072,4 @@ noisy; it was not changed, because the rule of the guide says 3.
 
 **Test command and result.** `pytest tests/integration/test_hostile_files.py` → 28 passed
 
-**Commit.** the commit that contains this entry
+**Commit.** `6ab09e6`

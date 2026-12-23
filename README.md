@@ -179,6 +179,8 @@ phantom-core --db phantom.db serve
 | Incidents | Actors, assets and stages |
 | Compare | The difference between two runs **and its cause** (data / configuration / rule set / code) |
 | Fingerprint | The five parts of the run |
+| Detection rules | Every plugin and every rule written in the configuration, with its version |
+| **Audit log** | Who did what, whether the chain is unbroken, and a comparison with an entry noted earlier (admin) |
 
 For a rich example pick `data/samples/demo.json`: 11 scenarios in one stream, 9
 findings, 1 duplicate and 1 invalid record. `python scripts/build_demo_dataset.py`

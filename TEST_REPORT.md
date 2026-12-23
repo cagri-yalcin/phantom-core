@@ -1,6 +1,6 @@
 # TEST_REPORT: Phantom Core
 
-**Version:** 0.21.0
+**Version:** 0.22.0
 **Date:** 2026-12-23
 **Rule:** every number in this file is the real output of a command that was run. No unverified result is written here
 (`AI_GUIDELINES.md` section 5).
@@ -105,6 +105,17 @@ Damaged and hostile files, and hostile requests, were sent to v0.20.0 and then t
 | The same on PostgreSQL | also `503` "database" for a NUL character in the address | no `503` |
 
 31 of the 44 new tests were red on v0.20.0 (38 after the test for forged lines was corrected, see AIL-047).
+
+### The panel in a browser (v0.22.0)
+
+```
+$ python scripts/check_panel.py
+the panel works
+```
+
+Chromium starts an analysis, opens a finding, decides on it, opens the rules and the audit log, compares the log with a noted entry, sees a
+changed one, and signs in as analyst (no audit log) and as admin. An account, a rule title and an audit entry hold
+`<img src=x onerror=…>`; nothing of it runs. CI does the same on every push.
 
 ### Static checks
 

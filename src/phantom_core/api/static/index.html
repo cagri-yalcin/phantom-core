@@ -48,6 +48,12 @@
         <select id="diff-b"></select>
         <button id="diff-button" type="button" class="secondary">Show difference</button>
       </section>
+
+      <section class="panel">
+        <h2>Platform</h2>
+        <button id="rules-button" type="button" class="secondary">Detection rules</button>
+        <button id="audit-button" type="button" class="secondary">Audit log</button>
+      </section>
     </aside>
 
     <main class="content">
@@ -149,6 +155,48 @@
         <h2>Difference</h2>
         <p id="diff-cause"></p>
         <div id="diff-body"></div>
+      </section>
+
+      <section id="rules-view" class="panel" hidden>
+        <h2>Detection rules</h2>
+        <p class="muted">Rules marked "configuration" were written without Python; every other rule is a plugin.
+          P-2, P-3, P-4 and P-7 belong to the correlator and are not listed here.</p>
+        <div class="table-scroll tall">
+          <table class="evidence-table">
+            <thead><tr><th>Rule</th><th>Name</th><th>Written in</th><th>Version</th></tr></thead>
+            <tbody id="rule-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="audit-view" class="panel" hidden>
+        <h2>Audit log</h2>
+        <p class="audit-state" id="audit-state" aria-live="polite"></p>
+        <p class="muted">Newest entry, to be kept outside this machine:</p>
+        <p class="mono audit-head" id="audit-head"></p>
+        <form id="audit-form" class="audit-form">
+          <label for="audit-anchor">Compare with an entry noted earlier</label>
+          <div>
+            <input id="audit-anchor" type="text" autocomplete="off" spellcheck="false" placeholder="42:9f86d081…">
+            <button type="submit" class="secondary">Verify</button>
+          </div>
+        </form>
+        <label for="audit-action">Show</label>
+        <select id="audit-action">
+          <option value="">everything</option>
+          <option value="analysis.requested">analyses requested</option>
+          <option value="finding.decided">decisions</option>
+          <option value="key.created">keys created</option>
+          <option value="key.revoked">keys revoked</option>
+          <option value="access.refused">refused requests</option>
+        </select>
+        <div class="table-scroll tall">
+          <table class="evidence-table">
+            <thead><tr><th>No.</th><th>Time</th><th>Who</th><th>What</th><th>About</th><th>Detail</th></tr></thead>
+            <tbody id="audit-rows"></tbody>
+          </table>
+        </div>
+        <button id="audit-more" type="button" class="secondary" hidden>Older entries</button>
       </section>
     </main>
   </div>
