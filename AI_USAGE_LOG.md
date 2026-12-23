@@ -1111,4 +1111,4 @@ on PyPI that has our name and belongs to somebody else.
 
 **Test command and result.** `python scripts/check_readme.py` → `{"ran": 71, "failed": 0, "not_run": 14}`
 
-**Commit.** `COMMIT049`
+**Commit.** `0c2c9e0`
